@@ -1,7 +1,7 @@
 # LearnTZ Launch Readiness Evidence
 
 **Document status:** Evidence snapshot
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-07
 **Launch decision:** NOT READY
 
 This document replaces unsupported absolute launch claims with dated, reproducible evidence.
@@ -10,22 +10,24 @@ the corresponding command or review has been executed successfully.
 
 ## Executive Assessment
 
-LearnTZ has substantial Flutter and Supabase implementation coverage, but Batch 1 foundation verification
-is incomplete. No public production launch decision should be made from repository structure or prior
-documentation alone.
+LearnTZ has substantial Flutter and Supabase implementation coverage, and local foundation verification
+(Flutter static analysis, tests, platform builds, and Supabase migration and pgTAP suites) now passes
+end-to-end. Hosted RLS/RPC behavior, live authentication, payments, and release signing remain unverified,
+so no public production launch decision should be made from local evidence alone.
 
-## Acceptance Results — 2026-12-04
+## Acceptance Results — 2026-12-07
 
 | Check | Status | Evidence |
 |---|---|---|
 | Flutter static analysis | PASSED | `flutter analyze` completed with no issues after localization delegates were corrected |
-| Flutter test suite | PASSED | `flutter test` completed with 242 tests passing |
+| Flutter test suite | PASSED | `flutter test` completed with 256 tests passing |
 | Android debug build | PASSED | `flutter build apk --debug` completed and produced `build/app/outputs/flutter-apk/app-debug.apk` |
+| Web release build | PASSED | `flutter build web --release` completed and produced `build/web` (JS target; Wasm falls back due to legacy `dart:html`/`dart:js` interop in `flutter_secure_storage_web`) |
 | Docker daemon | PASSED | Docker was started and `docker info` succeeded |
-| Local database reset | PASSED | `supabase db reset` recreated the local database and applied all 66 repository migrations |
+| Local database reset | PASSED | `supabase db reset` recreated the local database and applied all 80 repository migrations |
 | Local migration state | PASSED | `supabase migration up` reported no pending migrations |
-| Local pgTAP tests | PASSED | `supabase test db` passed all 45 suites: 848 tests, 0 failures |
-| Hosted migration history | VERIFIED READ-ONLY | Every pre-Batch-1.1 repository migration was present; the new 20261204000100 corrective migration is not yet applied remotely |
+| Local pgTAP tests | PASSED | `supabase test db` passed all 49 suites: 994 tests, 0 failures |
+| Hosted migration history | VERIFIED READ-ONLY | Every pre-Batch-2 repository migration was present; the new 20261204000100–20261204001500 hardening migrations are not yet applied remotely |
 | Hosted schema behavior | UNVERIFIED | Migration history match does not verify RLS, RPC behavior or current object definitions |
 | Hosted Supabase modification | NONE | Batch 1 and Batch 1.1 used read-only hosted migration inspection only |
 
@@ -37,13 +39,13 @@ documentation alone.
 - Stage 3.2 pilot assertions now identify the pilot version by version code.
 - Stage 3 foundation assertions now reflect supported country authorities and known TIE versions.
 - A corrective migration restores source provenance restrictions and published-only public curriculum version visibility.
+- Batch 2 adds hardening migrations (learner session lifecycle, content-studio hierarchy scoping, exam-attempt mutation security, offline sync, independent learning catalog, social/community boundaries) with new pgTAP suites (`learner_session_security`, `phase1_social_identity_security`, `phase2_community_membership_messaging_security`, `security_authorization_matrix`), all passing.
 
 ## Migration State
 
-The local repository has 66 migration files. The read-only linked-project migration list returned the existing
-65 migration version prefixes as present, and the new 20261204000100 corrective migration is correctly shown
-as unapplied and was not deployed.
-remote migration history.
+The local repository has 80 migration files. A fresh `supabase db reset` applied all 80 migrations and
+`supabase migration up` reported no pending migrations. The new 20261204000100–20261204001500 hardening
+migrations have not been applied to the hosted project.
 
 This proves migration-history alignment only. It does **not** prove:
 
@@ -87,3 +89,5 @@ These statements require fresh, executed evidence generated against the correct 
 7. Android and Web release builds use verified production configuration.
 8. Payment, Rafiki and Shorts scope is explicitly implemented or excluded.
 9. Current readiness evidence is regenerated and reviewed.
+
+As of 2026-12-07, gates 1–3 (Flutter static/test validation, Docker-backed Supabase reset and migration apply, and the full pgTAP suite) pass on the local stack. Gates 4–9 remain open and require hosted/live verification.
