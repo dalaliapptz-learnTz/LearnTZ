@@ -184,10 +184,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final client = ref.read(supabaseClientProvider);
       final isSignedIn = client?.auth.currentSession != null;
       final isPasswordRecovery = ref.read(passwordRecoveryModeProvider);
-      final isChildMode = ref.read(isChildModeActiveProvider);
+      final learnerSession = ref.read(activeLearnerSessionProvider);
+      final isChildMode = learnerSession.asData?.value != null;
+      final isSocialRoute = path.startsWith('/social/');
+
+      if (isSocialRoute && !isSignedIn && learnerSession.isLoading) {
+        return null;
+      }
+
+      if (path == AppRoutes.learnerDashboard && learnerSession.isLoading) {
+        return null;
+      }
+      if (path == AppRoutes.learnerDashboard && learnerSession.hasError) {
+        return isSignedIn ? AppRoutes.parentDashboard : AppRoutes.learnerLogin;
+      }
+
+      if (!isPasswordRecovery &&
+          isChildMode &&
+          (path == AppRoutes.welcome ||
+              path == AppRoutes.home ||
+              path == AppRoutes.signIn ||
+              path == AppRoutes.learnerLogin)) {
+        return AppRoutes.learnerDashboard;
+      }
 
       if (isChildMode && !isSignedIn) {
-        final isParentAdminRoute = path == AppRoutes.account ||
+        if (isSocialRoute &&
+            path != AppRoutes.socialProfile &&
+            path != AppRoutes.communityFeed) {
+          return AppRoutes.learnerDashboard;
+        }
+        final isParentAdminRoute =
+            path == AppRoutes.account ||
             path.startsWith('${AppRoutes.account}/') ||
             path == AppRoutes.admin ||
             path.startsWith('${AppRoutes.admin}/') ||
@@ -214,7 +242,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.accountSettings;
       }
 
-      final isAdminPublicRoute = path == AppRoutes.adminLogin ||
+      final isAdminPublicRoute =
+          path == AppRoutes.adminLogin ||
           path == AppRoutes.adminAcceptInvitation;
 
       final isAdminRoute =
@@ -229,14 +258,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ).toString();
         }
         if (path == AppRoutes.curriculumAdmin) {
-          final staffCapabilities =
-              ref.read(curriculumStaffCapabilitiesProvider).asData?.value;
+          final staffCapabilities = ref
+              .read(curriculumStaffCapabilitiesProvider)
+              .asData
+              ?.value;
           if (staffCapabilities != null && !staffCapabilities.canAccess) {
             return AppRoutes.account;
           }
         } else {
-          final adminCapabilities =
-              ref.read(adminCapabilitiesProvider).asData?.value;
+          final adminCapabilities = ref
+              .read(adminCapabilitiesProvider)
+              .asData
+              ?.value;
           if (adminCapabilities != null && !adminCapabilities.canAccessAdmin) {
             return AppRoutes.account;
           }
@@ -254,13 +287,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // Onboarding progression guards
       final onboardingSession = ref.read(onboardingSessionProvider);
-      final isOnboardingChildRoute = path == AppRoutes.onboardingAddChild ||
+      final isOnboardingChildRoute =
+          path == AppRoutes.onboardingAddChild ||
           path == AppRoutes.onboardingConfirm;
 
       if (isOnboardingChildRoute) {
-        final hasOnboardingAccess = isSignedIn ||
+        final hasOnboardingAccess =
+            isSignedIn ||
             onboardingSession.isPhoneVerified ||
-            onboardingSession.step.index >= OnboardingStep.phoneVerified.index ||
+            onboardingSession.step.index >=
+                OnboardingStep.phoneVerified.index ||
             (onboardingSession.phoneNumber != null &&
                 onboardingSession.phoneNumber!.trim().isNotEmpty);
 
@@ -269,7 +305,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         }
       }
 
-      final isParentDashboardAccess = path == AppRoutes.parentDashboard &&
+      final isParentDashboardAccess =
+          path == AppRoutes.parentDashboard &&
           onboardingSession.step == OnboardingStep.completed;
 
       final isProtected =
@@ -279,6 +316,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           (path.startsWith('${AppRoutes.admin}/') && !isAdminPublicRoute) ||
           (path == AppRoutes.learn && !isChildMode) ||
           (path.startsWith('${AppRoutes.learn}/') && !isChildMode) ||
+          (isSocialRoute && !isChildMode) ||
           path == AppRoutes.authorNewLesson ||
           path == AppRoutes.examUpload;
       if (isProtected && !isSignedIn && !isParentDashboardAccess) {
@@ -305,12 +343,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         }
         return AppRoutes.account;
       }
-      if (isChildMode && (path == AppRoutes.welcome || path == AppRoutes.home)) {
+      if (isChildMode &&
+          (path == AppRoutes.welcome || path == AppRoutes.home)) {
         return AppRoutes.learnerDashboard;
       }
       if (isSignedIn && (path == AppRoutes.welcome || path == AppRoutes.home)) {
-        final adminCapabilities =
-            ref.read(adminCapabilitiesProvider).asData?.value;
+        final adminCapabilities = ref
+            .read(adminCapabilitiesProvider)
+            .asData
+            ?.value;
         if (adminCapabilities != null && adminCapabilities.canAccessAdmin) {
           return AppRoutes.adminDashboard;
         }
@@ -426,9 +467,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/learn/revision/flashcards/:deckId',
-            builder: (context, state) => FlashcardStudyScreen(
-              deckId: state.pathParameters['deckId']!,
-            ),
+            builder: (context, state) =>
+                FlashcardStudyScreen(deckId: state.pathParameters['deckId']!),
           ),
           GoRoute(
             path: AppRoutes.resourceLibrary,
@@ -436,15 +476,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/learn/lessons/:lessonId',
-            builder: (context, state) => LessonReaderScreen(
-              lessonId: state.pathParameters['lessonId']!,
-            ),
+            builder: (context, state) =>
+                LessonReaderScreen(lessonId: state.pathParameters['lessonId']!),
           ),
           GoRoute(
             path: '/learn/lessons/:lessonId/quiz',
-            builder: (context, state) => PracticeQuizScreen(
-              lessonId: state.pathParameters['lessonId']!,
-            ),
+            builder: (context, state) =>
+                PracticeQuizScreen(lessonId: state.pathParameters['lessonId']!),
           ),
           GoRoute(
             path: AppRoutes.admin,
@@ -509,8 +547,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.adminSubscriptions,
-            builder: (context, state) =>
-                const SuperAdminControlCentreScreen(initialModule: 'subscriptions'),
+            builder: (context, state) => const SuperAdminControlCentreScreen(
+              initialModule: 'subscriptions',
+            ),
           ),
           GoRoute(
             path: AppRoutes.adminFinance,
@@ -534,8 +573,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.adminAuditLogs,
-            builder: (context, state) =>
-                const SuperAdminControlCentreScreen(initialModule: 'audit-logs'),
+            builder: (context, state) => const SuperAdminControlCentreScreen(
+              initialModule: 'audit-logs',
+            ),
           ),
           GoRoute(
             path: AppRoutes.adminSettings,
@@ -566,13 +606,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.challenges,
-            builder: (context, state) =>
-                const ChallengesAndLeaderboardScreen(),
+            builder: (context, state) => const ChallengesAndLeaderboardScreen(),
           ),
           GoRoute(
             path: AppRoutes.notifications,
-            builder: (context, state) =>
-                const NotificationsCenterScreen(),
+            builder: (context, state) => const NotificationsCenterScreen(),
           ),
           GoRoute(
             path: '/account/learners/:learnerId',
@@ -611,13 +649,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.examUpload,
-            builder: (context, state) =>
-                const MockUploadCentreScreen(),
+            builder: (context, state) => const MockUploadCentreScreen(),
           ),
           GoRoute(
             path: AppRoutes.examBank,
-            builder: (context, state) =>
-                const ExamQuestionBankScreen(),
+            builder: (context, state) => const ExamQuestionBankScreen(),
           ),
           GoRoute(
             path: AppRoutes.examQuestionReview,
@@ -626,13 +662,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.enterpriseDirectory,
-            builder: (context, state) =>
-                const OrganizationDirectoryScreen(),
+            builder: (context, state) => const OrganizationDirectoryScreen(),
           ),
           GoRoute(
             path: AppRoutes.enterpriseRegister,
-            builder: (context, state) =>
-                const OrganizationRegistrationScreen(),
+            builder: (context, state) => const OrganizationRegistrationScreen(),
           ),
           GoRoute(
             path: '/workspace/:orgId/staff',
@@ -642,9 +676,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/workspace/ministry/:orgId',
-            builder: (context, state) => MinistryWorkspaceScreen(
-              orgId: state.pathParameters['orgId']!,
-            ),
+            builder: (context, state) =>
+                MinistryWorkspaceScreen(orgId: state.pathParameters['orgId']!),
           ),
           GoRoute(
             path: '/workspace/authority/:orgId',
@@ -684,9 +717,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/workspace/:orgId/support',
-            builder: (context, state) => EnterpriseSupportScreen(
-              orgId: state.pathParameters['orgId']!,
-            ),
+            builder: (context, state) =>
+                EnterpriseSupportScreen(orgId: state.pathParameters['orgId']!),
           ),
           GoRoute(
             path: AppRoutes.mockIntelligence,
@@ -733,9 +765,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) {
               final extra = state.extra;
               final countryCode = extra is String ? extra : null;
-              return AcademicReviewQueueScreen(
-                initialCountryCode: countryCode,
-              );
+              return AcademicReviewQueueScreen(initialCountryCode: countryCode);
             },
           ),
           GoRoute(

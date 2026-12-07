@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
-import '../../learners/learner_providers.dart';
+import '../../learners/providers/learner_auth_providers.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 
 class LearnerSocialProfileScreen extends ConsumerStatefulWidget {
   final String? learnerId;
 
-  const LearnerSocialProfileScreen({super.key, this.learnerId});
+  const LearnerSocialProfileScreen({
+    super.key,
+    this.learnerId,
+  });
 
   @override
   ConsumerState<LearnerSocialProfileScreen> createState() =>
@@ -34,31 +38,68 @@ class _LearnerSocialProfileScreenState
 
   @override
   Widget build(BuildContext context) {
-    final activeLearnerId =
-        widget.learnerId ?? ref.watch(activeLearnerProvider)?.id;
+    final l10n = AppLocalizations.of(context)!;
+    final identity = ref.watch(activeSocialLearnerIdentityProvider);
+    final learnerSession = ref.watch(activeLearnerSessionProvider);
+    final profileLearnerId = widget.learnerId ?? identity?.learnerId;
 
-    if (activeLearnerId == null) {
+    if (profileLearnerId == null) {
+      if (learnerSession.isLoading) {
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      }
       return Scaffold(
-        appBar: AppBar(title: const Text('Academic Profile')),
-        body: const Center(
-          child: Text('Please select an active learner to view their profile.'),
-        ),
+        appBar: AppBar(title: Text(l10n.socialProfileTitle)),
+        body: Center(child: Text(l10n.socialNoActiveLearner)),
       );
     }
 
-    final profileAsync =
-        ref.watch(learnerSocialProfileProvider(activeLearnerId));
+    final isOwner = profileLearnerId == identity?.learnerId;
+    final sessionToken =
+        identity?.learnerId == profileLearnerId ? identity?.sessionToken : null;
+    final profileAsync = isOwner
+        ? ref
+              .watch(
+                learnerSocialProfileProvider((
+                  learnerId: profileLearnerId,
+                  sessionToken: sessionToken,
+                )),
+              )
+              .whenData<LearnerSocialProfile?>((profile) => profile)
+        : ref.watch(
+            publicLearnerSocialProfileProvider((
+              targetId: profileLearnerId,
+              viewerId: identity?.learnerId,
+              sessionToken: identity?.sessionToken,
+            )),
+          );
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Academic Identity & Social'),
+        title: Text(l10n.socialProfileTitle),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: l10n.socialProfileRetry,
             icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(
-              learnerSocialProfileProvider(activeLearnerId),
-            ),
+            onPressed: () {
+              if (isOwner) {
+                ref.invalidate(
+                  learnerSocialProfileProvider((
+                    learnerId: profileLearnerId,
+                    sessionToken: sessionToken,
+                  )),
+                );
+              } else {
+                ref.invalidate(
+                  publicLearnerSocialProfileProvider((
+                    targetId: profileLearnerId,
+                    viewerId: identity?.learnerId,
+                    sessionToken: identity?.sessionToken,
+                  )),
+                );
+              }
+            },
           ),
         ],
       ),
@@ -72,19 +113,41 @@ class _LearnerSocialProfileScreenState
               children: [
                 const Icon(Icons.error_outline, size: 48, color: Colors.red),
                 const SizedBox(height: 16),
-                Text('Error loading profile: $err'),
+                Text(l10n.socialProfileLoadError),
                 const SizedBox(height: 16),
                 ElevatedButton(
-                  onPressed: () => ref.invalidate(
-                    learnerSocialProfileProvider(activeLearnerId),
-                  ),
-                  child: const Text('Retry'),
+                  onPressed: () {
+                    if (isOwner) {
+                      ref.invalidate(
+                        learnerSocialProfileProvider((
+                          learnerId: profileLearnerId,
+                          sessionToken: sessionToken,
+                        )),
+                      );
+                    } else {
+                      ref.invalidate(
+                        publicLearnerSocialProfileProvider((
+                          targetId: profileLearnerId,
+                          viewerId: identity?.learnerId,
+                          sessionToken: identity?.sessionToken,
+                        )),
+                      );
+                    }
+                  },
+                  child: Text(l10n.socialProfileRetry),
                 ),
               ],
             ),
           ),
         ),
-        data: (profile) => _buildProfileContent(context, profile),
+        data: (profile) => profile == null
+            ? Center(child: Text(l10n.socialProfileUnavailable))
+            : _buildProfileContent(
+                context,
+                profile,
+                canEdit: isOwner,
+                sessionToken: sessionToken,
+              ),
       ),
     );
   }
@@ -92,6 +155,7 @@ class _LearnerSocialProfileScreenState
   Widget _buildProfileContent(
     BuildContext context,
     LearnerSocialProfile profile,
+    {required bool canEdit, String? sessionToken}
   ) {
     final theme = Theme.of(context);
     final avatar = getAvatarPreset(profile.avatarPreset);
@@ -281,20 +345,22 @@ class _LearnerSocialProfileScreenState
           const SizedBox(height: 24),
 
           // Edit Profile Button
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          if (canEdit)
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
+              icon: const Icon(Icons.edit),
+              label: const Text(
+                'Edit Profile & Privacy Settings',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              onPressed: () =>
+                  _showEditDialog(context, profile, sessionToken: sessionToken),
             ),
-            icon: const Icon(Icons.edit),
-            label: const Text(
-              'Edit Profile & Privacy Settings',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            onPressed: () => _showEditDialog(context, profile),
-          ),
         ],
       ),
     );
@@ -357,6 +423,7 @@ class _LearnerSocialProfileScreenState
   void _showEditDialog(
     BuildContext context,
     LearnerSocialProfile profile,
+    {String? sessionToken}
   ) {
     showModalBottomSheet(
       context: context,
@@ -367,8 +434,14 @@ class _LearnerSocialProfileScreenState
       builder: (ctx) => _EditProfileSheet(
         profile: profile,
         availableInterests: _availableInterests,
+        sessionToken: sessionToken,
         onSaved: () {
-          ref.invalidate(learnerSocialProfileProvider(profile.learnerId));
+          ref.invalidate(
+            learnerSocialProfileProvider((
+              learnerId: profile.learnerId,
+              sessionToken: sessionToken,
+            )),
+          );
         },
       ),
     );
@@ -378,11 +451,13 @@ class _LearnerSocialProfileScreenState
 class _EditProfileSheet extends ConsumerStatefulWidget {
   final LearnerSocialProfile profile;
   final List<String> availableInterests;
+  final String? sessionToken;
   final VoidCallback onSaved;
 
   const _EditProfileSheet({
     required this.profile,
     required this.availableInterests,
+    required this.sessionToken,
     required this.onSaved,
   });
 
@@ -451,6 +526,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
         allowFollowerRequests: _allowFollowers,
         showAchievements: _showAchievements,
         showCommunities: _showCommunities,
+        sessionToken: widget.sessionToken,
       );
 
       if (mounted) {

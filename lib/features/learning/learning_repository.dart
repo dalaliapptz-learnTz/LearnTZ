@@ -9,7 +9,37 @@ class LearningRepository {
 
   final SupabaseClient _client;
 
-  Future<LearningCatalogBundle> loadCatalogForLearner(Learner learner) async {
+  Future<LearningCatalogBundle> loadCatalogForLearner(Learner learner) {
+    return loadCatalogForContext(
+      LearningLearnerContext(
+        id: learner.id,
+        firstName: learner.firstName,
+        fullName: learner.fullName,
+        countryCode: learner.countryCode,
+        educationSystemId: learner.educationSystemId,
+        curriculumId: learner.curriculumId,
+        educationLevelId: learner.educationLevelId,
+        gradeId: learner.gradeId,
+      ),
+    );
+  }
+
+  Future<LearningCatalogBundle> loadCatalogForContext(
+    LearningLearnerContext learner,
+  ) async {
+    if (learner.sessionToken != null) {
+      final result = await _client.rpc(
+        'get_learner_learning_catalog_for_session',
+        params: {
+          'p_learner_id': learner.id,
+          'p_session_token': learner.sessionToken,
+        },
+      );
+      return _learningCatalogBundleFromJson(
+        Map<String, dynamic>.from(result as Map),
+      );
+    }
+
     _requireUser();
     final subjectsRows = await _client
         .from('subjects')
@@ -66,7 +96,9 @@ class LearningRepository {
         .from('learner_progress')
         .select(
           'id, learner_id, lesson_id, status, reading_progress_percent, '
-          'best_quiz_score_percent, attempts_count, completed_at',
+          'best_quiz_score_percent, attempts_count, completed_at, '
+          'completion_source, completion_verification, completion_declared_at, '
+          'completion_device_id',
         )
         .eq('learner_id', learner.id);
     final progressByLesson = <String, LearnerProgressRecord>{
@@ -85,7 +117,71 @@ class LearningRepository {
     );
   }
 
-  Future<LearningLesson> getLesson(String lessonId) async {
+  LearningCatalogBundle _learningCatalogBundleFromJson(
+    Map<String, dynamic> json,
+  ) {
+    final subjects = (json['subjects'] as List<dynamic>)
+        .map(
+          (row) =>
+              LearningSubject.fromJson(Map<String, dynamic>.from(row as Map)),
+        )
+        .toList(growable: false);
+    final topicsBySubject = <String, List<LearningTopic>>{};
+    for (final row in json['topics'] as List<dynamic>) {
+      final topic = LearningTopic.fromJson(
+        Map<String, dynamic>.from(row as Map),
+      );
+      topicsBySubject.putIfAbsent(topic.subjectId, () => []).add(topic);
+    }
+    final lessonsByTopic = <String, List<LearningLesson>>{};
+    for (final row in json['lessons'] as List<dynamic>) {
+      final lesson = LearningLesson.fromJson(
+        Map<String, dynamic>.from(row as Map),
+      );
+      lessonsByTopic.putIfAbsent(lesson.topicId, () => []).add(lesson);
+    }
+    final progressByLesson = <String, LearnerProgressRecord>{};
+    for (final row in json['progress'] as List<dynamic>) {
+      final progress = LearnerProgressRecord.fromJson(
+        Map<String, dynamic>.from(row as Map),
+      );
+      progressByLesson[progress.lessonId] = progress;
+    }
+    return LearningCatalogBundle(
+      subjects: subjects,
+      topicsBySubject: topicsBySubject,
+      lessonsByTopic: lessonsByTopic,
+      progressByLesson: progressByLesson,
+      summary: LearnerLearningSummary.fromJson(
+        Map<String, dynamic>.from(json['summary'] as Map),
+      ),
+    );
+  }
+
+  Future<LearningLesson> getLesson(
+    String lessonId, {
+    String? learnerId,
+    String? sessionToken,
+  }) async {
+    if (sessionToken != null) {
+      if (learnerId == null) {
+        throw ArgumentError.value(
+          learnerId,
+          'learnerId',
+          'A learner ID is required for session access.',
+        );
+      }
+      final result = await _client.rpc(
+        'get_lesson_interactive_content_for_session',
+        params: {
+          'p_learner_id': learnerId,
+          'p_lesson_id': lessonId,
+          'p_session_token': sessionToken,
+        },
+      );
+      return LearningLesson.fromJson(Map<String, dynamic>.from(result as Map));
+    }
+
     _requireUser();
     try {
       final result = await _client.rpc(
@@ -93,7 +189,8 @@ class LearningRepository {
         params: {'p_lesson_id': lessonId},
       );
       return LearningLesson.fromJson(Map<String, dynamic>.from(result as Map));
-    } catch (_) {
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
       final row = await _client
           .from('lessons')
           .select(
@@ -106,24 +203,38 @@ class LearningRepository {
     }
   }
 
-  Future<LearningLesson> getLessonInteractiveContent(String lessonId) async {
-    return getLesson(lessonId);
+  Future<LearningLesson> getLessonInteractiveContent(
+    String lessonId, {
+    String? learnerId,
+    String? sessionToken,
+  }) async {
+    return getLesson(
+      lessonId,
+      learnerId: learnerId,
+      sessionToken: sessionToken,
+    );
   }
 
   Future<List<QuestionBankItem>> getTopicAssessmentQuestions({
     required String topicId,
+    required String learnerId,
+    String? sessionToken,
     int limit = 10,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
       'get_topic_assessment_questions',
-      params: {'p_topic_id': topicId, 'p_limit': limit},
+      params: {
+        'p_topic_id': topicId,
+        'p_limit': limit,
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+      },
     );
     return (result as List<dynamic>)
         .map(
-          (row) => QuestionBankItem.fromJson(
-            Map<String, dynamic>.from(row as Map),
-          ),
+          (row) =>
+              QuestionBankItem.fromJson(Map<String, dynamic>.from(row as Map)),
         )
         .toList(growable: false);
   }
@@ -132,14 +243,18 @@ class LearningRepository {
     required String learnerId,
     required String topicId,
     required List<Map<String, dynamic>> answers,
+    required String assessmentId,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
       'submit_assessment_attempt',
       params: {
         'p_learner_id': learnerId,
         'p_topic_id': topicId,
         'p_answers': answers,
+        'p_assessment_id': assessmentId,
+        'p_session_token': sessionToken,
       },
     );
     return AssessmentSubmissionResult.fromJson(
@@ -163,15 +278,19 @@ class LearningRepository {
     required String lessonId,
     required int readingProgressPercent,
     bool markCompleted = false,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
-      'upsert_learner_lesson_progress',
+      sessionToken == null
+          ? 'upsert_learner_lesson_progress'
+          : 'upsert_learner_lesson_progress_for_session',
       params: {
         'p_learner_id': learnerId,
         'p_lesson_id': lessonId,
         'p_reading_progress_percent': readingProgressPercent,
         'p_mark_completed': markCompleted,
+        'p_session_token': ?sessionToken,
       },
     );
     return LearnerProgressRecord.fromJson(
@@ -182,11 +301,18 @@ class LearningRepository {
   Future<PracticeQuiz?> getLessonQuiz({
     required String learnerId,
     required String lessonId,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
-      'get_lesson_practice_quiz',
-      params: {'p_learner_id': learnerId, 'p_lesson_id': lessonId},
+      sessionToken == null
+          ? 'get_lesson_practice_quiz'
+          : 'get_lesson_practice_quiz_for_session',
+      params: {
+        'p_learner_id': learnerId,
+        'p_lesson_id': lessonId,
+        'p_session_token': ?sessionToken,
+      },
     );
     if (result == null) return null;
     return PracticeQuiz.fromJson(Map<String, dynamic>.from(result as Map));
@@ -196,14 +322,18 @@ class LearningRepository {
     required String learnerId,
     required String quizId,
     required List<int> selectedIndices,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
-      'submit_learner_quiz_attempt',
+      sessionToken == null
+          ? 'submit_learner_quiz_attempt'
+          : 'submit_learner_quiz_attempt_for_session',
       params: {
         'p_learner_id': learnerId,
         'p_quiz_id': quizId,
         'p_selected_indices': selectedIndices,
+        'p_session_token': ?sessionToken,
       },
     );
     return QuizSubmissionResult.fromJson(
@@ -216,15 +346,14 @@ class LearningRepository {
     final result = await _client.rpc('get_parent_dashboard_overview');
     return (result as List<dynamic>)
         .map(
-          (row) =>
-              ParentLearnerOverview.fromJson(Map<String, dynamic>.from(row as Map)),
+          (row) => ParentLearnerOverview.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
         )
         .toList(growable: false);
   }
 
-  Future<LearnerDashboardData> getLearnerDashboardData(
-    String learnerId,
-  ) async {
+  Future<LearnerDashboardData> getLearnerDashboardData(String learnerId) async {
     _requireUser();
     final result = await _client.rpc(
       'get_learner_dashboard_data',
@@ -260,12 +389,18 @@ class LearningRepository {
   }
 
   Future<List<LearnerRecommendation>> getLearnerRecommendations(
-    String learnerId,
-  ) async {
-    _requireUser();
+    String learnerId, {
+    String? sessionToken,
+  }) async {
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
-      'get_learner_recommendations',
-      params: {'p_learner_id': learnerId},
+      sessionToken == null
+          ? 'get_learner_recommendations'
+          : 'get_learner_recommendations_for_session',
+      params: {
+        'p_learner_id': learnerId,
+        'p_session_token': ?sessionToken,
+      },
     );
     return (result as List<dynamic>)
         .map(
@@ -279,13 +414,17 @@ class LearningRepository {
   Future<bool> dismissLearnerRecommendation({
     required String learnerId,
     required String recommendationId,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
-      'dismiss_learner_recommendation',
+      sessionToken == null
+          ? 'dismiss_learner_recommendation'
+          : 'dismiss_learner_recommendation_for_session',
       params: {
         'p_learner_id': learnerId,
         'p_recommendation_id': recommendationId,
+        'p_session_token': ?sessionToken,
       },
     );
     return result as bool? ?? false;
@@ -303,12 +442,18 @@ class LearningRepository {
   }
 
   Future<LearnerRevisionOverview> getLearnerRevisionOverview(
-    String learnerId,
-  ) async {
-    _requireUser();
+    String learnerId, {
+    String? sessionToken,
+  }) async {
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
-      'get_learner_revision_overview',
-      params: {'p_learner_id': learnerId},
+      sessionToken == null
+          ? 'get_learner_revision_overview'
+          : 'get_learner_revision_overview_for_session',
+      params: {
+        'p_learner_id': learnerId,
+        'p_session_token': ?sessionToken,
+      },
     );
     return LearnerRevisionOverview.fromJson(
       Map<String, dynamic>.from(result as Map),
@@ -318,20 +463,23 @@ class LearningRepository {
   Future<List<QuestionBankItem>> getWeakTopicDrillQuestions(
     String learnerId, {
     int limit = 10,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
-      'get_weak_topic_drill_questions',
+      sessionToken == null
+          ? 'get_weak_topic_drill_questions'
+          : 'get_weak_topic_drill_questions_for_session',
       params: {
         'p_learner_id': learnerId,
         'p_limit': limit,
+        'p_session_token': ?sessionToken,
       },
     );
     return (result as List<dynamic>)
         .map(
-          (item) => QuestionBankItem.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
+          (item) =>
+              QuestionBankItem.fromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList(growable: false);
   }
@@ -339,35 +487,65 @@ class LearningRepository {
   Future<List<FlashcardDeck>> getFlashcardDecks({
     String? learnerId,
     String? subjectId,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
+    if (sessionToken != null && learnerId == null) {
+      throw ArgumentError.value(
+        learnerId,
+        'learnerId',
+        'A learner ID is required for session access.',
+      );
+    }
     final result = await _client.rpc(
-      'get_flashcard_decks',
-      params: {
-        'p_learner_id': ?learnerId,
-        'p_subject_id': ?subjectId,
-      },
+      sessionToken == null
+          ? 'get_flashcard_decks'
+          : 'get_flashcard_decks_for_session',
+      params: sessionToken == null
+          ? {'p_learner_id': ?learnerId, 'p_subject_id': ?subjectId}
+          : {
+              'p_learner_id': learnerId,
+              'p_subject_id': subjectId,
+              'p_session_token': sessionToken,
+            },
     );
     return (result as List<dynamic>)
         .map(
-          (item) => FlashcardDeck.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
+          (item) =>
+              FlashcardDeck.fromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList(growable: false);
   }
 
-  Future<List<FlashcardItem>> getDeckFlashcards(String deckId) async {
-    _requireUser();
+  Future<List<FlashcardItem>> getDeckFlashcards(
+    String deckId, {
+    String? learnerId,
+    String? sessionToken,
+  }) async {
+    if (sessionToken == null) _requireUser();
+    if (sessionToken != null && learnerId == null) {
+      throw ArgumentError.value(
+        learnerId,
+        'learnerId',
+        'A learner ID is required for session access.',
+      );
+    }
     final result = await _client.rpc(
-      'get_deck_flashcards',
-      params: {'p_deck_id': deckId},
+      sessionToken == null
+          ? 'get_deck_flashcards'
+          : 'get_deck_flashcards_for_session',
+      params: sessionToken == null
+          ? {'p_deck_id': deckId}
+          : {
+              'p_deck_id': deckId,
+              'p_learner_id': learnerId,
+              'p_session_token': sessionToken,
+            },
     );
     return (result as List<dynamic>)
         .map(
-          (item) => FlashcardItem.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
+          (item) =>
+              FlashcardItem.fromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList(growable: false);
   }
@@ -402,18 +580,18 @@ class LearningRepository {
   Future<OfflineSyncResult> syncOfflineActivity({
     required String learnerId,
     required List<OfflineSyncEvent> events,
+    String? sessionToken,
   }) async {
-    _requireUser();
+    if (sessionToken == null) _requireUser();
     final result = await _client.rpc(
       'sync_learner_offline_activity',
       params: {
         'p_learner_id': learnerId,
         'p_events': events.map((e) => e.toJson()).toList(),
+        'p_session_token': sessionToken,
       },
     );
-    return OfflineSyncResult.fromJson(
-      Map<String, dynamic>.from(result as Map),
-    );
+    return OfflineSyncResult.fromJson(Map<String, dynamic>.from(result as Map));
   }
 
   Future<SubjectOfflinePack> getSubjectOfflinePack({
@@ -423,10 +601,7 @@ class LearningRepository {
     _requireUser();
     final result = await _client.rpc(
       'get_subject_offline_pack',
-      params: {
-        'p_learner_id': learnerId,
-        'p_subject_id': subjectId,
-      },
+      params: {'p_learner_id': learnerId, 'p_subject_id': subjectId},
     );
     return SubjectOfflinePack.fromJson(
       Map<String, dynamic>.from(result as Map),

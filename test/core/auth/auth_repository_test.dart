@@ -41,14 +41,14 @@ class _FakeSupabaseServer {
 
   final HttpServer _server;
   final Future<void> Function(HttpRequest request, Map<String, dynamic> body)
-      _handler;
+  _handler;
   final List<_CapturedRequest> requests = [];
 
   String get baseUrl => 'http://127.0.0.1:${_server.port}';
 
   static Future<_FakeSupabaseServer> start(
     Future<void> Function(HttpRequest request, Map<String, dynamic> body)
-        handler,
+    handler,
   ) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     return _FakeSupabaseServer._(server, handler);
@@ -109,9 +109,120 @@ void main() {
   });
 
   group('AuthRepository integration', () {
-    test('signUp trims inputs and sends profile metadata and redirect URL', () async {
+    test(
+      'signUp trims inputs and sends profile metadata and redirect URL',
+      () async {
+        final server = await _FakeSupabaseServer.start((request, body) async {
+          _writeJson(
+            request,
+            200,
+            _fakeSessionJson(email: 'amina@example.com'),
+          );
+        });
+        final client = SupabaseClient(
+          server.baseUrl,
+          'test-anon-key',
+          authOptions: AuthClientOptions(
+            autoRefreshToken: false,
+            pkceAsyncStorage: _MemoryAsyncStorage(),
+          ),
+        );
+        addTearDown(() async {
+          await client.dispose();
+          await server.close();
+        });
+
+        final repo = AuthRepository(
+          client,
+          redirectUrl: 'learnapp://login-callback/',
+        );
+
+        final response = await repo.signUp(
+          fullName: '  Amina Juma  ',
+          email: '  amina@example.com  ',
+          password: 'Password123!',
+          countryCode: 'KE',
+        );
+
+        expect(response.user?.email, 'amina@example.com');
+        final captured = server.requests.single;
+        expect(captured.method, 'POST');
+        expect(captured.path, '/auth/v1/signup');
+        expect(
+          captured.queryParameters['redirect_to'],
+          'learnapp://login-callback/',
+        );
+        expect(captured.body['email'], 'amina@example.com');
+        expect(captured.body['data'], {
+          'full_name': 'Amina Juma',
+          'country_code': 'KE',
+        });
+      },
+    );
+
+    test(
+      'changePassword requires a signed-in user and re-authenticates before update',
+      () async {
+        final server = await _FakeSupabaseServer.start((request, body) async {
+          if (request.uri.path == '/auth/v1/token') {
+            _writeJson(
+              request,
+              200,
+              _fakeSessionJson(email: 'amina@example.com'),
+            );
+          } else if (request.uri.path == '/auth/v1/user') {
+            _writeJson(
+              request,
+              200,
+              _fakeSessionJson(email: 'amina@example.com')['user']!,
+            );
+          } else {
+            _writeJson(request, 404, {'message': 'Unexpected path'});
+          }
+        });
+        final client = SupabaseClient(
+          server.baseUrl,
+          'test-anon-key',
+          authOptions: AuthClientOptions(
+            autoRefreshToken: false,
+            pkceAsyncStorage: _MemoryAsyncStorage(),
+          ),
+        );
+        addTearDown(() async {
+          await client.dispose();
+          await server.close();
+        });
+
+        final repo = AuthRepository(client);
+        await expectLater(
+          repo.changePassword(
+            currentPassword: 'OldPassword123!',
+            newPassword: 'NewPassword123!',
+          ),
+          throwsA(isA<NotSignedInException>()),
+        );
+
+        await repo.signIn(
+          email: ' amina@example.com ',
+          password: 'OldPassword123!',
+        );
+        await repo.changePassword(
+          currentPassword: 'OldPassword123!',
+          newPassword: 'NewPassword123!',
+        );
+
+        expect(server.requests.map((r) => '${r.method} ${r.path}'), [
+          'POST /auth/v1/token',
+          'POST /auth/v1/token',
+          'PUT /auth/v1/user',
+        ]);
+        expect(server.requests.last.body['password'], 'NewPassword123!');
+      },
+    );
+
+    test('password recovery sends the configured deep-link redirect', () async {
       final server = await _FakeSupabaseServer.start((request, body) async {
-        _writeJson(request, 200, _fakeSessionJson(email: 'amina@example.com'));
+        _writeJson(request, 200, {});
       });
       final client = SupabaseClient(
         server.baseUrl,
@@ -128,119 +239,75 @@ void main() {
 
       final repo = AuthRepository(
         client,
-        redirectUrl: 'learnapp://login-callback/',
+        redirectUrl: 'learnapp://password-recovery/',
       );
+      await repo.requestPasswordReset(' parent@example.com ');
 
-      final response = await repo.signUp(
-        fullName: '  Amina Juma  ',
-        email: '  amina@example.com  ',
-        password: 'Password123!',
-        countryCode: 'KE',
-      );
-
-      expect(response.user?.email, 'amina@example.com');
-      final captured = server.requests.single;
-      expect(captured.method, 'POST');
-      expect(captured.path, '/auth/v1/signup');
+      final request = server.requests.single;
+      expect(request.method, 'POST');
+      expect(request.path, '/auth/v1/recover');
       expect(
-        captured.queryParameters['redirect_to'],
-        'learnapp://login-callback/',
+        request.queryParameters['redirect_to'],
+        'learnapp://password-recovery/',
       );
-      expect(captured.body['email'], 'amina@example.com');
-      expect(captured.body['data'], {
-        'full_name': 'Amina Juma',
-        'country_code': 'KE',
-      });
+      expect(request.body['email'], 'parent@example.com');
     });
 
-    test('changePassword requires a signed-in user and re-authenticates before update', () async {
-      final server = await _FakeSupabaseServer.start((request, body) async {
-        if (request.uri.path == '/auth/v1/token') {
-          _writeJson(request, 200, _fakeSessionJson(email: 'amina@example.com'));
-        } else if (request.uri.path == '/auth/v1/user') {
-          _writeJson(request, 200, _fakeSessionJson(email: 'amina@example.com')['user']!);
-        } else {
-          _writeJson(request, 404, {'message': 'Unexpected path'});
-        }
-      });
-      final client = SupabaseClient(
-        server.baseUrl,
-        'test-anon-key',
-        authOptions: const AuthClientOptions(autoRefreshToken: false),
-      );
-      addTearDown(() async {
-        await client.dispose();
-        await server.close();
-      });
+    test(
+      'requestAccountStatus invokes RPC and surfaces PostgrestException on failure',
+      () async {
+        var rejectNext = false;
+        final server = await _FakeSupabaseServer.start((request, body) async {
+          if (rejectNext) {
+            _writeJson(request, 400, {
+              'code': '22023',
+              'message': 'An active reason is required',
+              'details': null,
+              'hint': null,
+            });
+            return;
+          }
+          _writeJson(request, 200, {'status': 'pending_deactivation'});
+        });
+        final client = SupabaseClient(
+          server.baseUrl,
+          'test-anon-key',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        );
+        addTearDown(() async {
+          await client.dispose();
+          await server.close();
+        });
 
-      final repo = AuthRepository(client);
-      await expectLater(
-        repo.changePassword(
-          currentPassword: 'OldPassword123!',
-          newPassword: 'NewPassword123!',
-        ),
-        throwsA(isA<NotSignedInException>()),
-      );
+        final repo = AuthRepository(client);
+        final status = await repo.requestAccountStatus(
+          status: 'pending_deactivation',
+          reason: 'Term break',
+        );
+        expect(status, 'pending_deactivation');
+        expect(
+          server.requests.single.path,
+          '/rest/v1/rpc/request_account_status',
+        );
+        expect(server.requests.single.body, {
+          'p_status': 'pending_deactivation',
+          'p_reason': 'Term break',
+        });
 
-      await repo.signIn(email: ' amina@example.com ', password: 'OldPassword123!');
-      await repo.changePassword(
-        currentPassword: 'OldPassword123!',
-        newPassword: 'NewPassword123!',
-      );
-
-      expect(server.requests.map((r) => '${r.method} ${r.path}'), [
-        'POST /auth/v1/token',
-        'POST /auth/v1/token',
-        'PUT /auth/v1/user',
-      ]);
-      expect(server.requests.last.body['password'], 'NewPassword123!');
-    });
-
-    test('requestAccountStatus invokes RPC and surfaces PostgrestException on failure', () async {
-      var rejectNext = false;
-      final server = await _FakeSupabaseServer.start((request, body) async {
-        if (rejectNext) {
-          _writeJson(request, 400, {
-            'code': '22023',
-            'message': 'An active reason is required',
-            'details': null,
-            'hint': null,
-          });
-          return;
-        }
-        _writeJson(request, 200, {'status': 'pending_deactivation'});
-      });
-      final client = SupabaseClient(
-        server.baseUrl,
-        'test-anon-key',
-        authOptions: const AuthClientOptions(autoRefreshToken: false),
-      );
-      addTearDown(() async {
-        await client.dispose();
-        await server.close();
-      });
-
-      final repo = AuthRepository(client);
-      final status = await repo.requestAccountStatus(
-        status: 'pending_deactivation',
-        reason: 'Term break',
-      );
-      expect(status, 'pending_deactivation');
-      expect(server.requests.single.path, '/rest/v1/rpc/request_account_status');
-      expect(server.requests.single.body, {
-        'p_status': 'pending_deactivation',
-        'p_reason': 'Term break',
-      });
-
-      rejectNext = true;
-      await expectLater(
-        repo.requestAccountStatus(status: 'invalid'),
-        throwsA(
-          isA<PostgrestException>()
-              .having((e) => e.code, 'code', '22023')
-              .having((e) => e.message, 'message', 'An active reason is required'),
-        ),
-      );
-    });
+        rejectNext = true;
+        await expectLater(
+          repo.requestAccountStatus(status: 'invalid'),
+          throwsA(
+            isA<PostgrestException>()
+                .having((e) => e.code, 'code', '22023')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'An active reason is required',
+                ),
+          ),
+        );
+      },
+    );
   });
 }

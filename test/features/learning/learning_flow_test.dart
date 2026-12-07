@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show ClientException;
 
 import 'package:learntz/features/learners/learner_models.dart';
 import 'package:learntz/features/learners/learner_providers.dart';
@@ -19,6 +20,18 @@ class _TestActiveLearnerNotifier extends ActiveLearnerNotifier {
   Learner? build() => _initial;
 }
 
+class _MemoryOfflineSyncStore implements OfflineSyncStore {
+  List<OfflineSyncEvent> events = const [];
+
+  @override
+  Future<List<OfflineSyncEvent>> load() async => List.of(events);
+
+  @override
+  Future<void> save(List<OfflineSyncEvent> events) async {
+    this.events = List.of(events);
+  }
+}
+
 class _StubLearningRepository implements LearningRepository {
   _StubLearningRepository({
     required this.bundle,
@@ -32,26 +45,38 @@ class _StubLearningRepository implements LearningRepository {
   final PracticeQuiz quiz;
   final QuizSubmissionResult submissionResult;
   int savedProgressPercent = 0;
+  bool rejectOfflineSync = false;
+  Object? progressError;
 
   @override
   Future<LearningCatalogBundle> loadCatalogForLearner(Learner learner) async =>
       bundle;
 
   @override
-  Future<LearningLesson> getLesson(String lessonId) async => lesson;
+  Future<LearningCatalogBundle> loadCatalogForContext(
+    LearningLearnerContext learner,
+  ) async => bundle;
+
+  @override
+  Future<LearningLesson> getLesson(
+    String lessonId, {
+    String? learnerId,
+    String? sessionToken,
+  }) async => lesson;
 
   @override
   Future<PracticeQuiz?> getLessonQuiz({
     required String learnerId,
     required String lessonId,
-  }) async =>
-      quiz;
+    String? sessionToken,
+  }) async => quiz;
 
   @override
   Future<QuizSubmissionResult> submitQuizAttempt({
     required String learnerId,
     required String quizId,
     required List<int> selectedIndices,
+    String? sessionToken,
   }) async {
     bundle = LearningCatalogBundle(
       subjects: bundle.subjects,
@@ -74,7 +99,7 @@ class _StubLearningRepository implements LearningRepository {
         completedLessons: 1,
         inProgressLessons: 0,
         averageQuizScorePercent: 100,
-        masteryPercent: 100,
+        masteryPercent: 0,
         hasActiveSubscription: true,
       ),
     );
@@ -87,7 +112,9 @@ class _StubLearningRepository implements LearningRepository {
     required String lessonId,
     required int readingProgressPercent,
     bool markCompleted = false,
+    String? sessionToken,
   }) async {
+    if (progressError case final error?) throw error;
     savedProgressPercent = markCompleted ? 100 : readingProgressPercent;
     return LearnerProgressRecord(
       id: 'prog-1',
@@ -140,21 +167,27 @@ class _StubLearningRepository implements LearningRepository {
   }) async => const [];
 
   @override
-  Future<LearningLesson> getLessonInteractiveContent(String lessonId) async =>
-      lesson;
+  Future<LearningLesson> getLessonInteractiveContent(
+    String lessonId, {
+    String? learnerId,
+    String? sessionToken,
+  }) async => lesson;
 
   @override
   Future<List<QuestionBankItem>> getTopicAssessmentQuestions({
     required String topicId,
+    required String learnerId,
+    String? sessionToken,
     int limit = 10,
-  }) async =>
-      const [];
+  }) async => const [];
 
   @override
   Future<AssessmentSubmissionResult> submitAssessmentAttempt({
     required String learnerId,
     required String topicId,
     required List<Map<String, dynamic>> answers,
+    required String assessmentId,
+    String? sessionToken,
   }) async {
     return const AssessmentSubmissionResult(
       scorePercent: 100,
@@ -168,16 +201,16 @@ class _StubLearningRepository implements LearningRepository {
 
   @override
   Future<List<LearnerRecommendation>> getLearnerRecommendations(
-    String learnerId,
-  ) async =>
-      const [];
+    String learnerId, {
+    String? sessionToken,
+  }) async => const [];
 
   @override
   Future<bool> dismissLearnerRecommendation({
     required String learnerId,
     required String recommendationId,
-  }) async =>
-      true;
+    String? sessionToken,
+  }) async => true;
 
   @override
   Future<LearnerMasteryReport> getLearnerMasteryReport(String learnerId) async {
@@ -197,8 +230,9 @@ class _StubLearningRepository implements LearningRepository {
 
   @override
   Future<LearnerRevisionOverview> getLearnerRevisionOverview(
-    String learnerId,
-  ) async {
+    String learnerId, {
+    String? sessionToken,
+  }) async {
     return LearnerRevisionOverview(
       learnerId: learnerId,
       curriculumId: 'curriculum-1',
@@ -216,19 +250,22 @@ class _StubLearningRepository implements LearningRepository {
   Future<List<QuestionBankItem>> getWeakTopicDrillQuestions(
     String learnerId, {
     int limit = 10,
-  }) async =>
-      const [];
+    String? sessionToken,
+  }) async => const [];
 
   @override
   Future<List<FlashcardDeck>> getFlashcardDecks({
     String? learnerId,
     String? subjectId,
-  }) async =>
-      const [];
+    String? sessionToken,
+  }) async => const [];
 
   @override
-  Future<List<FlashcardItem>> getDeckFlashcards(String deckId) async =>
-      const [];
+  Future<List<FlashcardItem>> getDeckFlashcards(
+    String deckId, {
+    String? learnerId,
+    String? sessionToken,
+  }) async => const [];
 
   @override
   Future<List<LearningResourceItem>> getLearningResources({
@@ -237,14 +274,15 @@ class _StubLearningRepository implements LearningRepository {
     String? subjectId,
     String? resourceType,
     int limit = 50,
-  }) async =>
-      const [];
+  }) async => const [];
 
   @override
   Future<OfflineSyncResult> syncOfflineActivity({
     required String learnerId,
     required List<OfflineSyncEvent> events,
+    String? sessionToken,
   }) async {
+    if (rejectOfflineSync) throw StateError('sync rejected');
     return OfflineSyncResult(
       learnerId: learnerId,
       eventsReceived: events.length,
@@ -275,8 +313,7 @@ class _StubLearningRepository implements LearningRepository {
   @override
   Future<List<RevisionDrillSubject>> getLearnerRevisionDrillCatalog(
     String learnerId,
-  ) async =>
-      const [];
+  ) async => const [];
 }
 
 void main() {
@@ -366,10 +403,13 @@ void main() {
   Widget buildTestScope({
     required Widget child,
     required _StubLearningRepository stubRepo,
+    OfflineSyncStore? offlineStore,
   }) {
     return ProviderScope(
       overrides: [
         learningRepositoryProvider.overrideWithValue(stubRepo),
+        if (offlineStore != null)
+          offlineSyncStoreProvider.overrideWithValue(offlineStore),
         activeLearnerProvider.overrideWith(
           () => _TestActiveLearnerNotifier(activeLearner),
         ),
@@ -415,10 +455,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
 
       await tester.pumpWidget(
-        buildTestScope(
-          stubRepo: stubRepo,
-          child: const LearningHubScreen(),
-        ),
+        buildTestScope(stubRepo: stubRepo, child: const LearningHubScreen()),
       );
       await tester.pumpAndSettle();
 
@@ -486,6 +523,55 @@ void main() {
   );
 
   testWidgets(
+    'Lesson progress is queued when the Supabase HTTP client reports a network failure',
+    (tester) async {
+      final stubRepo = _StubLearningRepository(
+        bundle: LearningCatalogBundle(
+          subjects: const [subject],
+          topicsBySubject: const {
+            'subj-1': [topic],
+          },
+          lessonsByTopic: const {
+            'topic-1': [lesson],
+          },
+          progressByLesson: const {},
+          summary: const LearnerLearningSummary(
+            learnerId: 'learner-1',
+            totalLessons: 1,
+            completedLessons: 0,
+            inProgressLessons: 0,
+            averageQuizScorePercent: 0,
+            masteryPercent: 0,
+            hasActiveSubscription: true,
+          ),
+        ),
+        lesson: lesson,
+        quiz: quiz,
+        submissionResult: submissionResult,
+      )..progressError = ClientException('Network unavailable');
+      final offlineStore = _MemoryOfflineSyncStore();
+
+      await tester.pumpWidget(
+        buildTestScope(
+          stubRepo: stubRepo,
+          offlineStore: offlineStore,
+          child: const LessonReaderScreen(lessonId: 'lesson-1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mark lesson completed'));
+      await tester.pumpAndSettle();
+
+      expect(offlineStore.events, hasLength(1));
+      expect(offlineStore.events.single.eventType, 'lesson_completed');
+      expect(
+        offlineStore.events.single.payload['reading_progress_percent'],
+        100,
+      );
+    },
+  );
+
+  testWidgets(
     'PracticeQuizScreen displays question, radio selection, and submits for instant 100% grading',
     (tester) async {
       final stubRepo = _StubLearningRepository(
@@ -521,7 +607,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1. Kuna irabu ngapi katika Kiswahili?'), findsOneWidget);
+      expect(
+        find.text('1. Kuna irabu ngapi katika Kiswahili?'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Tano (5)'));
       await tester.pumpAndSettle();
 
@@ -576,10 +665,7 @@ void main() {
       });
 
       await tester.pumpWidget(
-        buildTestScope(
-          stubRepo: stubRepo,
-          child: const LearningHubScreen(),
-        ),
+        buildTestScope(stubRepo: stubRepo, child: const LearningHubScreen()),
       );
       await tester.pumpAndSettle();
 
@@ -587,7 +673,10 @@ void main() {
       expect(find.text('Hello, Amani!'), findsOneWidget);
       expect(find.text("Let's continue learning today."), findsOneWidget);
       expect(find.text('CONTINUE LEARNING'), findsOneWidget);
-      expect(find.byKey(const ValueKey('continue-learning-cta')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('continue-learning-cta')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('hub-tile-subjects')), findsOneWidget);
       expect(find.byKey(const ValueKey('hub-tile-practice')), findsOneWidget);
       expect(find.byKey(const ValueKey('hub-tile-progress')), findsOneWidget);
@@ -616,4 +705,69 @@ void main() {
       expect(find.text('Academic Profile & Badges'), findsOneWidget);
     },
   );
+
+  test('Offline progress is durable and retained until acknowledged', () async {
+    final bundle = LearningCatalogBundle(
+      subjects: const [subject],
+      topicsBySubject: const {
+        'subj-1': [topic],
+      },
+      lessonsByTopic: const {
+        'topic-1': [lesson],
+      },
+      progressByLesson: const {},
+      summary: const LearnerLearningSummary(
+        learnerId: 'learner-1',
+        totalLessons: 1,
+        completedLessons: 0,
+        inProgressLessons: 0,
+        averageQuizScorePercent: 0,
+        masteryPercent: 0,
+        hasActiveSubscription: true,
+      ),
+    );
+    final stubRepo = _StubLearningRepository(
+      bundle: bundle,
+      lesson: lesson,
+      quiz: quiz,
+      submissionResult: submissionResult,
+    );
+    final store = _MemoryOfflineSyncStore();
+    final overrides = [
+      offlineSyncStoreProvider.overrideWithValue(store),
+      learningRepositoryProvider.overrideWithValue(stubRepo),
+    ];
+    final firstContainer = ProviderContainer(overrides: overrides);
+    final event = OfflineSyncEvent.create(
+      eventType: 'lesson_completed',
+      payload: const {'lesson_id': 'lesson-1', 'reading_progress_percent': 100},
+    );
+
+    await firstContainer
+        .read(offlineSyncNotifierProvider.notifier)
+        .queueEvent(event);
+    expect(store.events.single.clientEventId, event.clientEventId);
+    firstContainer.dispose();
+
+    stubRepo.rejectOfflineSync = true;
+    final secondContainer = ProviderContainer(overrides: overrides);
+    final failedResult = await secondContainer
+        .read(offlineSyncNotifierProvider.notifier)
+        .flushQueue('learner-1');
+    expect(failedResult, isNull);
+    expect(store.events.single.clientEventId, event.clientEventId);
+    expect(
+      secondContainer.read(offlineSyncNotifierProvider).lastSyncError,
+      contains('sync rejected'),
+    );
+
+    stubRepo.rejectOfflineSync = false;
+    final syncedResult = await secondContainer
+        .read(offlineSyncNotifierProvider.notifier)
+        .flushQueue('learner-1');
+    expect(syncedResult?.eventsProcessed, 1);
+    expect(store.events, isEmpty);
+    expect(secondContainer.read(offlineSyncNotifierProvider).pendingCount, 0);
+    secondContainer.dispose();
+  });
 }

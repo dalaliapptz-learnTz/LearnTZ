@@ -98,10 +98,6 @@ void main() {
           'points': 50,
           'badges_count': 1,
           'profile_visibility': 'school_only',
-          'grade_name': 'Standard 1',
-          'school_name': 'Mlimani Primary',
-          'country_code': 'TZ',
-          'created_at': DateTime.now().toIso8601String(),
         });
         return;
       }
@@ -124,7 +120,7 @@ void main() {
             'viewer_has_reacted': false,
             'viewer_has_saved': false,
             'created_at': DateTime.now().toIso8601String(),
-          }
+          },
         ]);
         return;
       }
@@ -195,7 +191,22 @@ void main() {
             'members_count': 1000,
             'is_official': true,
             'learner_role': 'member',
-          }
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_discoverable_communities') {
+        recordedCalls['discoverable_communities'] = body;
+        _writeJson(request, 200, [
+          {
+            'id': 'comm-2',
+            'community_tier': 'subject',
+            'name': 'Mathematics Club',
+            'country_code': 'TZ',
+            'is_member': false,
+            'is_pending': true,
+          },
         ]);
         return;
       }
@@ -214,7 +225,24 @@ void main() {
             'community_id': body['p_community_id'],
             'name': 'general',
             'channel_type': 'general',
-          }
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_channel_messages') {
+        recordedCalls['channel_messages'] = body;
+        _writeJson(request, 200, [
+          {
+            'id': 'msg-1',
+            'channel_id': body['p_channel_id'],
+            'author_learner_id': null,
+            'author_display_name': null,
+            'author_avatar_preset': null,
+            'author_profile_visible': false,
+            'content': 'Welcome to the study group',
+            'created_at': DateTime.now().toIso8601String(),
+          },
         ]);
         return;
       }
@@ -241,10 +269,12 @@ void main() {
             'challenge_type': 'speed_math',
             'reward_points': 50,
             'starts_at': DateTime.now().toIso8601String(),
-            'ends_at': DateTime.now().add(const Duration(days: 7)).toIso8601String(),
+            'ends_at': DateTime.now()
+                .add(const Duration(days: 7))
+                .toIso8601String(),
             'status': 'active',
             'total_questions': 5,
-          }
+          },
         ]);
         return;
       }
@@ -272,7 +302,7 @@ void main() {
             'points': 200,
             'badges_count': 2,
             'country_code': 'TZ',
-          }
+          },
         ]);
         return;
       }
@@ -302,7 +332,7 @@ void main() {
             'body': 'A classmate reacted to your post',
             'is_read': false,
             'created_at': DateTime.now().toIso8601String(),
-          }
+          },
         ]);
         return;
       }
@@ -329,12 +359,18 @@ void main() {
     await server.close();
   });
 
-  test('getOrCreateProfile invokes RPC with learner id', () async {
-    final profile = await repository.getOrCreateProfile('learner-999');
+  test('getOrCreateProfile sends learner identity and session token', () async {
+    final profile = await repository.getOrCreateProfile(
+      'learner-999',
+      sessionToken: 'active-session-token',
+    );
     expect(profile.learnerId, 'learner-999');
     expect(profile.displayName, 'Baraka P.');
     expect(profile.avatarPreset, 'owl_scholar');
-    expect(recordedCalls['get_or_create'], {'p_learner_id': 'learner-999'});
+    expect(recordedCalls['get_or_create'], {
+      'p_learner_id': 'learner-999',
+      'p_session_token': 'active-session-token',
+    });
   });
 
   test('updateProfile invokes update RPC with updated parameters', () async {
@@ -348,6 +384,7 @@ void main() {
       allowFollowerRequests: true,
       showAchievements: true,
       showCommunities: false,
+      sessionToken: 'active-session-token',
     );
 
     expect(profile.displayName, 'MathGenius');
@@ -355,32 +392,41 @@ void main() {
     expect(recordedCalls['update']['p_display_name'], 'MathGenius');
     expect(recordedCalls['update']['p_avatar_preset'], 'lion_reader');
     expect(recordedCalls['update']['p_show_communities'], false);
+    expect(recordedCalls['update']['p_session_token'], 'active-session-token');
   });
 
   test('getPublicProfile invokes public profile RPC', () async {
     final publicProfile = await repository.getPublicProfile(
       targetLearnerId: 'learner-888',
       viewerLearnerId: 'learner-999',
+      sessionToken: 'viewer-session-token',
     );
 
     expect(publicProfile, isNotNull);
     expect(publicProfile!.displayName, 'Baraka P.');
-    expect(publicProfile.gradeName, 'Standard 1');
-    expect(publicProfile.schoolName, 'Mlimani Primary');
     expect(recordedCalls['get_public']['p_target_learner_id'], 'learner-888');
     expect(recordedCalls['get_public']['p_viewer_learner_id'], 'learner-999');
+    expect(
+      recordedCalls['get_public']['p_session_token'],
+      'viewer-session-token',
+    );
   });
 
   test('getSocialFeed invokes RPC and parses posts', () async {
     final posts = await repository.getSocialFeed(
       viewerLearnerId: 'learner-1',
       postType: 'question',
+      sessionToken: 'active-session-token',
     );
 
     expect(posts.length, 1);
     expect(posts.first.title, 'Photosynthesis question');
     expect(recordedCalls['get_feed']['p_viewer_learner_id'], 'learner-1');
     expect(recordedCalls['get_feed']['p_post_type'], 'question');
+    expect(
+      recordedCalls['get_feed']['p_session_token'],
+      'active-session-token',
+    );
   });
 
   test('createPost invokes create RPC', () async {
@@ -441,11 +487,34 @@ void main() {
   });
 
   test('getLearnerCommunities invokes RPC and returns communities', () async {
-    final communities = await repository.getLearnerCommunities('learner-1');
+    final communities = await repository.getLearnerCommunities(
+      'learner-1',
+      sessionToken: 'valid-session',
+    );
     expect(communities.length, 1);
     expect(communities.first.communityTier, 'national');
     expect(recordedCalls['get_communities']['p_learner_id'], 'learner-1');
+    expect(
+      recordedCalls['get_communities']['p_session_token'],
+      'valid-session',
+    );
   });
+
+  test(
+    'getDiscoverableCommunities sends session and parses pending state',
+    () async {
+      final communities = await repository.getDiscoverableCommunities(
+        learnerId: 'learner-1',
+        sessionToken: 'valid-session',
+      );
+
+      expect(communities.single.isPending, isTrue);
+      expect(
+        recordedCalls['discoverable_communities']['p_session_token'],
+        'valid-session',
+      );
+    },
+  );
 
   test('joinCommunity invokes join RPC', () async {
     final success = await repository.joinCommunity(
@@ -457,9 +526,27 @@ void main() {
   });
 
   test('getCommunityChannels and sendChannelMessage invoke RPCs', () async {
-    final channels = await repository.getCommunityChannels('comm-1');
+    final channels = await repository.getCommunityChannels(
+      communityId: 'comm-1',
+      learnerId: 'learner-1',
+      sessionToken: 'valid-session',
+    );
     expect(channels.length, 1);
     expect(channels.first.name, 'general');
+    expect(recordedCalls['channels']['p_learner_id'], 'learner-1');
+    expect(recordedCalls['channels']['p_session_token'], 'valid-session');
+
+    final messages = await repository.getChannelMessages(
+      channelId: 'ch-1',
+      viewerLearnerId: 'learner-1',
+      sessionToken: 'valid-session',
+    );
+    expect(messages.single.authorProfileVisible, isFalse);
+    expect(messages.single.authorLearnerId, isNull);
+    expect(
+      recordedCalls['channel_messages']['p_session_token'],
+      'valid-session',
+    );
 
     final msg = await repository.sendChannelMessage(
       channelId: 'ch-1',
@@ -470,47 +557,58 @@ void main() {
     expect(recordedCalls['send_msg']['p_content'], 'Study session at 4pm!');
   });
 
-  test('getActiveChallenges, submitChallengeAttempt, and getLeaderboard invoke RPCs', () async {
-    final challenges = await repository.getActiveChallenges('learner-1');
-    expect(challenges.length, 1);
-    expect(challenges.first.title, 'Speed Math Sprint');
-    expect(recordedCalls['active_challenges']['p_learner_id'], 'learner-1');
+  test(
+    'getActiveChallenges, submitChallengeAttempt, and getLeaderboard invoke RPCs',
+    () async {
+      final challenges = await repository.getActiveChallenges('learner-1');
+      expect(challenges.length, 1);
+      expect(challenges.first.title, 'Speed Math Sprint');
+      expect(recordedCalls['active_challenges']['p_learner_id'], 'learner-1');
 
-    final attempt = await repository.submitChallengeAttempt(
-      challengeId: 'chal-1',
-      learnerId: 'learner-1',
-      score: 100,
-      timeSpentSeconds: 30,
-    );
-    expect(attempt['earned_points'], 50);
-    expect(attempt['awarded_badge'], 'math_champion');
-    expect(recordedCalls['submit_challenge']['p_score'], 100);
+      final attempt = await repository.submitChallengeAttempt(
+        challengeId: 'chal-1',
+        learnerId: 'learner-1',
+        score: 100,
+        timeSpentSeconds: 30,
+      );
+      expect(attempt['earned_points'], 50);
+      expect(attempt['awarded_badge'], 'math_champion');
+      expect(recordedCalls['submit_challenge']['p_score'], 100);
 
-    final leaderboard = await repository.getLeaderboard(scope: 'national', scopeId: 'TZ');
-    expect(leaderboard.length, 1);
-    expect(leaderboard.first.displayName, 'Faraja J.');
-    expect(leaderboard.first.rank, 1);
-    expect(recordedCalls['leaderboard']['p_scope'], 'national');
-  });
+      final leaderboard = await repository.getLeaderboard(
+        scope: 'national',
+        scopeId: 'TZ',
+      );
+      expect(leaderboard.length, 1);
+      expect(leaderboard.first.displayName, 'Faraja J.');
+      expect(leaderboard.first.rank, 1);
+      expect(recordedCalls['leaderboard']['p_scope'], 'national');
+    },
+  );
 
-  test('reportContent, getNotifications, and markNotificationsRead invoke RPCs', () async {
-    final rep = await repository.reportContent(
-      reporterLearnerId: 'learner-1',
-      targetType: 'post',
-      targetId: 'post-1',
-      reasonCategory: 'misinformation',
-      details: 'Needs review',
-    );
-    expect(rep.reasonCategory, 'misinformation');
-    expect(recordedCalls['report']['p_reason_category'], 'misinformation');
+  test(
+    'reportContent, getNotifications, and markNotificationsRead invoke RPCs',
+    () async {
+      final rep = await repository.reportContent(
+        reporterLearnerId: 'learner-1',
+        targetType: 'post',
+        targetId: 'post-1',
+        reasonCategory: 'misinformation',
+        details: 'Needs review',
+      );
+      expect(rep.reasonCategory, 'misinformation');
+      expect(recordedCalls['report']['p_reason_category'], 'misinformation');
 
-    final notifs = await repository.getNotifications(learnerId: 'learner-1');
-    expect(notifs.length, 1);
-    expect(notifs.first.title, 'New Reaction');
-    expect(recordedCalls['notifications']['p_learner_id'], 'learner-1');
+      final notifs = await repository.getNotifications(learnerId: 'learner-1');
+      expect(notifs.length, 1);
+      expect(notifs.first.title, 'New Reaction');
+      expect(recordedCalls['notifications']['p_learner_id'], 'learner-1');
 
-    final count = await repository.markNotificationsRead(learnerId: 'learner-1');
-    expect(count, 1);
-    expect(recordedCalls['mark_read']['p_learner_id'], 'learner-1');
-  });
+      final count = await repository.markNotificationsRead(
+        learnerId: 'learner-1',
+      );
+      expect(count, 1);
+      expect(recordedCalls['mark_read']['p_learner_id'], 'learner-1');
+    },
+  );
 }

@@ -90,7 +90,7 @@ select lives_ok(
 );
 
 select is(
-  (select badges_count from public.learner_social_profiles where learner_id = current_setting('test.learner_id')::uuid),
+  (public.get_or_create_learner_social_profile(current_setting('test.learner_id')::uuid)).badges_count,
   1,
   'Learner received Math Champion badge'
 );

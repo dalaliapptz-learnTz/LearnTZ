@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(19);
 
 -- 1. Schema structure checks
 select has_column('public', 'lessons', 'content_blocks', 'lessons has content_blocks column');
@@ -43,6 +43,19 @@ values
   )
 on conflict (id) do nothing;
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
+
+-- Restore the legacy demo learning fixture for this suite; production hardening
+-- intentionally archives grade-less umbrella subjects.
+reset role;
+update public.subjects
+set is_published = true
+where id in (
+  '30000000-0000-0000-0000-000000000101',
+  '30000000-0000-0000-0000-000000000102',
+  '30000000-0000-0000-0000-000000000103'
+);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
 
@@ -93,7 +106,89 @@ select set_config(
   true
 );
 
--- 6. Submit 100% correct answers for all 5 questions
+select set_config(
+  'test.assessment_id',
+  (
+    select item ->> 'assessment_id'
+    from jsonb_array_elements(
+      public.get_topic_assessment_questions(
+        '30000000-0000-0000-0000-000000000201'::uuid,
+        10,
+        current_setting('test.learner_id')::uuid
+      )
+    ) item
+    limit 1
+  ),
+  true
+);
+
+select throws_ok(
+  format(
+    $$
+      select public.submit_assessment_attempt(
+        %L::uuid,
+        '30000000-0000-0000-0000-000000000201'::uuid,
+        '[{"question_id":"40000000-0000-0000-0000-000000000101","answer":1}]'::jsonb,
+        %L::uuid
+      )
+    $$,
+    current_setting('test.learner_id'),
+    current_setting('test.assessment_id')
+  ),
+  '22023',
+  'Answers must contain each server-selected question exactly once',
+  'Submitting only a caller-selected subset is rejected'
+);
+
+select throws_ok(
+  format(
+    $$
+      select public.submit_assessment_attempt(
+        %L::uuid,
+        '30000000-0000-0000-0000-000000000201'::uuid,
+        '[
+          {"question_id":"40000000-0000-0000-0000-000000000101","answer":1},
+          {"question_id":"40000000-0000-0000-0000-000000000101","answer":1},
+          {"question_id":"40000000-0000-0000-0000-000000000101","answer":1},
+          {"question_id":"40000000-0000-0000-0000-000000000101","answer":1},
+          {"question_id":"40000000-0000-0000-0000-000000000101","answer":1}
+        ]'::jsonb,
+        %L::uuid
+      )
+    $$,
+    current_setting('test.learner_id'),
+    current_setting('test.assessment_id')
+  ),
+  '22023',
+  'Answers must contain each server-selected question exactly once',
+  'Repeated question IDs cannot inflate an assessment score'
+);
+
+select throws_ok(
+  format(
+    $$
+      select public.submit_assessment_attempt(
+        %L::uuid,
+        '30000000-0000-0000-0000-000000000201'::uuid,
+        '[
+          {"question_id":"40000000-0000-0000-0000-000000000101","answer":1},
+          {"question_id":"40000000-0000-0000-0000-000000000102","answer":true},
+          {"question_id":"40000000-0000-0000-0000-000000000103","answer":"ba"},
+          {"question_id":"40000000-0000-0000-0000-000000000104","answer":{"p1":"r1","p2":"r2","p3":"r3"}},
+          {"question_id":"40000000-0000-0000-0000-000000000201","answer":1}
+        ]'::jsonb,
+        %L::uuid
+      )
+    $$,
+    current_setting('test.learner_id'),
+    current_setting('test.assessment_id')
+  ),
+  '22023',
+  'Answers must contain each server-selected question exactly once',
+  'A question from another topic cannot be credited to this topic'
+);
+
+-- 6. Submit the server-selected 5-question set
 select lives_ok(
   format(
     $$
@@ -106,10 +201,12 @@ select lives_ok(
           {"question_id": "40000000-0000-0000-0000-000000000103", "answer": "ba"},
           {"question_id": "40000000-0000-0000-0000-000000000104", "answer": {"p1": "r1", "p2": "r2", "p3": "r3"}},
           {"question_id": "40000000-0000-0000-0000-000000000105", "answer": "mama"}
-        ]'::jsonb
+        ]'::jsonb,
+        %L::uuid
       );
     $$,
-    current_setting('test.learner_id')
+    current_setting('test.learner_id'),
+    current_setting('test.assessment_id')
   ),
   'submit_assessment_attempt successfully grades all 5 question types'
 );
@@ -138,6 +235,22 @@ select is(
 );
 
 -- Second attempt elevates to mastered
+select set_config(
+  'test.assessment_id',
+  (
+    select item ->> 'assessment_id'
+    from jsonb_array_elements(
+      public.get_topic_assessment_questions(
+        '30000000-0000-0000-0000-000000000201'::uuid,
+        10,
+        current_setting('test.learner_id')::uuid
+      )
+    ) item
+    limit 1
+  ),
+  true
+);
+
 select lives_ok(
   format(
     $$
@@ -150,10 +263,12 @@ select lives_ok(
           {"question_id": "40000000-0000-0000-0000-000000000103", "answer": "ba"},
           {"question_id": "40000000-0000-0000-0000-000000000104", "answer": {"p1": "r1", "p2": "r2", "p3": "r3"}},
           {"question_id": "40000000-0000-0000-0000-000000000105", "answer": "mama"}
-        ]'::jsonb
+        ]'::jsonb,
+        %L::uuid
       );
     $$,
-    current_setting('test.learner_id')
+    current_setting('test.learner_id'),
+    current_setting('test.assessment_id')
   ),
   'Second attempt executes successfully'
 );

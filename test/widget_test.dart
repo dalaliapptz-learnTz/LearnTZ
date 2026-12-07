@@ -5,6 +5,9 @@ import 'package:learntz/app.dart';
 import 'package:learntz/core/config/country_configuration.dart';
 import 'package:learntz/core/routing/app_router.dart';
 import 'package:learntz/core/state/app_providers.dart';
+import 'package:learntz/features/learners/models/learner_access_models.dart';
+import 'package:learntz/features/learners/providers/learner_auth_providers.dart';
+import 'package:learntz/features/learners/services/learner_auth_service.dart';
 
 const _testCountry = CountryConfiguration(
   countryCode: 'KE',
@@ -23,36 +26,44 @@ class _TestCountryNotifier extends SelectedCountryNotifier {
   CountryConfiguration build() => _testCountry;
 }
 
+class _UnavailableLearnerAuthService extends LearnerAuthService {
+  @override
+  Future<LearnerSession?> getActiveSession() async {
+    throw StateError('Learner session verification is unavailable.');
+  }
+}
+
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
   });
 
-  testWidgets('unified landing page opens directly and navigates to country selection', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    await tester.pumpWidget(const ProviderScope(child: LearnTzApp()));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'unified landing page opens directly and navigates to country selection',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(const ProviderScope(child: LearnTzApp()));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
-    expect(find.text('Learn Anywhere, Anytime.'), findsWidgets);
-    expect(find.text('Sign In'), findsOneWidget);
+      expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
+      expect(find.text('Learn Anywhere, Anytime.'), findsWidgets);
+      expect(find.text('Sign In'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('nav-/country')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Country options require the LearnTZ database to be configured and available.',
-      ),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('nav-/country')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Country options require the LearnTZ database to be configured and available.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
 
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
-  });
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
 
   testWidgets('language menu switches the app to Kiswahili', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: LearnTzApp()));
@@ -114,6 +125,33 @@ void main() {
 
     container.dispose();
   });
+
+  testWidgets(
+    'learner dashboard fails closed when session restoration errors',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          learnerAuthServiceProvider.overrideWithValue(
+            _UnavailableLearnerAuthService(),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const LearnTzApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      container.read(appRouterProvider).go(AppRoutes.learnerDashboard);
+      await tester.pumpAndSettle();
+
+      expect(find.text('STUDENT PORTAL'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      container.dispose();
+    },
+  );
 
   testWidgets('selected country drives product name and brand palette', (
     tester,

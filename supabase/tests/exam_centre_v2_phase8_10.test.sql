@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(15);
 
 select has_table('public', 'examination_attempts', 'examination_attempts exists');
 select has_table('public', 'examination_responses', 'examination_responses exists');
@@ -12,7 +12,8 @@ insert into auth.users (
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at, aud, role
 ) values
   ('00000000-0000-0000-0000-000000000831', 'p810_admin@learntz.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{"full_name":"Phase810 Admin"}'::jsonb, now(), now(), 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-000000000832', 'p810_parent@learntz.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{"full_name":"Phase810 Parent"}'::jsonb, now(), now(), 'authenticated', 'authenticated')
+  ('00000000-0000-0000-0000-000000000832', 'p810_parent@learntz.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{"full_name":"Phase810 Parent"}'::jsonb, now(), now(), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000000000833', 'p810_stranger@learntz.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{"full_name":"Phase810 Stranger"}'::jsonb, now(), now(), 'authenticated', 'authenticated')
 on conflict (id) do nothing;
 
 insert into public.user_roles (user_id, role, country_code) values
@@ -101,6 +102,51 @@ select is(
   'SECURITY: start_exam_v2_attempt never leaks correct_answer to learner'
 );
 
+select set_config(
+  'test.attempt_id',
+  (
+    public.start_exam_v2_attempt(
+      (select id from public.examinations where title = 'Phase810 Online Delivery Test' limit 1),
+      '00000000-0000-0000-0000-000000000839'::uuid
+    ) ->> 'attempt_id'
+  ),
+  true
+);
+select set_config(
+  'test.question_id',
+  (
+    public.start_exam_v2_attempt(
+      (select id from public.examinations where title = 'Phase810 Online Delivery Test' limit 1),
+      '00000000-0000-0000-0000-000000000839'::uuid
+    ) -> 'questions' -> 0 ->> 'id'
+  ),
+  true
+);
+
+-- A different authenticated user cannot mutate the learner's attempt.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000833', true);
+select throws_ok(
+  format(
+    'select public.save_exam_v2_response(%L::uuid, %L::uuid, %L::jsonb)',
+    current_setting('test.attempt_id'),
+    current_setting('test.question_id'),
+    '{"answer":"tampered"}'
+  ),
+  '42501',
+  'Permission denied: caller cannot access this learner attempt',
+  'Unrelated user cannot change another learner exam response'
+);
+select throws_ok(
+  format(
+    'select public.submit_exam_v2_attempt(%L::uuid)',
+    current_setting('test.attempt_id')
+  ),
+  '42501',
+  'Permission denied: caller cannot access this learner attempt',
+  'Unrelated user cannot submit another learner exam attempt'
+);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000832', true);
+
 -- 2. Auto-save both answers using attempt_id & question_id returned by start_exam_v2_attempt
 select is(
   (
@@ -171,7 +217,41 @@ select throws_matching(
   'Duplicate submission is prevented by backend'
 );
 
+reset role;
+with expired_attempt as (
+  insert into public.examination_attempts (
+    examination_id, learner_id, attempt_number, started_at,
+    server_deadline_at, status
+  )
+  select
+    e.id,
+    '00000000-0000-0000-0000-000000000839'::uuid,
+    2,
+    now() - interval '2 hours',
+    now() - interval '1 hour',
+    'in_progress'
+  from public.examinations e
+  where e.title = 'Phase810 Online Delivery Test'
+  returning id
+)
+select set_config(
+  'test.expired_attempt_id',
+  (select id::text from expired_attempt),
+  true
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000832', true);
+select throws_matching(
+  format(
+    'select public.submit_exam_v2_attempt(%L::uuid)',
+    current_setting('test.expired_attempt_id')
+  ),
+  'Examination time expired',
+  'Expired attempt cannot be submitted after server deadline'
+);
+
 -- 5. Releasing results before manual marking is blocked
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000831', true);
 
 select throws_matching(
   $$

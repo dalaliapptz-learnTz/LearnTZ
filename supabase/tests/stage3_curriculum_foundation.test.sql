@@ -106,15 +106,18 @@ select is(
 select is(
   (select count(*)::integer
     from public.curriculum_authorities authority
-    where authority.country_code not in ('TZ', 'KE', 'UG')),
+    where authority.country_code not in ('TZ', 'KE', 'UG', 'RW', 'BI', 'SS')),
   0,
-  'no unverified authorities are invented for other countries'
+  'no unverified authorities are invented outside the supported expansion countries'
 );
 select is(
   (select count(*)::integer from public.curriculum_versions
-    where version_code <> 'tie-primary-pilot-source-review-1'),
+    where version_code not in (
+      'tie-primary-pilot-source-review-1',
+      'TIE_PRIMARY_2023'
+    )),
   0,
-  'no unsupported official curriculum versions are seeded beyond the Stage 3.2 draft'
+  'no unsupported official curriculum versions are seeded beyond known TIE versions'
 );
 
 set local role authenticated;
@@ -134,7 +137,7 @@ select is(
 select is(
   (select count(*)::integer from public.curriculum_versions where status = 'draft'),
   0,
-  'parents cannot read draft curriculum versions'
+  'parents cannot read seeded draft curriculum versions'
 );
 select throws_ok(
   $$select public.create_curriculum_version(

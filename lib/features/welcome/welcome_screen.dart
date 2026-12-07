@@ -26,39 +26,61 @@ class WelcomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC), // Page background #F8FAFC
-      body: SingleChildScrollView(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: isDesktop ? 48 : (isNarrow ? 10 : 16),
-            ),
+      body: LayoutBuilder(
+        builder: (context, viewportConstraints) {
+          return SingleChildScrollView(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Sticky, Overflow-Proof Header Navigation
-                  _LandingHeader(
-                    selectedCountry: selectedCountry,
-                    l10n: l10n,
+              constraints: BoxConstraints(
+                minHeight: viewportConstraints.maxHeight,
+              ),
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isDesktop ? 48 : (isNarrow ? 10 : 16),
                   ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 1120,
+                      minHeight: viewportConstraints.maxHeight,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // 1. Sticky, Overflow-Proof Header Navigation
+                            _LandingHeader(
+                              selectedCountry: selectedCountry,
+                              l10n: l10n,
+                            ),
 
-                  // 2. Uncluttered, Centered Hero Section with Image-Only Animated Logo
-                  const _LandingHeroSection(),
+                            // 2. Uncluttered, Centered Hero Section with Image-Only Animated Logo
+                            const _LandingHeroSection(),
 
-                  // 3. Four Core Learning Feature Cards (Mobile: 2x2, Tablet: 2x2, Desktop: 4 cols)
-                  _LandingFeaturesSection(
-                    selectedCountry: selectedCountry,
-                    l10n: l10n,
+                            // 3. Four Core Learning Feature Cards (Mobile: 2x2, Tablet: 2x2, Desktop: 4 cols)
+                            _LandingFeaturesSection(
+                              selectedCountry: selectedCountry,
+                              l10n: l10n,
+                            ),
+                          ],
+                        ),
+
+                        // 4. Conversion Call-to-Action Banner pinned cleanly to bottom of viewport
+                        _LandingCtaBanner(
+                          selectedCountry: selectedCountry,
+                          l10n: l10n,
+                        ),
+                      ],
+                    ),
                   ),
-
-                  // 4. Conversion Call-to-Action Banner
-                  _LandingCtaBanner(selectedCountry: selectedCountry, l10n: l10n),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -689,7 +711,7 @@ class _FeatureCardState extends State<_FeatureCard> {
               children: [
                 // Real Photo Banner with Vibrant Colour Scrim, Icon Medallion & Category Pill
                 AspectRatio(
-                  aspectRatio: isCompact ? 16 / 7 : 16 / 10,
+                  aspectRatio: isCompact ? 16 / 8.5 : 16 / 10,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -907,8 +929,8 @@ class _LandingCtaBanner extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         isSwahili
-                            ? 'Fungua akaunti ya mzazi, ongeza watoto wako, na ufungue masomo yote yanayozingatia mtaala kamili.'
-                            : 'Set up your parent account, add your children, and unlock complete curriculum-aligned learning.',
+                            ? 'Fungua akaunti ya mzazi, ongeza watoto wako, na uanze masomo ya mtaala.'
+                            : 'Create a parent account, add your children, and start learning.',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

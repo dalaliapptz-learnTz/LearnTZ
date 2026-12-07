@@ -575,6 +575,14 @@
   },
   "pendingInvitationsLabel": "Pending invitations",
   "@pendingInvitationsLabel": {},
+  "communityRequestJoinAction": "Request to join",
+  "@communityRequestJoinAction": {},
+  "communityRequestPending": "Pending approval",
+  "@communityRequestPending": {},
+  "communityReadOnly": "Read-only mode. Social actions are unavailable in independent learner sessions.",
+  "@communityReadOnly": {},
+  "communityAnonymousLearner": "Community learner",
+  "@communityAnonymousLearner": {},
   "noPendingInvitations": "No pending guardian invitations.",
   "@noPendingInvitations": {},
   "revokeInvitationAction": "Revoke",
@@ -723,6 +731,8 @@
   "@takePracticeQuizAction": {},
   "lessonCompletedMessage": "Lesson marked as completed!",
   "@lessonCompletedMessage": {},
+  "progressSavedOfflineMessage": "Progress saved offline. It will sync when you are back online.",
+  "@progressSavedOfflineMessage": {},
   "lessonProgressSavedMessage": "Progress saved at {percent}%.",
   "@lessonProgressSavedMessage": {
     "placeholders": {
@@ -1098,5 +1108,17 @@
   "syncingAction": "Syncing...",
   "@syncingAction": {},
   "syncSuccessMessage": "Offline progress synchronized successfully.",
-  "@syncSuccessMessage": {}
+  "@syncSuccessMessage": {},
+  "socialProfileTitle": "Academic Profile",
+  "@socialProfileTitle": {},
+  "socialProfileUnavailable": "This profile is private or unavailable.",
+  "@socialProfileUnavailable": {},
+  "socialProfileLoadError": "We could not load this profile. Please try again.",
+  "@socialProfileLoadError": {},
+  "socialProfileRetry": "Try again",
+  "@socialProfileRetry": {},
+  "socialNoActiveLearner": "Sign in or select an active learner to continue.",
+  "@socialNoActiveLearner": {},
+  "socialFeedReadOnly": "Social feed is read-only for independent learner sessions.",
+  "@socialFeedReadOnly": {}
 }

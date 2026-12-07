@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
-import '../learners/learner_providers.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
 
@@ -15,7 +14,7 @@ class RevisionCentreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final activeLearner = ref.watch(activeLearnerProvider);
+    final activeLearner = ref.watch(activeLearningLearnerProvider);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -47,11 +46,12 @@ class RevisionCentreScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => context.go(AppRoutes.resourceLibrary),
-                    icon: const Icon(Icons.menu_book_outlined, size: 18),
-                    label: Text(l10n.resourceLibraryTitle),
-                  ),
+                  if (activeLearner?.sessionToken == null)
+                    OutlinedButton.icon(
+                      onPressed: () => context.go(AppRoutes.resourceLibrary),
+                      icon: const Icon(Icons.menu_book_outlined, size: 18),
+                      label: Text(l10n.resourceLibraryTitle),
+                    ),
                 ],
               ),
               const SizedBox(height: 24),
@@ -120,19 +120,19 @@ class _RevisionOverviewHeader extends ConsumerWidget {
                           child: CircularProgressIndicator(
                             value: overview.readinessIndex / 100.0,
                             strokeWidth: 8,
-                            backgroundColor: colorScheme.surfaceContainerHighest,
+                            backgroundColor:
+                                colorScheme.surfaceContainerHighest,
                             color: overview.readinessIndex >= 70
                                 ? Colors.green
                                 : (overview.readinessIndex >= 40
-                                    ? Colors.orange
-                                    : Colors.red),
+                                      ? Colors.orange
+                                      : Colors.red),
                           ),
                         ),
                         Text(
                           '${overview.readinessIndex}%',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -143,17 +143,16 @@ class _RevisionOverviewHeader extends ConsumerWidget {
                         children: [
                           Text(
                             l10n.examReadinessScore,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             overview.readinessIndex >= 75
                                 ? l10n.examReadinessHigh
                                 : (overview.readinessIndex >= 50
-                                    ? l10n.examReadinessModerate
-                                    : l10n.examReadinessNeedsWork),
+                                      ? l10n.examReadinessModerate
+                                      : l10n.examReadinessNeedsWork),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -277,8 +276,9 @@ class _WeakTopicDrillsSectionState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final catalogAsync =
-        ref.watch(learnerRevisionDrillCatalogProvider(widget.learnerId));
+    final catalogAsync = ref.watch(
+      learnerRevisionDrillCatalogProvider(widget.learnerId),
+    );
 
     return catalogAsync.when(
       loading: () => const Padding(
@@ -315,25 +315,24 @@ class _WeakTopicDrillsSectionState
         // Validate selected subject & competence against live catalog
         final activeSubjectId =
             subjects.any((s) => s.subjectId == _selectedSubjectId)
-                ? _selectedSubjectId
-                : subjects.first.subjectId;
+            ? _selectedSubjectId
+            : subjects.first.subjectId;
         final activeSubject = subjects.firstWhere(
           (s) => s.subjectId == activeSubjectId,
           orElse: () => subjects.first,
         );
 
         final competences = activeSubject.competences;
-        final activeCompetenceId = competences.any(
-          (c) => c.mainCompetenceId == _selectedCompetenceId,
-        )
+        final activeCompetenceId =
+            competences.any((c) => c.mainCompetenceId == _selectedCompetenceId)
             ? _selectedCompetenceId
             : null; // null = All Main Competences in selected Subject
 
         final visibleCompetences = activeCompetenceId == null
             ? competences
             : competences
-                .where((c) => c.mainCompetenceId == activeCompetenceId)
-                .toList();
+                  .where((c) => c.mainCompetenceId == activeCompetenceId)
+                  .toList();
 
         // First drillable specific competence for quick Start Drill button
         final firstDrillable = visibleCompetences
@@ -356,22 +355,23 @@ class _WeakTopicDrillsSectionState
                     Text(
                       l10n.weakAreaDrillsTitle,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Categorized by Subject, Main Competence & Specific Competence',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFF64748B),
-                          ),
+                        color: const Color(0xFF64748B),
+                      ),
                     ),
                   ],
                 ),
                 if (firstDrillable != null)
                   FilledButton.tonalIcon(
-                    onPressed: () =>
-                        context.go(AppRoutes.lessonQuiz(firstDrillable.topicId!)),
+                    onPressed: () => context.go(
+                      AppRoutes.lessonQuiz(firstDrillable.topicId!),
+                    ),
                     icon: const Icon(Icons.bolt_rounded, size: 18),
                     label: Text(l10n.startWeakAreaDrill),
                   ),
@@ -383,9 +383,9 @@ class _WeakTopicDrillsSectionState
             Text(
               '1. Subject',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F4C81),
-                  ),
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F4C81),
+              ),
             ),
             const SizedBox(height: 6),
             Wrap(
@@ -413,9 +413,9 @@ class _WeakTopicDrillsSectionState
               Text(
                 '2. Main Competence',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF15803D),
-                    ),
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF15803D),
+                ),
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String?>(
@@ -465,9 +465,9 @@ class _WeakTopicDrillsSectionState
             Text(
               '3. Specific Competences',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFFB45309),
-                  ),
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFFB45309),
+              ),
             ),
             const SizedBox(height: 8),
             for (final comp in visibleCompetences) ...[
@@ -499,9 +499,7 @@ class _WeakTopicDrillsSectionState
                         Expanded(
                           child: Text(
                             comp.title,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: const Color(0xFF0F172A),
@@ -531,8 +529,9 @@ class _WeakTopicDrillsSectionState
                           attemptsLabel: l10n.attemptsLabel,
                           drillLabel: l10n.drillAction,
                           onDrill: sc.topicId != null && sc.topicId!.isNotEmpty
-                              ? () =>
-                                  context.go(AppRoutes.lessonQuiz(sc.topicId!))
+                              ? () => context.go(
+                                  AppRoutes.lessonQuiz(sc.topicId!),
+                                )
                               : () => context.go(AppRoutes.learn),
                         ),
                         const SizedBox(height: 8),
@@ -569,10 +568,10 @@ class _SpecificCompetenceDrillRow extends StatelessWidget {
     final badgeColor = isNew
         ? const Color(0xFF0F4C81)
         : (accuracy < 50
-            ? const Color(0xFFDC2626)
-            : (accuracy < 75
-                ? const Color(0xFFD97706)
-                : const Color(0xFF15803D)));
+              ? const Color(0xFFDC2626)
+              : (accuracy < 75
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFF15803D)));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -703,7 +702,9 @@ class _FlashcardDecksSection extends ConsumerWidget {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.primaryContainer,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primaryContainer,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
@@ -711,7 +712,9 @@ class _FlashcardDecksSection extends ConsumerWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onPrimaryContainer,
                                     ),
                                   ),
                                 ),
@@ -719,7 +722,9 @@ class _FlashcardDecksSection extends ConsumerWidget {
                                 Icon(
                                   Icons.timer_outlined,
                                   size: 14,
-                                  color: Theme.of(context).textTheme.bodySmall?.color,
+                                  color: Theme.of(
+                                    context,
+                                  ).textTheme.bodySmall?.color,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -733,9 +738,8 @@ class _FlashcardDecksSection extends ConsumerWidget {
                               deck.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -750,8 +754,11 @@ class _FlashcardDecksSection extends ConsumerWidget {
                               children: [
                                 Text(
                                   '${deck.cardCount} ${l10n.cardsLabel}',
-                                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                        color: Theme.of(context).colorScheme.primary,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
                                       ),
                                 ),
                                 TextButton.icon(

@@ -575,6 +575,14 @@
   },
   "pendingInvitationsLabel": "Mialiko inayosubiri",
   "@pendingInvitationsLabel": {},
+  "communityRequestJoinAction": "Omba kujiunga",
+  "@communityRequestJoinAction": {},
+  "communityRequestPending": "Inasubiri idhini",
+  "@communityRequestPending": {},
+  "communityReadOnly": "Hali ya kusoma pekee. Vitendo vya kijamii havipatikani kwenye vipindi huru vya mwanafunzi.",
+  "@communityReadOnly": {},
+  "communityAnonymousLearner": "Mwanafunzi wa jumuiya",
+  "@communityAnonymousLearner": {},
   "noPendingInvitations": "Hakuna mialiko ya ulezi inayosubiri.",
   "@noPendingInvitations": {},
   "revokeInvitationAction": "Batilisha",
@@ -723,6 +731,8 @@
   "@takePracticeQuizAction": {},
   "lessonCompletedMessage": "Somo limehifadhiwa kuwa limekamilika!",
   "@lessonCompletedMessage": {},
+  "progressSavedOfflineMessage": "Maendeleo yamehifadhiwa bila mtandao. Yatasawazishwa mtandao utakaporejea.",
+  "@progressSavedOfflineMessage": {},
   "lessonProgressSavedMessage": "Maendeleo yamehifadhiwa kwa {percent}%.",
   "@lessonProgressSavedMessage": {
     "placeholders": {
@@ -1098,5 +1108,17 @@
   "syncingAction": "Inasawazisha...",
   "@syncingAction": {},
   "syncSuccessMessage": "Maendeleo ya nje ya mtandao yamesawazishwa kikamilifu.",
-  "@syncSuccessMessage": {}
+  "@syncSuccessMessage": {},
+  "socialProfileTitle": "Wasifu wa Masomo",
+  "@socialProfileTitle": {},
+  "socialProfileUnavailable": "Wasifu huu ni wa faragha au haupatikani.",
+  "@socialProfileUnavailable": {},
+  "socialProfileLoadError": "Hatukuweza kupakia wasifu huu. Tafadhali jaribu tena.",
+  "@socialProfileLoadError": {},
+  "socialProfileRetry": "Jaribu tena",
+  "@socialProfileRetry": {},
+  "socialNoActiveLearner": "Ingia au chagua mwanafunzi aliye hai ili kuendelea.",
+  "@socialNoActiveLearner": {},
+  "socialFeedReadOnly": "Mtiririko wa jamii unasomeka tu kwa vipindi huru vya mwanafunzi.",
+  "@socialFeedReadOnly": {}
 }

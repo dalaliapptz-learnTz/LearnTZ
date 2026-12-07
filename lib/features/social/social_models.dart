@@ -134,16 +134,15 @@ class LearnerSocialProfile {
       displayName: json['display_name'] as String? ?? 'Learner',
       avatarPreset: json['avatar_preset'] as String? ?? 'owl_scholar',
       bio: json['bio'] as String?,
-      academicInterests: (json['academic_interests'] as List<dynamic>?)
+      academicInterests:
+          (json['academic_interests'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
       points: (json['points'] as num?)?.toInt() ?? 0,
       badgesCount: (json['badges_count'] as num?)?.toInt() ?? 0,
-      profileVisibility:
-          json['profile_visibility'] as String? ?? 'school_only',
-      allowFollowerRequests:
-          json['allow_follower_requests'] as bool? ?? true,
+      profileVisibility: json['profile_visibility'] as String? ?? 'school_only',
+      allowFollowerRequests: json['allow_follower_requests'] as bool? ?? true,
       showAchievements: json['show_achievements'] as bool? ?? true,
       showCommunities: json['show_communities'] as bool? ?? true,
       gradeName: json['grade_name'] as String?,
@@ -161,26 +160,26 @@ class LearnerSocialProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'learner_id': learnerId,
-        'display_name': displayName,
-        'avatar_preset': avatarPreset,
-        'bio': bio,
-        'academic_interests': academicInterests,
-        'points': points,
-        'badges_count': badgesCount,
-        'profile_visibility': profileVisibility,
-        'allow_follower_requests': allowFollowerRequests,
-        'show_achievements': showAchievements,
-        'show_communities': showCommunities,
-        'grade_name': gradeName,
-        'school_name': schoolName,
-        'country_code': countryCode,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-        'is_private': isPrivate,
-        'is_restricted': isRestricted,
-      };
+    'id': id,
+    'learner_id': learnerId,
+    'display_name': displayName,
+    'avatar_preset': avatarPreset,
+    'bio': bio,
+    'academic_interests': academicInterests,
+    'points': points,
+    'badges_count': badgesCount,
+    'profile_visibility': profileVisibility,
+    'allow_follower_requests': allowFollowerRequests,
+    'show_achievements': showAchievements,
+    'show_communities': showCommunities,
+    'grade_name': gradeName,
+    'school_name': schoolName,
+    'country_code': countryCode,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+    'is_private': isPrivate,
+    'is_restricted': isRestricted,
+  };
 
   LearnerSocialProfile copyWith({
     String? id,
@@ -238,7 +237,8 @@ class SocialPost {
   final String? subjectId;
   final String? subjectName;
   final String? topicId;
-  final String postType; // 'question' | 'concept_explanation' | 'study_tip' | 'revision_notes' | 'discovery' | 'resource_share'
+  final String
+  postType; // 'question' | 'concept_explanation' | 'study_tip' | 'revision_notes' | 'discovery' | 'resource_share'
   final String title;
   final String content;
   final List<String> tags;
@@ -284,9 +284,8 @@ class SocialPost {
       postType: json['post_type'] as String? ?? 'question',
       title: json['title'] as String? ?? '',
       content: json['content'] as String? ?? '',
-      tags: (json['tags'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
+      tags:
+          (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
           const [],
       likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
       commentsCount: (json['comments_count'] as num?)?.toInt() ?? 0,
@@ -300,25 +299,25 @@ class SocialPost {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'author_learner_id': authorLearnerId,
-        'author_display_name': authorDisplayName,
-        'author_avatar_preset': authorAvatarPreset,
-        'community_id': communityId,
-        'subject_id': subjectId,
-        'subject_name': subjectName,
-        'topic_id': topicId,
-        'post_type': postType,
-        'title': title,
-        'content': content,
-        'tags': tags,
-        'likes_count': likesCount,
-        'comments_count': commentsCount,
-        'bookmarks_count': bookmarksCount,
-        'viewer_has_reacted': viewerHasReacted,
-        'viewer_has_saved': viewerHasSaved,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'author_learner_id': authorLearnerId,
+    'author_display_name': authorDisplayName,
+    'author_avatar_preset': authorAvatarPreset,
+    'community_id': communityId,
+    'subject_id': subjectId,
+    'subject_name': subjectName,
+    'topic_id': topicId,
+    'post_type': postType,
+    'title': title,
+    'content': content,
+    'tags': tags,
+    'likes_count': likesCount,
+    'comments_count': commentsCount,
+    'bookmarks_count': bookmarksCount,
+    'viewer_has_reacted': viewerHasReacted,
+    'viewer_has_saved': viewerHasSaved,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 /// Comment on an educational post.
@@ -360,21 +359,22 @@ class PostComment {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'post_id': postId,
-        'author_learner_id': authorLearnerId,
-        'author_display_name': authorDisplayName,
-        'author_avatar_preset': authorAvatarPreset,
-        'parent_comment_id': parentCommentId,
-        'content': content,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'post_id': postId,
+    'author_learner_id': authorLearnerId,
+    'author_display_name': authorDisplayName,
+    'author_avatar_preset': authorAvatarPreset,
+    'parent_comment_id': parentCommentId,
+    'content': content,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 /// Hierarchical learning community model.
 class Community {
   final String id;
-  final String communityTier; // 'school' | 'class' | 'district' | 'region' | 'national' | 'subject'
+  final String
+  communityTier; // 'school' | 'class' | 'district' | 'region' | 'national' | 'subject'
   final String name;
   final String? description;
   final String countryCode;
@@ -389,6 +389,7 @@ class Community {
   final bool isOfficial;
   final String? learnerRole;
   final bool isMember;
+  final bool isPending;
 
   const Community({
     required this.id,
@@ -407,6 +408,7 @@ class Community {
     this.isOfficial = true,
     this.learnerRole,
     this.isMember = false,
+    this.isPending = false,
   });
 
   factory Community.fromJson(Map<String, dynamic> json) {
@@ -427,27 +429,29 @@ class Community {
       isOfficial: json['is_official'] as bool? ?? true,
       learnerRole: json['learner_role'] as String?,
       isMember: json['is_member'] as bool? ?? (json['learner_role'] != null),
+      isPending: json['is_pending'] as bool? ?? false,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'community_tier': communityTier,
-        'name': name,
-        'description': description,
-        'country_code': countryCode,
-        'school_id': schoolId,
-        'grade_id': gradeId,
-        'district_name': districtName,
-        'region_name': regionName,
-        'subject_id': subjectId,
-        'icon_name': iconName,
-        'members_count': membersCount,
-        'posts_count': postsCount,
-        'is_official': isOfficial,
-        'learner_role': learnerRole,
-        'is_member': isMember,
-      };
+    'id': id,
+    'community_tier': communityTier,
+    'name': name,
+    'description': description,
+    'country_code': countryCode,
+    'school_id': schoolId,
+    'grade_id': gradeId,
+    'district_name': districtName,
+    'region_name': regionName,
+    'subject_id': subjectId,
+    'icon_name': iconName,
+    'members_count': membersCount,
+    'posts_count': postsCount,
+    'is_official': isOfficial,
+    'learner_role': learnerRole,
+    'is_member': isMember,
+    'is_pending': isPending,
+  };
 }
 
 /// Channel inside a community (e.g. #general, #q-and-a, #announcements).
@@ -477,21 +481,22 @@ class CommunityChannel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'community_id': communityId,
-        'name': name,
-        'channel_type': channelType,
-        'description': description,
-      };
+    'id': id,
+    'community_id': communityId,
+    'name': name,
+    'channel_type': channelType,
+    'description': description,
+  };
 }
 
 /// Message in a community channel.
 class ChannelMessage {
   final String id;
   final String channelId;
-  final String authorLearnerId;
+  final String? authorLearnerId;
   final String authorDisplayName;
   final String authorAvatarPreset;
+  final bool authorProfileVisible;
   final String content;
   final DateTime createdAt;
 
@@ -501,6 +506,7 @@ class ChannelMessage {
     required this.authorLearnerId,
     required this.authorDisplayName,
     required this.authorAvatarPreset,
+    required this.authorProfileVisible,
     required this.content,
     required this.createdAt,
   });
@@ -509,10 +515,11 @@ class ChannelMessage {
     return ChannelMessage(
       id: json['id'] as String? ?? '',
       channelId: json['channel_id'] as String? ?? '',
-      authorLearnerId: json['author_learner_id'] as String? ?? '',
+      authorLearnerId: json['author_learner_id'] as String?,
       authorDisplayName: json['author_display_name'] as String? ?? 'Learner',
       authorAvatarPreset:
           json['author_avatar_preset'] as String? ?? 'owl_scholar',
+      authorProfileVisible: json['author_profile_visible'] as bool? ?? true,
       content: json['content'] as String? ?? '',
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
@@ -521,14 +528,15 @@ class ChannelMessage {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'channel_id': channelId,
-        'author_learner_id': authorLearnerId,
-        'author_display_name': authorDisplayName,
-        'author_avatar_preset': authorAvatarPreset,
-        'content': content,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'channel_id': channelId,
+    'author_learner_id': authorLearnerId,
+    'author_display_name': authorDisplayName,
+    'author_avatar_preset': authorAvatarPreset,
+    'author_profile_visible': authorProfileVisible,
+    'content': content,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 /// Academic challenge and competition model.
@@ -536,7 +544,8 @@ class AcademicChallenge {
   final String id;
   final String title;
   final String description;
-  final String challengeType; // 'daily_quiz' | 'weekly_olympiad' | 'monthly_championship' | 'speed_math' | 'science_quest'
+  final String
+  challengeType; // 'daily_quiz' | 'weekly_olympiad' | 'monthly_championship' | 'speed_math' | 'science_quest'
   final int rewardPoints;
   final String? badgeKey;
   final DateTime startsAt;
@@ -580,7 +589,7 @@ class AcademicChallenge {
           : DateTime.now(),
       endsAt: json['ends_at'] != null
           ? DateTime.tryParse(json['ends_at'].toString()) ??
-              DateTime.now().add(const Duration(days: 7))
+                DateTime.now().add(const Duration(days: 7))
           : DateTime.now().add(const Duration(days: 7)),
       status: json['status'] as String? ?? 'active',
       totalQuestions: (json['total_questions'] as num?)?.toInt() ?? 5,
@@ -595,22 +604,22 @@ class AcademicChallenge {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'description': description,
-        'challenge_type': challengeType,
-        'reward_points': rewardPoints,
-        'badge_key': badgeKey,
-        'starts_at': startsAt.toIso8601String(),
-        'ends_at': endsAt.toIso8601String(),
-        'status': status,
-        'total_questions': totalQuestions,
-        'subject_name': subjectName,
-        'attempt_id': attemptId,
-        'attempt_status': attemptStatus,
-        'learner_score': learnerScore,
-        'completed_at': completedAt?.toIso8601String(),
-      };
+    'id': id,
+    'title': title,
+    'description': description,
+    'challenge_type': challengeType,
+    'reward_points': rewardPoints,
+    'badge_key': badgeKey,
+    'starts_at': startsAt.toIso8601String(),
+    'ends_at': endsAt.toIso8601String(),
+    'status': status,
+    'total_questions': totalQuestions,
+    'subject_name': subjectName,
+    'attempt_id': attemptId,
+    'attempt_status': attemptStatus,
+    'learner_score': learnerScore,
+    'completed_at': completedAt?.toIso8601String(),
+  };
 }
 
 /// Educational leaderboard entry.
@@ -652,16 +661,16 @@ class LeaderboardEntry {
   }
 
   Map<String, dynamic> toJson() => {
-        'rank': rank,
-        'learner_id': learnerId,
-        'display_name': displayName,
-        'avatar_preset': avatarPreset,
-        'points': points,
-        'badges_count': badgesCount,
-        'grade_name': gradeName,
-        'school_name': schoolName,
-        'country_code': countryCode,
-      };
+    'rank': rank,
+    'learner_id': learnerId,
+    'display_name': displayName,
+    'avatar_preset': avatarPreset,
+    'points': points,
+    'badges_count': badgesCount,
+    'grade_name': gradeName,
+    'school_name': schoolName,
+    'country_code': countryCode,
+  };
 }
 
 /// Achievement Badge catalog item.
@@ -694,13 +703,13 @@ class AchievementBadge {
   }
 
   Map<String, dynamic> toJson() => {
-        'badge_key': badgeKey,
-        'name': name,
-        'description': description,
-        'category': category,
-        'icon_name': iconName,
-        'points_required': pointsRequired,
-      };
+    'badge_key': badgeKey,
+    'name': name,
+    'description': description,
+    'category': category,
+    'icon_name': iconName,
+    'points_required': pointsRequired,
+  };
 }
 
 /// Social moderation report model for reporting inappropriate educational content.
@@ -708,7 +717,8 @@ class SocialModerationReport {
   final String id;
   final String reporterLearnerId;
   final String? reporterDisplayName;
-  final String targetType; // 'post' | 'comment' | 'channel_message' | 'learner_profile'
+  final String
+  targetType; // 'post' | 'comment' | 'channel_message' | 'learner_profile'
   final String targetId;
   final String reasonCategory;
   final String? details;
@@ -747,17 +757,17 @@ class SocialModerationReport {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'reporter_learner_id': reporterLearnerId,
-        'reporter_display_name': reporterDisplayName,
-        'target_type': targetType,
-        'target_id': targetId,
-        'reason_category': reasonCategory,
-        'details': details,
-        'status': status,
-        'target_preview': targetPreview,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'reporter_learner_id': reporterLearnerId,
+    'reporter_display_name': reporterDisplayName,
+    'target_type': targetType,
+    'target_id': targetId,
+    'reason_category': reasonCategory,
+    'details': details,
+    'status': status,
+    'target_preview': targetPreview,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 /// Social notification model.
@@ -808,17 +818,16 @@ class SocialNotification {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'recipient_learner_id': recipientLearnerId,
-        'actor_learner_id': actorLearnerId,
-        'actor_display_name': actorDisplayName,
-        'actor_avatar_preset': actorAvatarPreset,
-        'notification_type': notificationType,
-        'title': title,
-        'body': body,
-        'target_route': targetRoute,
-        'is_read': isRead,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'recipient_learner_id': recipientLearnerId,
+    'actor_learner_id': actorLearnerId,
+    'actor_display_name': actorDisplayName,
+    'actor_avatar_preset': actorAvatarPreset,
+    'notification_type': notificationType,
+    'title': title,
+    'body': body,
+    'target_route': targetRoute,
+    'is_read': isRead,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
-

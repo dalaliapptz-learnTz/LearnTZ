@@ -13,15 +13,48 @@ import '../providers/learner_auth_providers.dart';
 class LearnerDashboardScreen extends ConsumerWidget {
   const LearnerDashboardScreen({super.key});
 
-  static const Map<String, ({IconData icon, Color color, String name})> _avatarMeta = {
-    'owl_scholar': (icon: Icons.psychology_outlined, color: Color(0xFF0F4C81), name: 'Wise Owl'),
-    'lion_reader': (icon: Icons.menu_book_rounded, color: Color(0xFFD97706), name: 'Brave Lion'),
-    'cheetah_runner': (icon: Icons.speed_rounded, color: Color(0xFFEA580C), name: 'Cheetah Runner'),
-    'giraffe_thinker': (icon: Icons.lightbulb_outline, color: Color(0xFFCA8A04), name: 'Tall Thinker'),
-    'elephant_math': (icon: Icons.calculate_outlined, color: Color(0xFF2563EB), name: 'Math Champion'),
-    'zebra_writer': (icon: Icons.create_outlined, color: Color(0xFF059669), name: 'Creative Writer'),
-    'falcon_scout': (icon: Icons.explore_outlined, color: Color(0xFF7C3AED), name: 'Explorer Falcon'),
-    'rhino_builder': (icon: Icons.architecture_rounded, color: Color(0xFF4B5563), name: 'Strong Builder'),
+  static const Map<String, ({IconData icon, Color color, String name})>
+  _avatarMeta = {
+    'owl_scholar': (
+      icon: Icons.psychology_outlined,
+      color: Color(0xFF0F4C81),
+      name: 'Wise Owl',
+    ),
+    'lion_reader': (
+      icon: Icons.menu_book_rounded,
+      color: Color(0xFFD97706),
+      name: 'Brave Lion',
+    ),
+    'cheetah_runner': (
+      icon: Icons.speed_rounded,
+      color: Color(0xFFEA580C),
+      name: 'Cheetah Runner',
+    ),
+    'giraffe_thinker': (
+      icon: Icons.lightbulb_outline,
+      color: Color(0xFFCA8A04),
+      name: 'Tall Thinker',
+    ),
+    'elephant_math': (
+      icon: Icons.calculate_outlined,
+      color: Color(0xFF2563EB),
+      name: 'Math Champion',
+    ),
+    'zebra_writer': (
+      icon: Icons.create_outlined,
+      color: Color(0xFF059669),
+      name: 'Creative Writer',
+    ),
+    'falcon_scout': (
+      icon: Icons.explore_outlined,
+      color: Color(0xFF7C3AED),
+      name: 'Explorer Falcon',
+    ),
+    'rhino_builder': (
+      icon: Icons.architecture_rounded,
+      color: Color(0xFF4B5563),
+      name: 'Strong Builder',
+    ),
   };
 
   void _handleExit(BuildContext context, WidgetRef ref, bool isParentManaged) {
@@ -29,7 +62,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(isParentManaged ? 'Exit Child Mode?' : 'Sign Out of LearnTZ?'),
+        title: Text(
+          isParentManaged ? 'Exit Child Mode?' : 'Sign Out of LearnTZ?',
+        ),
         content: Text(
           isParentManaged
               ? 'Return to the Parent Dashboard. Learning progress has been safely saved.'
@@ -43,7 +78,19 @@ class LearnerDashboardScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () async {
               Navigator.of(ctx).pop();
-              await ref.read(activeLearnerSessionProvider.notifier).signOut();
+              try {
+                await ref.read(activeLearnerSessionProvider.notifier).signOut();
+              } on Exception catch (error) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Signed out on this device, but server session revocation failed: $error',
+                      ),
+                    ),
+                  );
+                }
+              }
               if (context.mounted) {
                 if (isParentManaged) {
                   context.go(AppRoutes.parentDashboard);
@@ -53,7 +100,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
               }
             },
             style: FilledButton.styleFrom(
-              backgroundColor: isParentManaged ? LearnTzColors.primary : LearnTzColors.error,
+              backgroundColor: isParentManaged
+                  ? LearnTzColors.primary
+                  : LearnTzColors.error,
             ),
             child: Text(isParentManaged ? 'Return to Parent' : 'Sign Out'),
           ),
@@ -68,9 +117,8 @@ class LearnerDashboardScreen extends ConsumerWidget {
     final isWide = MediaQuery.sizeOf(context).width >= 720;
 
     return sessionAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (err, _) => Scaffold(
         body: Center(
           child: Column(
@@ -95,10 +143,17 @@ class LearnerDashboardScreen extends ConsumerWidget {
         }
 
         final learner = session.learner;
-        final avatarInfo = _avatarMeta[learner.avatarPreset] ??
-            (icon: Icons.school_rounded, color: LearnTzColors.primary, name: 'Learner');
-        final gamifOverview =
-            ref.watch(learnerGamificationOverviewProvider(learner.id)).asData?.value;
+        final avatarInfo =
+            _avatarMeta[learner.avatarPreset] ??
+            (
+              icon: Icons.school_rounded,
+              color: LearnTzColors.primary,
+              name: 'Learner',
+            );
+        final gamifOverview = ref
+            .watch(learnerGamificationOverviewProvider(learner.id))
+            .asData
+            ?.value;
         final liveStreak = gamifOverview?.currentStreak ?? 0;
 
         return Scaffold(
@@ -111,7 +166,11 @@ class LearnerDashboardScreen extends ConsumerWidget {
                 CircleAvatar(
                   radius: 18,
                   backgroundColor: avatarInfo.color.withValues(alpha: 0.15),
-                  child: Icon(avatarInfo.icon, color: avatarInfo.color, size: 20),
+                  child: Icon(
+                    avatarInfo.icon,
+                    color: avatarInfo.color,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -144,7 +203,10 @@ class LearnerDashboardScreen extends ConsumerWidget {
               // Live Streak badge
               Container(
                 margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: LearnTzColors.accent50,
                   borderRadius: BorderRadius.circular(100),
@@ -152,8 +214,11 @@ class LearnerDashboardScreen extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.local_fire_department,
-                        color: LearnTzColors.accent, size: 18),
+                    const Icon(
+                      Icons.local_fire_department,
+                      color: LearnTzColors.accent,
+                      size: 18,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '$liveStreak ${liveStreak == 1 ? 'Day' : 'Days'}',
@@ -169,11 +234,16 @@ class LearnerDashboardScreen extends ConsumerWidget {
               // Exit child mode / sign out button
               IconButton(
                 icon: Icon(
-                  session.isParentManagedMode ? Icons.logout_rounded : Icons.power_settings_new,
+                  session.isParentManagedMode
+                      ? Icons.logout_rounded
+                      : Icons.power_settings_new,
                   color: LearnTzColors.neutral700,
                 ),
-                tooltip: session.isParentManagedMode ? 'Exit Child Mode' : 'Sign Out',
-                onPressed: () => _handleExit(context, ref, session.isParentManagedMode),
+                tooltip: session.isParentManagedMode
+                    ? 'Exit Child Mode'
+                    : 'Sign Out',
+                onPressed: () =>
+                    _handleExit(context, ref, session.isParentManagedMode),
               ),
               const SizedBox(width: 8),
             ],
@@ -201,7 +271,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF0F4C81).withValues(alpha: 0.22),
+                            color: const Color(
+                              0xFF0F4C81,
+                            ).withValues(alpha: 0.22),
                             blurRadius: 18,
                             offset: const Offset(0, 8),
                           ),
@@ -240,14 +312,21 @@ class LearnerDashboardScreen extends ConsumerWidget {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 10, vertical: 4),
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
                                         decoration: BoxDecoration(
-                                          color: Colors.white.withValues(alpha: 0.2),
-                                          borderRadius: BorderRadius.circular(100),
+                                          color: Colors.white.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            100,
+                                          ),
                                         ),
                                         child: Text(
                                           '${learner.countryCode} CURRICULUM',
@@ -278,24 +357,34 @@ class LearnerDashboardScreen extends ConsumerWidget {
                                       ),
                                       const SizedBox(height: 14),
                                       FilledButton.icon(
-                                        onPressed: () => context.go(AppRoutes.learn),
+                                        onPressed: () =>
+                                            context.go(AppRoutes.learn),
                                         style: FilledButton.styleFrom(
                                           backgroundColor: Colors.white,
-                                          foregroundColor: const Color(0xFF0F4C81),
+                                          foregroundColor: const Color(
+                                            0xFF0F4C81,
+                                          ),
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 16,
                                             vertical: 10,
                                           ),
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                           textStyle: const TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13,
                                           ),
                                         ),
-                                        icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                                        label: const Text('Start Today\'s Lesson'),
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text(
+                                          'Start Today\'s Lesson',
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -308,7 +397,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
                                     color: Colors.white.withValues(alpha: 0.18),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.35),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.35,
+                                      ),
                                       width: 2,
                                     ),
                                   ),
@@ -353,7 +444,8 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             title: 'My Subjects',
                             description: 'Explore books, syllabus & lessons',
                             tag: 'Curriculum',
-                            imageAsset: 'assets/images/welcome/feature_syllabi.jpg',
+                            imageAsset:
+                                'assets/images/welcome/feature_syllabi.jpg',
                             icon: Icons.menu_book_rounded,
                             color: const Color(0xFF0F4C81),
                             tint: const Color(0xFFEFF6FF),
@@ -363,9 +455,11 @@ class LearnerDashboardScreen extends ConsumerWidget {
                           ),
                           _buildPhotoHubCard(
                             title: 'Practice Centre',
-                            description: 'Interactive quizzes & smart exercises',
+                            description:
+                                'Interactive quizzes & smart exercises',
                             tag: 'Quizzes',
-                            imageAsset: 'assets/images/welcome/feature_practice.jpg',
+                            imageAsset:
+                                'assets/images/welcome/feature_practice.jpg',
                             icon: Icons.draw_rounded,
                             color: const Color(0xFF15803D),
                             tint: const Color(0xFFF0FDF4),
@@ -375,9 +469,11 @@ class LearnerDashboardScreen extends ConsumerWidget {
                           ),
                           _buildPhotoHubCard(
                             title: 'Revision Centre',
-                            description: 'Flashcards, formula sheets & summaries',
+                            description:
+                                'Flashcards, formula sheets & summaries',
                             tag: 'Flashcards',
-                            imageAsset: 'assets/images/welcome/feature_analytics.jpg',
+                            imageAsset:
+                                'assets/images/welcome/feature_analytics.jpg',
                             icon: Icons.assignment_turned_in_rounded,
                             color: const Color(0xFFEA580C),
                             tint: const Color(0xFFFFF7ED),
@@ -389,7 +485,8 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             title: 'Mock Examinations',
                             description: 'Timed past papers & real exam runner',
                             tag: 'Exams',
-                            imageAsset: 'assets/images/welcome/feature_exams.jpg',
+                            imageAsset:
+                                'assets/images/welcome/feature_exams.jpg',
                             icon: Icons.timer_rounded,
                             color: const Color(0xFF7C3AED),
                             tint: const Color(0xFFF5F3FF),
@@ -399,9 +496,11 @@ class LearnerDashboardScreen extends ConsumerWidget {
                           ),
                           _buildPhotoHubCard(
                             title: 'Achievements',
-                            description: 'Trophies, badges & academic challenges',
+                            description:
+                                'Trophies, badges & academic challenges',
                             tag: 'Rewards',
-                            imageAsset: 'assets/images/welcome/hub_achievements.jpg',
+                            imageAsset:
+                                'assets/images/welcome/hub_achievements.jpg',
                             icon: Icons.emoji_events_rounded,
                             color: const Color(0xFFD97706),
                             tint: const Color(0xFFFFFBEB),
@@ -427,12 +526,13 @@ class LearnerDashboardScreen extends ConsumerWidget {
                           itemCount: hubs.length,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: cols,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            mainAxisExtent: isCompact ? 196 : 248,
-                          ),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: cols,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                mainAxisExtent: isCompact ? 196 : 248,
+                              ),
                           itemBuilder: (_, index) => hubs[index],
                         );
                       },

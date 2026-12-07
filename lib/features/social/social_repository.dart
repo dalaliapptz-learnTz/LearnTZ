@@ -5,13 +5,16 @@ class SocialRepository {
   final SupabaseClient _supabase;
 
   SocialRepository({SupabaseClient? supabase})
-      : _supabase = supabase ?? Supabase.instance.client;
+    : _supabase = supabase ?? Supabase.instance.client;
 
   /// Retrieves or auto-provisions the learner's social profile.
-  Future<LearnerSocialProfile> getOrCreateProfile(String learnerId) async {
+  Future<LearnerSocialProfile> getOrCreateProfile(
+    String learnerId, {
+    String? sessionToken,
+  }) async {
     final response = await _supabase.rpc(
       'get_or_create_learner_social_profile',
-      params: {'p_learner_id': learnerId},
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
     );
 
     if (response is Map<String, dynamic>) {
@@ -19,7 +22,9 @@ class SocialRepository {
     } else if (response is Map) {
       return LearnerSocialProfile.fromJson(Map<String, dynamic>.from(response));
     }
-    throw StateError('Invalid response when fetching social profile: $response');
+    throw StateError(
+      'Invalid response when fetching social profile: $response',
+    );
   }
 
   /// Updates the child's social profile with safety restrictions enforced.
@@ -33,6 +38,7 @@ class SocialRepository {
     bool allowFollowerRequests = true,
     bool showAchievements = true,
     bool showCommunities = true,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'update_learner_social_profile',
@@ -46,6 +52,7 @@ class SocialRepository {
         'p_allow_follower_requests': allowFollowerRequests,
         'p_show_achievements': showAchievements,
         'p_show_communities': showCommunities,
+        'p_session_token': sessionToken,
       },
     );
 
@@ -54,19 +61,23 @@ class SocialRepository {
     } else if (response is Map) {
       return LearnerSocialProfile.fromJson(Map<String, dynamic>.from(response));
     }
-    throw StateError('Invalid response when updating social profile: $response');
+    throw StateError(
+      'Invalid response when updating social profile: $response',
+    );
   }
 
   /// Fetches a child-safe public educational profile respecting privacy settings.
   Future<LearnerSocialProfile?> getPublicProfile({
     required String targetLearnerId,
     String? viewerLearnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'get_public_learner_social_profile',
       params: {
         'p_target_learner_id': targetLearnerId,
         'p_viewer_learner_id': ?viewerLearnerId,
+        'p_session_token': sessionToken,
       },
     );
 
@@ -76,7 +87,9 @@ class SocialRepository {
     } else if (response is Map) {
       return LearnerSocialProfile.fromJson(Map<String, dynamic>.from(response));
     }
-    return null;
+    throw StateError(
+      'Invalid response when fetching public profile: $response',
+    );
   }
 
   /// Fetches the educational activity feed for a learner.
@@ -86,6 +99,7 @@ class SocialRepository {
     String? subjectId,
     int limit = 20,
     int offset = 0,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'get_social_feed',
@@ -95,15 +109,19 @@ class SocialRepository {
         'p_subject_id': ?subjectId,
         'p_limit': limit,
         'p_offset': offset,
+        'p_session_token': sessionToken,
       },
     );
 
     if (response is List) {
       return response
-          .map((item) => SocialPost.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                SocialPost.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     }
-    return const [];
+    throw StateError('Invalid response when fetching social feed: $response');
   }
 
   /// Creates a structured educational post (question, concept explanation, tip).
@@ -161,19 +179,23 @@ class SocialRepository {
   Future<List<PostComment>> getPostComments({
     required String postId,
     String? viewerLearnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'get_post_comments',
       params: {
         'p_post_id': postId,
         'p_viewer_learner_id': ?viewerLearnerId,
+        'p_session_token': sessionToken,
       },
     );
 
     if (response is List) {
       return response
-          .map((item) =>
-              PostComment.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                PostComment.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     }
     return const [];
@@ -211,10 +233,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'toggle_save_post',
-      params: {
-        'p_post_id': postId,
-        'p_learner_id': learnerId,
-      },
+      params: {'p_post_id': postId, 'p_learner_id': learnerId},
     );
 
     return response as bool? ?? false;
@@ -257,16 +276,21 @@ class SocialRepository {
   }
 
   /// Fetches communities the learner is a member of (class, school, national, subject).
-  Future<List<Community>> getLearnerCommunities(String learnerId) async {
+  Future<List<Community>> getLearnerCommunities(
+    String learnerId, {
+    String? sessionToken,
+  }) async {
     final response = await _supabase.rpc(
       'get_learner_communities',
-      params: {'p_learner_id': learnerId},
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
     );
 
     if (response is List) {
       return response
-          .map((item) =>
-              Community.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                Community.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     }
     return const [];
@@ -276,19 +300,23 @@ class SocialRepository {
   Future<List<Community>> getDiscoverableCommunities({
     required String learnerId,
     String? tier,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'get_discoverable_communities',
       params: {
         'p_learner_id': learnerId,
         'p_tier': ?tier,
+        'p_session_token': sessionToken,
       },
     );
 
     if (response is List) {
       return response
-          .map((item) =>
-              Community.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                Community.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     }
     return const [];
@@ -301,10 +329,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'join_community',
-      params: {
-        'p_community_id': communityId,
-        'p_learner_id': learnerId,
-      },
+      params: {'p_community_id': communityId, 'p_learner_id': learnerId},
     );
 
     return response as bool? ?? false;
@@ -317,27 +342,34 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'leave_community',
-      params: {
-        'p_community_id': communityId,
-        'p_learner_id': learnerId,
-      },
+      params: {'p_community_id': communityId, 'p_learner_id': learnerId},
     );
 
     return response as bool? ?? false;
   }
 
   /// Fetches channels in a community (#general, #q-and-a, #announcements).
-  Future<List<CommunityChannel>> getCommunityChannels(
-      String communityId) async {
+  Future<List<CommunityChannel>> getCommunityChannels({
+    required String communityId,
+    required String learnerId,
+    String? sessionToken,
+  }) async {
     final response = await _supabase.rpc(
       'get_community_channels',
-      params: {'p_community_id': communityId},
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+      },
     );
 
     if (response is List) {
       return response
-          .map((item) =>
-              CommunityChannel.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => CommunityChannel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
     }
     return const [];
@@ -346,22 +378,26 @@ class SocialRepository {
   /// Fetches messages in a channel.
   Future<List<ChannelMessage>> getChannelMessages({
     required String channelId,
-    String? viewerLearnerId,
+    required String viewerLearnerId,
+    String? sessionToken,
     int limit = 50,
   }) async {
     final response = await _supabase.rpc(
       'get_channel_messages',
       params: {
         'p_channel_id': channelId,
-        'p_viewer_learner_id': ?viewerLearnerId,
+        'p_viewer_learner_id': viewerLearnerId,
         'p_limit': limit,
+        'p_session_token': sessionToken,
       },
     );
 
     if (response is List) {
       return response
-          .map((item) =>
-              ChannelMessage.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                ChannelMessage.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     }
     return const [];
@@ -387,7 +423,9 @@ class SocialRepository {
     } else if (response is Map) {
       return ChannelMessage.fromJson(Map<String, dynamic>.from(response));
     }
-    throw StateError('Invalid response when sending channel message: $response');
+    throw StateError(
+      'Invalid response when sending channel message: $response',
+    );
   }
 
   /// Fetches active academic challenges and competitions for a learner.
@@ -399,8 +437,11 @@ class SocialRepository {
 
     if (response is List) {
       return response
-          .map((item) =>
-              AcademicChallenge.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => AcademicChallenge.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
     }
     return const [];
@@ -413,10 +454,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'participate_in_challenge',
-      params: {
-        'p_challenge_id': challengeId,
-        'p_learner_id': learnerId,
-      },
+      params: {'p_challenge_id': challengeId, 'p_learner_id': learnerId},
     );
 
     if (response is Map<String, dynamic>) return response;
@@ -456,17 +494,16 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_community_leaderboard',
-      params: {
-        'p_scope': scope,
-        'p_scope_id': scopeId,
-        'p_limit': limit,
-      },
+      params: {'p_scope': scope, 'p_scope_id': scopeId, 'p_limit': limit},
     );
 
     if (response is List) {
       return response
-          .map((item) =>
-              LeaderboardEntry.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => LeaderboardEntry.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
     }
     return const [];
@@ -494,7 +531,9 @@ class SocialRepository {
     if (response is Map<String, dynamic>) {
       return SocialModerationReport.fromJson(response);
     } else if (response is Map) {
-      return SocialModerationReport.fromJson(Map<String, dynamic>.from(response));
+      return SocialModerationReport.fromJson(
+        Map<String, dynamic>.from(response),
+      );
     }
     throw StateError('Invalid response when filing report: $response');
   }
@@ -506,16 +545,16 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_moderation_queue',
-      params: {
-        'p_status': ?status,
-        'p_limit': limit,
-      },
+      params: {'p_status': ?status, 'p_limit': limit},
     );
 
     if (response is List) {
       return response
-          .map((item) => SocialModerationReport.fromJson(
-              Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => SocialModerationReport.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
     }
     return const [];
@@ -529,11 +568,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'review_moderation_report',
-      params: {
-        'p_report_id': reportId,
-        'p_action': action,
-        'p_notes': ?notes,
-      },
+      params: {'p_report_id': reportId, 'p_action': action, 'p_notes': ?notes},
     );
 
     if (response is Map<String, dynamic>) return response;
@@ -558,8 +593,11 @@ class SocialRepository {
 
     if (response is List) {
       return response
-          .map((item) =>
-              SocialNotification.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => SocialNotification.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList();
     }
     return const [];

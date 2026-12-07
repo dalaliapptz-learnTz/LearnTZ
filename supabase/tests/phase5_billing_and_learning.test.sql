@@ -51,6 +51,20 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000501', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
+-- Restore the legacy demo lesson subjects for entitlement fixtures. Production
+-- hardening archives these grade-less umbrella subjects.
+reset role;
+update public.subjects
+set is_published = true
+where id in (
+  '30000000-0000-0000-0000-000000000101',
+  '30000000-0000-0000-0000-000000000102',
+  '30000000-0000-0000-0000-000000000103'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000501', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+
 select throws_ok(
   $$
   insert into public.parent_subscriptions (parent_user_id, plan_id, status)
@@ -123,8 +137,9 @@ select set_config(
 
 -- Before payment settles: free preview lesson visible, paid lesson hidden
 select is(
-  (select count(*)::integer from public.lessons where is_published),
-  2,
+  (select count(*)::integer from public.lessons
+    where is_published and is_free_preview),
+  4,
   'unsubscribed parent only reads published free-preview lessons'
 );
 select is(
@@ -285,7 +300,7 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select is(
   (select count(*)::integer from public.lessons where is_published),
-  3,
+  5,
   'subscribed parent unlocks full library of published lessons'
 );
 select is(

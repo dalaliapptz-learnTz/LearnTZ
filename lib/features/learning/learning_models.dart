@@ -1,3 +1,5 @@
+import 'dart:math';
+
 class LearningSubject {
   const LearningSubject({
     required this.id,
@@ -158,12 +160,7 @@ class LearningLesson {
   List<LessonContentBlock> get effectiveContentBlocks {
     if (contentBlocks.isNotEmpty) return contentBlocks;
     if (bodyMarkdown.trim().isNotEmpty) {
-      return [
-        LessonContentBlock(
-          type: 'markdown',
-          body: bodyMarkdown,
-        ),
-      ];
+      return [LessonContentBlock(type: 'markdown', body: bodyMarkdown)];
     }
     return const [];
   }
@@ -171,7 +168,10 @@ class LearningLesson {
   factory LearningLesson.fromJson(Map<String, dynamic> json) {
     final rawBlocks = json['content_blocks'] as List<dynamic>? ?? const [];
     final blocks = rawBlocks
-        .map((b) => LessonContentBlock.fromJson(Map<String, dynamic>.from(b as Map)))
+        .map(
+          (b) =>
+              LessonContentBlock.fromJson(Map<String, dynamic>.from(b as Map)),
+        )
         .toList(growable: false);
     return LearningLesson(
       id: json['id'] as String,
@@ -197,6 +197,10 @@ class LearnerProgressRecord {
     required this.attemptsCount,
     this.bestQuizScorePercent,
     this.completedAt,
+    this.completionSource,
+    this.completionVerification,
+    this.completionDeclaredAt,
+    this.completionDeviceId,
   });
 
   final String id;
@@ -207,6 +211,10 @@ class LearnerProgressRecord {
   final int attemptsCount;
   final int? bestQuizScorePercent;
   final DateTime? completedAt;
+  final String? completionSource;
+  final String? completionVerification;
+  final DateTime? completionDeclaredAt;
+  final String? completionDeviceId;
 
   bool get isCompleted => status == 'completed';
 
@@ -219,11 +227,16 @@ class LearnerProgressRecord {
       readingProgressPercent:
           (json['reading_progress_percent'] as num?)?.toInt() ?? 0,
       attemptsCount: (json['attempts_count'] as num?)?.toInt() ?? 0,
-      bestQuizScorePercent:
-          (json['best_quiz_score_percent'] as num?)?.toInt(),
+      bestQuizScorePercent: (json['best_quiz_score_percent'] as num?)?.toInt(),
       completedAt: json['completed_at'] == null
           ? null
           : DateTime.parse(json['completed_at'] as String),
+      completionSource: json['completion_source'] as String?,
+      completionVerification: json['completion_verification'] as String?,
+      completionDeclaredAt: json['completion_declared_at'] == null
+          ? null
+          : DateTime.parse(json['completion_declared_at'] as String),
+      completionDeviceId: json['completion_device_id'] as String?,
     );
   }
 }
@@ -379,8 +392,7 @@ class LearnerLearningSummary {
       averageQuizScorePercent:
           (json['average_quiz_score_percent'] as num?)?.toInt() ?? 0,
       masteryPercent: (json['mastery_percent'] as num?)?.toInt() ?? 0,
-      hasActiveSubscription:
-          json['has_active_subscription'] as bool? ?? false,
+      hasActiveSubscription: json['has_active_subscription'] as bool? ?? false,
     );
   }
 }
@@ -399,6 +411,32 @@ class LearningCatalogBundle {
   final Map<String, List<LearningLesson>> lessonsByTopic;
   final Map<String, LearnerProgressRecord> progressByLesson;
   final LearnerLearningSummary summary;
+}
+
+class LearningLearnerContext {
+  const LearningLearnerContext({
+    required this.id,
+    required this.firstName,
+    required this.fullName,
+    required this.countryCode,
+    required this.educationSystemId,
+    required this.curriculumId,
+    required this.educationLevelId,
+    required this.gradeId,
+    this.sessionToken,
+    this.isSessionBased = false,
+  });
+
+  final String id;
+  final String firstName;
+  final String fullName;
+  final String countryCode;
+  final String educationSystemId;
+  final String curriculumId;
+  final String educationLevelId;
+  final String gradeId;
+  final String? sessionToken;
+  final bool isSessionBased;
 }
 
 class ParentSubjectOverview {
@@ -593,9 +631,10 @@ class LearnerDashboardData {
     if (rawCal != null) {
       final terms = rawCal['terms'] as List<dynamic>? ?? const [];
       final currentTerm = terms.cast<Map<String, dynamic>?>().firstWhere(
-            (t) => t?['is_current'] == true,
-            orElse: () => terms.isNotEmpty ? terms.first as Map<String, dynamic> : null,
-          );
+        (t) => t?['is_current'] == true,
+        orElse: () =>
+            terms.isNotEmpty ? terms.first as Map<String, dynamic> : null,
+      );
       termName = currentTerm?['name'] as String?;
     }
 
@@ -619,12 +658,10 @@ class LearnerDashboardData {
               json['resume_lesson'] as Map<String, dynamic>,
             ),
       streakDays: (json['streak_days'] as num?)?.toInt() ?? 1,
-      dailyTargetLessons:
-          (json['daily_target_lessons'] as num?)?.toInt() ?? 1,
+      dailyTargetLessons: (json['daily_target_lessons'] as num?)?.toInt() ?? 1,
       todayCompletedLessons:
           (json['today_completed_lessons'] as num?)?.toInt() ?? 0,
-      dailyTargetMinutes:
-          (json['daily_target_minutes'] as num?)?.toInt() ?? 20,
+      dailyTargetMinutes: (json['daily_target_minutes'] as num?)?.toInt() ?? 20,
       academicCalendarName: rawCal?['name'] as String?,
       activeTermName: termName,
     );
@@ -724,10 +761,15 @@ class CurriculumExplorerTopic {
       assessmentCriteria: json['assessment_criteria'] as String?,
       sourcePage: (json['source_page'] as num?)?.toInt(),
       subtopics: rawSubtopics
-          .map((s) => CurriculumExplorerSubtopic.fromJson(s as Map<String, dynamic>))
+          .map(
+            (s) =>
+                CurriculumExplorerSubtopic.fromJson(s as Map<String, dynamic>),
+          )
           .toList(growable: false),
       lessons: rawLessons
-          .map((l) => CurriculumExplorerLesson.fromJson(l as Map<String, dynamic>))
+          .map(
+            (l) => CurriculumExplorerLesson.fromJson(l as Map<String, dynamic>),
+          )
           .toList(growable: false),
     );
   }
@@ -759,8 +801,10 @@ class CurriculumExplorerSubject {
   final List<CurriculumExplorerTopic> topics;
 
   int get totalLessons => topics.fold(0, (sum, t) => sum + t.lessons.length);
-  int get totalSubtopics => topics.fold(0, (sum, t) => sum + t.subtopics.length);
-  int get totalPeriods => topics.fold(0, (sum, t) => sum + (t.periodAllocation ?? 0));
+  int get totalSubtopics =>
+      topics.fold(0, (sum, t) => sum + t.subtopics.length);
+  int get totalPeriods =>
+      topics.fold(0, (sum, t) => sum + (t.periodAllocation ?? 0));
 
   bool get isCompulsory => classification.toLowerCase() == 'compulsory';
   bool get isElective => classification.toLowerCase() == 'elective';
@@ -785,17 +829,16 @@ class CurriculumExplorerSubject {
       gradeId: json['grade_id'] as String?,
       displayOrder: (json['display_order'] as num?)?.toInt() ?? 1,
       topics: rawTopics
-          .map((t) => CurriculumExplorerTopic.fromJson(t as Map<String, dynamic>))
+          .map(
+            (t) => CurriculumExplorerTopic.fromJson(t as Map<String, dynamic>),
+          )
           .toList(growable: false),
     );
   }
 }
 
 class MatchingPremiseResponse {
-  const MatchingPremiseResponse({
-    required this.id,
-    required this.text,
-  });
+  const MatchingPremiseResponse({required this.id, required this.text});
 
   final String id;
   final String text;
@@ -805,6 +848,7 @@ class QuestionBankItem {
   const QuestionBankItem({
     required this.id,
     required this.topicId,
+    this.assessmentId,
     this.lessonId,
     required this.questionType,
     required this.difficultyLevel,
@@ -818,6 +862,7 @@ class QuestionBankItem {
 
   final String id;
   final String topicId;
+  final String? assessmentId;
   final String? lessonId;
   final String questionType;
   final String difficultyLevel;
@@ -838,7 +883,8 @@ class QuestionBankItem {
       opts = rawOptions.map((e) => e.toString()).toList(growable: false);
     } else if (rawOptions is Map) {
       final rawPremises = rawOptions['premises'] as List<dynamic>? ?? const [];
-      final rawResponses = rawOptions['responses'] as List<dynamic>? ?? const [];
+      final rawResponses =
+          rawOptions['responses'] as List<dynamic>? ?? const [];
       for (final p in rawPremises) {
         if (p is Map) {
           premises.add(
@@ -864,6 +910,7 @@ class QuestionBankItem {
     return QuestionBankItem(
       id: json['id'] as String,
       topicId: json['topic_id'] as String,
+      assessmentId: json['assessment_id'] as String?,
       lessonId: json['lesson_id'] as String?,
       questionType: json['question_type'] as String,
       difficultyLevel: json['difficulty_level'] as String? ?? 'medium',
@@ -984,7 +1031,8 @@ class LearnerRecommendation {
       title: json['title'] as String,
       reason: json['reason'] as String,
       priority: (json['priority'] as num?)?.toInt() ?? 1,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime.now(),
     );
   }
@@ -1057,7 +1105,8 @@ class LearnerMasteryReport {
   final List<LearnerSubjectMasteryBreakdown> subjectsBreakdown;
 
   factory LearnerMasteryReport.fromJson(Map<String, dynamic> json) {
-    final rawBreakdown = json['subjects_breakdown'] as List<dynamic>? ?? const [];
+    final rawBreakdown =
+        json['subjects_breakdown'] as List<dynamic>? ?? const [];
     return LearnerMasteryReport(
       learnerId: json['learner_id'] as String,
       totalTopics: (json['total_topics'] as num?)?.toInt() ?? 0,
@@ -1065,7 +1114,8 @@ class LearnerMasteryReport {
       proficientTopics: (json['proficient_topics'] as num?)?.toInt() ?? 0,
       inProgressTopics: (json['in_progress_topics'] as num?)?.toInt() ?? 0,
       notStartedTopics: (json['not_started_topics'] as num?)?.toInt() ?? 0,
-      overallAccuracyRate: (json['overall_accuracy_rate'] as num?)?.toDouble() ?? 0.0,
+      overallAccuracyRate:
+          (json['overall_accuracy_rate'] as num?)?.toDouble() ?? 0.0,
       streakDays: (json['streak_days'] as num?)?.toInt() ?? 0,
       readinessIndex: (json['readiness_index'] as num?)?.toInt() ?? 0,
       subjectsBreakdown: rawBreakdown
@@ -1140,14 +1190,23 @@ class LearnerRevisionOverview {
       learnerId: json['learner_id'] as String,
       curriculumId: json['curriculum_id'] as String,
       readinessIndex: (json['readiness_index'] as num?)?.toInt() ?? 0,
-      totalCurriculumTopics: (json['total_curriculum_topics'] as num?)?.toInt() ?? 0,
-      proficientTopicsCount: (json['proficient_topics_count'] as num?)?.toInt() ?? 0,
-      masteredTopicsCount: (json['mastered_topics_count'] as num?)?.toInt() ?? 0,
+      totalCurriculumTopics:
+          (json['total_curriculum_topics'] as num?)?.toInt() ?? 0,
+      proficientTopicsCount:
+          (json['proficient_topics_count'] as num?)?.toInt() ?? 0,
+      masteredTopicsCount:
+          (json['mastered_topics_count'] as num?)?.toInt() ?? 0,
       weakTopics: rawWeak
-          .map((item) => LearnerWeakTopicItem.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => LearnerWeakTopicItem.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
           .toList(growable: false),
-      flashcardDecksCount: (json['flashcard_decks_count'] as num?)?.toInt() ?? 0,
-      learningResourcesCount: (json['learning_resources_count'] as num?)?.toInt() ?? 0,
+      flashcardDecksCount:
+          (json['flashcard_decks_count'] as num?)?.toInt() ?? 0,
+      learningResourcesCount:
+          (json['learning_resources_count'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -1194,7 +1253,9 @@ class FlashcardDeck {
       description: json['description'] as String? ?? '',
       cardCount: (json['card_count'] as num?)?.toInt() ?? 0,
       estimatedMinutes: (json['estimated_minutes'] as num?)?.toInt() ?? 5,
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'] as String) : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'] as String)
+          : null,
     );
   }
 }
@@ -1296,11 +1357,14 @@ class LearningResourceItem {
       fileFormat: json['file_format'] as String? ?? 'pdf',
       fileSizeBytes: (json['file_size_bytes'] as num?)?.toInt(),
       durationSeconds: (json['duration_seconds'] as num?)?.toInt(),
-      authorOrPublisher: json['author_or_publisher'] as String? ?? 'LearnTZ Editorial',
+      authorOrPublisher:
+          json['author_or_publisher'] as String? ?? 'LearnTZ Editorial',
       isOfficial: json['is_official'] as bool? ?? true,
       isDownloadable: json['is_downloadable'] as bool? ?? true,
       isPremium: json['is_premium'] as bool? ?? false,
-      metadata: json['metadata'] is Map ? Map<String, dynamic>.from(json['metadata'] as Map) : const {},
+      metadata: json['metadata'] is Map
+          ? Map<String, dynamic>.from(json['metadata'] as Map)
+          : const {},
     );
   }
 }
@@ -1318,12 +1382,33 @@ class OfflineSyncEvent {
   final Map<String, dynamic> payload;
   final DateTime clientRecordedAt;
 
+  factory OfflineSyncEvent.create({
+    required String eventType,
+    required Map<String, dynamic> payload,
+    DateTime? clientRecordedAt,
+  }) {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return OfflineSyncEvent(
+      clientEventId:
+          '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}',
+      eventType: eventType,
+      payload: payload,
+      clientRecordedAt: (clientRecordedAt ?? DateTime.now()).toUtc(),
+    );
+  }
+
   Map<String, dynamic> toJson() => {
-        'client_event_id': clientEventId,
-        'event_type': eventType,
-        'payload': payload,
-        'client_recorded_at': clientRecordedAt.toIso8601String(),
-      };
+    'client_event_id': clientEventId,
+    'event_type': eventType,
+    'payload': payload,
+    'client_recorded_at': clientRecordedAt.toIso8601String(),
+  };
 
   factory OfflineSyncEvent.fromJson(Map<String, dynamic> json) {
     return OfflineSyncEvent(
@@ -1353,10 +1438,10 @@ class OfflineSyncResult {
   factory OfflineSyncResult.fromJson(Map<String, dynamic> json) {
     return OfflineSyncResult(
       learnerId: json['learner_id'] as String,
-      eventsReceived: (json['events_received'] as num?)?.toInt() ?? 0,
-      eventsProcessed: (json['events_processed'] as num?)?.toInt() ?? 0,
-      eventsDuplicate: (json['events_duplicate'] as num?)?.toInt() ?? 0,
-      syncedAt: DateTime.tryParse(json['synced_at'] as String? ?? '') ?? DateTime.now(),
+      eventsReceived: (json['events_received'] as num).toInt(),
+      eventsProcessed: (json['events_processed'] as num).toInt(),
+      eventsDuplicate: (json['events_duplicate'] as num).toInt(),
+      syncedAt: DateTime.parse(json['synced_at'] as String),
     );
   }
 }
@@ -1394,7 +1479,9 @@ class SubjectOfflinePack {
       description: json['description'] as String? ?? '',
       topics: json['topics'] as List<dynamic>? ?? const [],
       flashcardDecks: json['flashcard_decks'] as List<dynamic>? ?? const [],
-      packedAt: DateTime.tryParse(json['packed_at'] as String? ?? '') ?? DateTime.now(),
+      packedAt:
+          DateTime.tryParse(json['packed_at'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 }
@@ -1448,7 +1535,8 @@ class RevisionDrillCompetence {
   final List<RevisionDrillSpecificCompetence> specificCompetences;
 
   factory RevisionDrillCompetence.fromJson(Map<String, dynamic> json) {
-    final rawSpecific = json['specific_competences'] as List<dynamic>? ?? const [];
+    final rawSpecific =
+        json['specific_competences'] as List<dynamic>? ?? const [];
     return RevisionDrillCompetence(
       mainCompetenceId: json['main_competence_id'].toString(),
       code: json['code'] as String? ?? '',

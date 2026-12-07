@@ -231,7 +231,12 @@ class _ChallengesTab extends ConsumerWidget {
         learnerId: learnerId,
         onCompleted: () {
           ref.invalidate(activeChallengesProvider(learnerId));
-          ref.invalidate(learnerSocialProfileProvider(learnerId));
+          ref.invalidate(
+            learnerSocialProfileProvider((
+              learnerId: learnerId,
+              sessionToken: null,
+            )),
+          );
         },
       ),
     );

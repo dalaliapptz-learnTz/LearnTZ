@@ -21,7 +21,7 @@ select has_function('public', 'add_post_comment', ARRAY['uuid', 'uuid', 'text', 
 select has_function('public', 'toggle_save_post', ARRAY['uuid', 'uuid'], 'toggle_save_post should exist');
 select has_function('public', 'toggle_follow_learner', ARRAY['uuid', 'uuid'], 'toggle_follow_learner should exist');
 select has_function('public', 'block_learner', ARRAY['uuid', 'uuid', 'text'], 'block_learner should exist');
-select has_function('public', 'get_social_feed', ARRAY['uuid', 'text', 'uuid', 'integer', 'integer'], 'get_social_feed should exist');
+select has_function('public', 'get_social_feed', ARRAY['uuid', 'text', 'uuid', 'integer', 'integer', 'text'], 'get_social_feed should exist');
 
 -- 2. Setup Test Parents and Learners
 insert into auth.users (
@@ -106,6 +106,15 @@ select throws_ok(
 );
 
 -- 5. Create Valid Post and Verify Counters & Points
+select public.update_learner_social_profile(
+  current_setting('test.learner_1')::uuid,
+  'Amani B.',
+  'owl_scholar',
+  null,
+  '{}',
+  'public'
+);
+
 select set_config(
   'test.post_1',
   (public.create_social_post(
@@ -118,7 +127,7 @@ select set_config(
 );
 
 select is(
-  (select points from public.learner_social_profiles where learner_id = current_setting('test.learner_1')::uuid),
+  (public.get_or_create_learner_social_profile(current_setting('test.learner_1')::uuid)).points,
   10,
   'Author received 10 points for publishing post'
 );
@@ -137,8 +146,8 @@ select lives_ok(
 );
 
 select is(
-  (select likes_count from public.social_posts where id = current_setting('test.post_1')::uuid),
-  1,
+  public.get_social_feed(current_setting('test.learner_2')::uuid) -> 0 ->> 'likes_count',
+  '1',
   'Likes count incremented to 1'
 );
 

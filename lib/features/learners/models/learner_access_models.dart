@@ -1,9 +1,21 @@
 // LearnTZ — Independent Learner Access & Device Management Models
 
 enum LearnerAccessMode {
-  parentManaged('parent_managed', 'Parent Device', 'Child accesses LearnTZ on parent device in supervised child mode'),
-  independentDevice('independent_device', 'Own Device', 'Child signs in independently on their own phone, tablet, or computer'),
-  setupLater('setup_later', 'Set Up Later', 'Decide device arrangement later from the parent dashboard');
+  parentManaged(
+    'parent_managed',
+    'Parent Device',
+    'Child accesses LearnTZ on parent device in supervised child mode',
+  ),
+  independentDevice(
+    'independent_device',
+    'Own Device',
+    'Child signs in independently on their own phone, tablet, or computer',
+  ),
+  setupLater(
+    'setup_later',
+    'Set Up Later',
+    'Decide device arrangement later from the parent dashboard',
+  );
 
   const LearnerAccessMode(this.code, this.label, this.description);
 
@@ -39,7 +51,8 @@ class LearnerDevice {
       deviceType: json['device_type'] as String? ?? 'phone',
       isActive: json['is_active'] as bool? ?? true,
       lastActiveAt: json['last_active_at'] != null
-          ? DateTime.tryParse(json['last_active_at'] as String) ?? DateTime.now()
+          ? DateTime.tryParse(json['last_active_at'] as String) ??
+                DateTime.now()
           : DateTime.now(),
       lastSyncAt: json['last_sync_at'] != null
           ? DateTime.tryParse(json['last_sync_at'] as String) ?? DateTime.now()
@@ -60,15 +73,15 @@ class LearnerDevice {
   final DateTime createdAt;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'device_identifier': deviceIdentifier,
-        'device_name': deviceName,
-        'device_type': deviceType,
-        'is_active': isActive,
-        'last_active_at': lastActiveAt.toIso8601String(),
-        'last_sync_at': lastSyncAt.toIso8601String(),
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'device_identifier': deviceIdentifier,
+    'device_name': deviceName,
+    'device_type': deviceType,
+    'is_active': isActive,
+    'last_active_at': lastActiveAt.toIso8601String(),
+    'last_sync_at': lastSyncAt.toIso8601String(),
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 class LearnerActivationToken {
@@ -91,7 +104,8 @@ class LearnerActivationToken {
       learnerCode: json['learner_code'] as String? ?? '',
       learnerName: json['learner_name'] as String? ?? '',
       expiresAt: json['expires_at'] != null
-          ? DateTime.tryParse(json['expires_at'] as String) ?? DateTime.now().add(const Duration(minutes: 15))
+          ? DateTime.tryParse(json['expires_at'] as String) ??
+                DateTime.now().add(const Duration(minutes: 15))
           : DateTime.now().add(const Duration(minutes: 15)),
       expiresInSeconds: (json['expires_in_seconds'] as num?)?.toInt() ?? 900,
       qrPayload: json['qr_payload'] as String?,
@@ -110,15 +124,15 @@ class LearnerActivationToken {
   bool get isExpired => DateTime.now().isAfter(expiresAt);
 
   Map<String, dynamic> toJson() => {
-        'token_id': tokenId,
-        'token_code': tokenCode,
-        'learner_id': learnerId,
-        'learner_code': learnerCode,
-        'learner_name': learnerName,
-        'expires_at': expiresAt.toIso8601String(),
-        'expires_in_seconds': expiresInSeconds,
-        'qr_payload': qrPayload,
-      };
+    'token_id': tokenId,
+    'token_code': tokenCode,
+    'learner_id': learnerId,
+    'learner_code': learnerCode,
+    'learner_name': learnerName,
+    'expires_at': expiresAt.toIso8601String(),
+    'expires_in_seconds': expiresInSeconds,
+    'qr_payload': qrPayload,
+  };
 }
 
 class LearnerSessionProfile {
@@ -142,7 +156,8 @@ class LearnerSessionProfile {
       id: json['id'] as String? ?? '',
       firstName: json['first_name'] as String? ?? '',
       lastName: json['last_name'] as String? ?? '',
-      fullName: json['full_name'] as String? ??
+      fullName:
+          json['full_name'] as String? ??
           '${json['first_name'] ?? ''} ${json['last_name'] ?? ''}'.trim(),
       learnerCode: json['learner_code'] as String? ?? '',
       avatarPreset: json['avatar_preset'] as String? ?? 'owl_scholar',
@@ -169,19 +184,19 @@ class LearnerSessionProfile {
   final LearnerAccessMode accessMode;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'first_name': firstName,
-        'last_name': lastName,
-        'full_name': fullName,
-        'learner_code': learnerCode,
-        'avatar_preset': avatarPreset,
-        'country_code': countryCode,
-        'education_system_id': educationSystemId,
-        'curriculum_id': curriculumId,
-        'education_level_id': educationLevelId,
-        'grade_id': gradeId,
-        'access_mode': accessMode.code,
-      };
+    'id': id,
+    'first_name': firstName,
+    'last_name': lastName,
+    'full_name': fullName,
+    'learner_code': learnerCode,
+    'avatar_preset': avatarPreset,
+    'country_code': countryCode,
+    'education_system_id': educationSystemId,
+    'curriculum_id': curriculumId,
+    'education_level_id': educationLevelId,
+    'grade_id': gradeId,
+    'access_mode': accessMode.code,
+  };
 }
 
 class LearnerSession {
@@ -194,16 +209,29 @@ class LearnerSession {
   });
 
   factory LearnerSession.fromJson(Map<String, dynamic> json) {
+    final token = json['session_token'];
+    final expiresAt = json['session_expires_at'];
+    if (token is! String || token.isEmpty || expiresAt is! String) {
+      throw const FormatException('Learner session is missing required fields');
+    }
+
+    final parsedExpiry = DateTime.tryParse(expiresAt);
+    if (parsedExpiry == null) {
+      throw const FormatException('Learner session expiry is invalid');
+    }
+
+    final learnerJson = json['learner'];
+    if (learnerJson is! Map<String, dynamic> ||
+        learnerJson['id'] is! String ||
+        (learnerJson['id'] as String).isEmpty) {
+      throw const FormatException('Learner session profile is invalid');
+    }
+
     return LearnerSession(
-      sessionToken: json['session_token'] as String? ?? '',
-      sessionExpiresAt: json['session_expires_at'] != null
-          ? DateTime.tryParse(json['session_expires_at'] as String) ??
-              DateTime.now().add(const Duration(days: 30))
-          : DateTime.now().add(const Duration(days: 30)),
+      sessionToken: token,
+      sessionExpiresAt: parsedExpiry,
       deviceId: json['device_id'] as String?,
-      learner: LearnerSessionProfile.fromJson(
-        json['learner'] as Map<String, dynamic>? ?? const {},
-      ),
+      learner: LearnerSessionProfile.fromJson(learnerJson),
       isParentManagedMode: json['is_parent_managed_mode'] as bool? ?? false,
     );
   }
@@ -217,12 +245,12 @@ class LearnerSession {
   bool get isExpired => DateTime.now().isAfter(sessionExpiresAt);
 
   Map<String, dynamic> toJson() => {
-        'session_token': sessionToken,
-        'session_expires_at': sessionExpiresAt.toIso8601String(),
-        'device_id': deviceId,
-        'learner': learner.toJson(),
-        'is_parent_managed_mode': isParentManagedMode,
-      };
+    'session_token': sessionToken,
+    'session_expires_at': sessionExpiresAt.toIso8601String(),
+    'device_id': deviceId,
+    'learner': learner.toJson(),
+    'is_parent_managed_mode': isParentManagedMode,
+  };
 }
 
 class LearnerDeviceManagement {
@@ -257,8 +285,9 @@ class LearnerDeviceManagement {
       devices: rawDevices
           .map((d) => LearnerDevice.fromJson(d as Map<String, dynamic>))
           .toList(growable: false),
-      activeActivationToken:
-          rawToken != null ? LearnerActivationToken.fromJson(rawToken) : null,
+      activeActivationToken: rawToken != null
+          ? LearnerActivationToken.fromJson(rawToken)
+          : null,
     );
   }
 

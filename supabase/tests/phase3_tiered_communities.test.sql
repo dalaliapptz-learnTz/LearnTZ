@@ -13,13 +13,13 @@ select has_table('public', 'community_memberships', 'community_memberships table
 select has_table('public', 'community_channels', 'community_channels table should exist');
 select has_table('public', 'channel_messages', 'channel_messages table should exist');
 
-select has_function('public', 'get_learner_communities', ARRAY['uuid'], 'get_learner_communities should exist');
-select has_function('public', 'get_discoverable_communities', ARRAY['uuid', 'text'], 'get_discoverable_communities should exist');
+select has_function('public', 'get_learner_communities', ARRAY['uuid', 'text'], 'get_learner_communities should validate learner identity');
+select has_function('public', 'get_discoverable_communities', ARRAY['uuid', 'text', 'text'], 'get_discoverable_communities should validate learner identity');
 select has_function('public', 'join_community', ARRAY['uuid', 'uuid'], 'join_community should exist');
 select has_function('public', 'leave_community', ARRAY['uuid', 'uuid'], 'leave_community should exist');
-select has_function('public', 'get_community_channels', ARRAY['uuid'], 'get_community_channels should exist');
+select has_function('public', 'get_community_channels', ARRAY['uuid', 'uuid', 'text'], 'get_community_channels should require learner identity');
 select has_function('public', 'send_channel_message', ARRAY['uuid', 'uuid', 'text'], 'send_channel_message should exist');
-select has_function('public', 'get_channel_messages', ARRAY['uuid', 'uuid', 'integer'], 'get_channel_messages should exist');
+select has_function('public', 'get_channel_messages', ARRAY['uuid', 'uuid', 'integer', 'text'], 'get_channel_messages should validate viewer identity');
 
 -- 2. Verify National Community Seeds
 select isnt_empty(
@@ -81,8 +81,33 @@ select is(
 
 -- 5. Test Channel Creation and Child Safety in Channel Messages
 select set_config(
+  'test.national_community_id',
+  (
+    select community.value ->> 'id'
+    from jsonb_array_elements(
+      public.get_learner_communities(
+        current_setting('test.learner_id')::uuid,
+        null
+      )
+    ) as community(value)
+    where community.value ->> 'community_tier' = 'national'
+  ),
+  true
+);
+
+select set_config(
   'test.channel_id',
-  (select id::text from public.community_channels where name = 'general' limit 1),
+  (
+    select channel.value ->> 'id'
+    from jsonb_array_elements(
+      public.get_community_channels(
+        current_setting('test.national_community_id')::uuid,
+        current_setting('test.learner_id')::uuid,
+        null
+      )
+    ) as channel(value)
+    where channel.value ->> 'name' = 'general'
+  ),
   true
 );
 

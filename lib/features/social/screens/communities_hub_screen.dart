@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../learners/learner_providers.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 
@@ -30,9 +30,9 @@ class _CommunitiesHubScreenState extends ConsumerState<CommunitiesHubScreen>
 
   @override
   Widget build(BuildContext context) {
-    final activeLearner = ref.watch(activeLearnerProvider);
+    final identity = ref.watch(activeSocialLearnerIdentityProvider);
 
-    if (activeLearner == null) {
+    if (identity == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Educational Communities')),
         body: const Center(
@@ -56,11 +56,19 @@ class _CommunitiesHubScreenState extends ConsumerState<CommunitiesHubScreen>
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              ref.invalidate(learnerCommunitiesProvider(activeLearner.id));
-              ref.invalidate(discoverableCommunitiesProvider((
-                learnerId: activeLearner.id,
-                tier: null,
-              )));
+              ref.invalidate(
+                learnerCommunitiesProvider((
+                  learnerId: identity.learnerId,
+                  sessionToken: identity.sessionToken,
+                )),
+              );
+              ref.invalidate(
+                discoverableCommunitiesProvider((
+                  learnerId: identity.learnerId,
+                  tier: null,
+                  sessionToken: identity.sessionToken,
+                )),
+              );
             },
           ),
         ],
@@ -68,8 +76,15 @@ class _CommunitiesHubScreenState extends ConsumerState<CommunitiesHubScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          _MyCommunitiesTab(learnerId: activeLearner.id),
-          _DiscoverCommunitiesTab(learnerId: activeLearner.id),
+          _MyCommunitiesTab(
+            learnerId: identity.learnerId,
+            sessionToken: identity.sessionToken,
+          ),
+          _DiscoverCommunitiesTab(
+            learnerId: identity.learnerId,
+            sessionToken: identity.sessionToken,
+            readOnly: identity.isSessionBased,
+          ),
         ],
       ),
     );
@@ -78,17 +93,26 @@ class _CommunitiesHubScreenState extends ConsumerState<CommunitiesHubScreen>
 
 class _MyCommunitiesTab extends ConsumerWidget {
   final String learnerId;
+  final String? sessionToken;
 
-  const _MyCommunitiesTab({required this.learnerId});
+  const _MyCommunitiesTab({
+    required this.learnerId,
+    required this.sessionToken,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final communitiesAsync =
-        ref.watch(learnerCommunitiesProvider(learnerId));
+    final communitiesAsync = ref.watch(
+      learnerCommunitiesProvider((
+        learnerId: learnerId,
+        sessionToken: sessionToken,
+      )),
+    );
 
     return communitiesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Error: $err')),
+      error: (err, stack) =>
+          Center(child: Text(AppLocalizations.of(context)!.requestFailed)),
       data: (communities) {
         if (communities.isEmpty) {
           return const Center(
@@ -105,8 +129,14 @@ class _MyCommunitiesTab extends ConsumerWidget {
             return _CommunityCard(
               community: community,
               learnerId: learnerId,
+              sessionToken: sessionToken,
               isMember: true,
-              onTapped: () => _openCommunityChannels(context, community, learnerId),
+              onTapped: () => _openCommunityChannels(
+                context,
+                community,
+                learnerId,
+                sessionToken,
+              ),
             );
           },
         );
@@ -118,12 +148,14 @@ class _MyCommunitiesTab extends ConsumerWidget {
     BuildContext context,
     Community community,
     String learnerId,
+    String? sessionToken,
   ) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (ctx) => _CommunityDetailScreen(
           community: community,
           learnerId: learnerId,
+          sessionToken: sessionToken,
         ),
       ),
     );
@@ -132,18 +164,29 @@ class _MyCommunitiesTab extends ConsumerWidget {
 
 class _DiscoverCommunitiesTab extends ConsumerWidget {
   final String learnerId;
+  final String? sessionToken;
+  final bool readOnly;
 
-  const _DiscoverCommunitiesTab({required this.learnerId});
+  const _DiscoverCommunitiesTab({
+    required this.learnerId,
+    required this.sessionToken,
+    required this.readOnly,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final discoverAsync = ref.watch(
-      discoverableCommunitiesProvider((learnerId: learnerId, tier: null)),
+      discoverableCommunitiesProvider((
+        learnerId: learnerId,
+        tier: null,
+        sessionToken: sessionToken,
+      )),
     );
 
     return discoverAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Error: $err')),
+      error: (err, stack) =>
+          Center(child: Text(AppLocalizations.of(context)!.requestFailed)),
       data: (communities) {
         if (communities.isEmpty) {
           return const Center(
@@ -160,7 +203,10 @@ class _DiscoverCommunitiesTab extends ConsumerWidget {
             return _CommunityCard(
               community: community,
               learnerId: learnerId,
+              sessionToken: sessionToken,
               isMember: community.isMember,
+              isPending: community.isPending,
+              readOnly: readOnly,
               onTapped: community.isMember
                   ? () {
                       Navigator.of(context).push(
@@ -168,6 +214,7 @@ class _DiscoverCommunitiesTab extends ConsumerWidget {
                           builder: (ctx) => _CommunityDetailScreen(
                             community: community,
                             learnerId: learnerId,
+                            sessionToken: sessionToken,
                           ),
                         ),
                       );
@@ -184,13 +231,19 @@ class _DiscoverCommunitiesTab extends ConsumerWidget {
 class _CommunityCard extends ConsumerWidget {
   final Community community;
   final String learnerId;
+  final String? sessionToken;
   final bool isMember;
+  final bool isPending;
+  final bool readOnly;
   final VoidCallback? onTapped;
 
   const _CommunityCard({
     required this.community,
     required this.learnerId,
+    required this.sessionToken,
     required this.isMember,
+    this.isPending = false,
+    this.readOnly = false,
     this.onTapped,
   });
 
@@ -231,6 +284,7 @@ class _CommunityCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Card(
       elevation: 1,
@@ -247,8 +301,9 @@ class _CommunityCard extends ConsumerWidget {
                 children: [
                   CircleAvatar(
                     radius: 22,
-                    backgroundColor:
-                        theme.colorScheme.primary.withValues(alpha: 0.1),
+                    backgroundColor: theme.colorScheme.primary.withValues(
+                      alpha: 0.1,
+                    ),
                     child: Icon(
                       _getTierIcon(community.communityTier),
                       color: theme.colorScheme.primary,
@@ -280,32 +335,44 @@ class _CommunityCard extends ConsumerWidget {
                   ),
                   if (!isMember)
                     FilledButton.tonal(
-                      onPressed: () async {
-                        try {
-                          await ref
-                              .read(socialRepositoryProvider)
-                              .joinCommunity(
-                                communityId: community.id,
-                                learnerId: learnerId,
-                              );
-                          ref.invalidate(
-                            learnerCommunitiesProvider(learnerId),
-                          );
-                          ref.invalidate(
-                            discoverableCommunitiesProvider((
-                              learnerId: learnerId,
-                              tier: null,
-                            )),
-                          );
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Join failed: $e')),
-                            );
-                          }
-                        }
-                      },
-                      child: const Text('Join'),
+                      onPressed: isPending || readOnly
+                          ? null
+                          : () async {
+                              try {
+                                await ref
+                                    .read(socialRepositoryProvider)
+                                    .joinCommunity(
+                                      communityId: community.id,
+                                      learnerId: learnerId,
+                                    );
+                                ref.invalidate(
+                                  learnerCommunitiesProvider((
+                                    learnerId: learnerId,
+                                    sessionToken: sessionToken,
+                                  )),
+                                );
+                                ref.invalidate(
+                                  discoverableCommunitiesProvider((
+                                    learnerId: learnerId,
+                                    tier: null,
+                                    sessionToken: sessionToken,
+                                  )),
+                                );
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(l10n.requestFailed)),
+                                  );
+                                }
+                              }
+                            },
+                      child: Text(
+                        isPending
+                            ? l10n.communityRequestPending
+                            : readOnly
+                            ? l10n.communityReadOnly
+                            : l10n.communityRequestJoinAction,
+                      ),
                     )
                   else
                     const Icon(Icons.chevron_right, color: Colors.grey),
@@ -324,8 +391,11 @@ class _CommunityCard extends ConsumerWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(Icons.people_alt_outlined,
-                      size: 16, color: Colors.grey.shade600),
+                  Icon(
+                    Icons.people_alt_outlined,
+                    size: 16,
+                    color: Colors.grey.shade600,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     '${community.membersCount} members',
@@ -335,7 +405,9 @@ class _CommunityCard extends ConsumerWidget {
                   if (community.learnerRole != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.green.shade50,
                         borderRadius: BorderRadius.circular(6),
@@ -363,10 +435,12 @@ class _CommunityCard extends ConsumerWidget {
 class _CommunityDetailScreen extends ConsumerStatefulWidget {
   final Community community;
   final String learnerId;
+  final String? sessionToken;
 
   const _CommunityDetailScreen({
     required this.community,
     required this.learnerId,
+    required this.sessionToken,
   });
 
   @override
@@ -380,19 +454,25 @@ class _CommunityDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    final channelsAsync =
-        ref.watch(communityChannelsProvider(widget.community.id));
+    final channelsAsync = ref.watch(
+      communityChannelsProvider((
+        communityId: widget.community.id,
+        learnerId: widget.learnerId,
+        sessionToken: widget.sessionToken,
+      )),
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.community.name),
-      ),
+      appBar: AppBar(title: Text(widget.community.name)),
       body: channelsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error loading channels: $err')),
+        error: (err, stack) =>
+            Center(child: Text(AppLocalizations.of(context)!.requestFailed)),
         data: (channels) {
           if (channels.isEmpty) {
-            return const Center(child: Text('No channels available in this community.'));
+            return const Center(
+              child: Text('No channels available in this community.'),
+            );
           }
 
           final activeChannel = channels.firstWhere(
@@ -405,7 +485,10 @@ class _CommunityDetailScreenState
               // Channel Tabs
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: channels.map((channel) {
                     final isSelected = activeChannel.id == channel.id;
@@ -431,6 +514,12 @@ class _CommunityDetailScreenState
                 child: _ChannelChatView(
                   channel: activeChannel,
                   learnerId: widget.learnerId,
+                  sessionToken: widget.sessionToken,
+                  readOnly:
+                      ref
+                          .watch(activeSocialLearnerIdentityProvider)
+                          ?.isSessionBased ??
+                      true,
                 ),
               ),
             ],
@@ -444,10 +533,14 @@ class _CommunityDetailScreenState
 class _ChannelChatView extends ConsumerStatefulWidget {
   final CommunityChannel channel;
   final String learnerId;
+  final String? sessionToken;
+  final bool readOnly;
 
   const _ChannelChatView({
     required this.channel,
     required this.learnerId,
+    required this.sessionToken,
+    required this.readOnly,
   });
 
   @override
@@ -474,6 +567,7 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
   }
 
   Future<void> _handleSendMessage() async {
+    if (widget.readOnly) return;
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
@@ -491,20 +585,25 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
 
     setState(() => _isSending = true);
     try {
-      await ref.read(socialRepositoryProvider).sendChannelMessage(
+      await ref
+          .read(socialRepositoryProvider)
+          .sendChannelMessage(
             channelId: widget.channel.id,
             authorLearnerId: widget.learnerId,
             content: text,
           );
       _messageController.clear();
-      ref.invalidate(channelMessagesProvider((
-        channelId: widget.channel.id,
-        viewerId: widget.learnerId,
-      )));
+      ref.invalidate(
+        channelMessagesProvider((
+          channelId: widget.channel.id,
+          viewerId: widget.learnerId,
+          sessionToken: widget.sessionToken,
+        )),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send: $e')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.requestFailed)),
         );
       }
     } finally {
@@ -514,10 +613,14 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
 
   @override
   Widget build(BuildContext context) {
-    final messagesAsync = ref.watch(channelMessagesProvider((
-      channelId: widget.channel.id,
-      viewerId: widget.learnerId,
-    )));
+    final messagesAsync = ref.watch(
+      channelMessagesProvider((
+        channelId: widget.channel.id,
+        viewerId: widget.learnerId,
+        sessionToken: widget.sessionToken,
+      )),
+    );
+    final l10n = AppLocalizations.of(context)!;
 
     return Column(
       children: [
@@ -525,7 +628,7 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
         Expanded(
           child: messagesAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, stack) => Center(child: Text('Error: $err')),
+            error: (err, stack) => Center(child: Text(l10n.requestFailed)),
             data: (messages) {
               if (messages.isEmpty) {
                 return Center(
@@ -552,15 +655,19 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
 
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment:
-                        isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+                    mainAxisAlignment: isMe
+                        ? MainAxisAlignment.end
+                        : MainAxisAlignment.start,
                     children: [
                       if (!isMe) ...[
                         CircleAvatar(
                           radius: 16,
                           backgroundColor: avatar.primaryColor,
-                          child: Icon(avatar.icon,
-                              size: 16, color: Colors.white),
+                          child: Icon(
+                            avatar.icon,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -569,10 +676,9 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: isMe
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.12)
+                                ? Theme.of(
+                                    context,
+                                  ).colorScheme.primary.withValues(alpha: 0.12)
                                 : Colors.grey.shade100,
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -583,7 +689,9 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
                             children: [
                               if (!isMe)
                                 Text(
-                                  msg.authorDisplayName,
+                                  msg.authorProfileVisible
+                                      ? msg.authorDisplayName
+                                      : l10n.communityAnonymousLearner,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 12,
@@ -607,43 +715,48 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
         ),
         const Divider(height: 1),
 
-        // Message input bar
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _messageController,
-                  maxLength: 1000,
-                  decoration: InputDecoration(
-                    hintText: 'Message #${widget.channel.name}...',
-                    counterText: '',
-                    border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+        if (widget.readOnly)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(l10n.communityReadOnly),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _messageController,
+                    maxLength: 1000,
+                    decoration: InputDecoration(
+                      hintText: 'Message #${widget.channel.name}...',
+                      counterText: '',
+                      border: const OutlineInputBorder(),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                icon: _isSending
-                    ? const SizedBox(
-                        height: 16,
-                        width: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.send),
-                onPressed: _isSending ? null : _handleSendMessage,
-              ),
-            ],
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  icon: _isSending
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send),
+                  onPressed: _isSending ? null : _handleSendMessage,
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

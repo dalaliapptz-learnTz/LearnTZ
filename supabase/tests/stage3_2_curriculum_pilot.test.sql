@@ -129,7 +129,8 @@ select set_config(
 );
 
 select is(
-  (select count(*)::integer from public.curriculum_versions),
+  (select count(*)::integer from public.curriculum_versions
+    where version_code = 'tie-primary-pilot-source-review-1'),
   1,
   'the TIE primary source-review pilot version is seeded once'
 );

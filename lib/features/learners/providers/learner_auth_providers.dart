@@ -13,17 +13,17 @@ final learnerAuthServiceProvider = Provider<LearnerAuthService>((ref) {
 class LearnerSessionNotifier extends Notifier<AsyncValue<LearnerSession?>> {
   @override
   AsyncValue<LearnerSession?> build() {
-    return const AsyncValue.data(null);
+    Future<void>.microtask(init);
+    return const AsyncValue.loading();
   }
 
   LearnerAuthService get _service => ref.read(learnerAuthServiceProvider);
 
   Future<void> init() async {
+    state = const AsyncValue.loading();
     try {
       final session = await _service.getActiveSession();
-      if (session != null) {
-        state = AsyncValue.data(session);
-      }
+      state = AsyncValue.data(session);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
@@ -100,15 +100,18 @@ class LearnerSessionNotifier extends Notifier<AsyncValue<LearnerSession?>> {
   }
 
   Future<void> signOut() async {
-    await _service.signOut();
-    state = const AsyncValue.data(null);
+    try {
+      await _service.signOut();
+    } finally {
+      state = const AsyncValue.data(null);
+    }
   }
 }
 
 final activeLearnerSessionProvider =
     NotifierProvider<LearnerSessionNotifier, AsyncValue<LearnerSession?>>(
-  LearnerSessionNotifier.new,
-);
+      LearnerSessionNotifier.new,
+    );
 
 final isChildModeActiveProvider = Provider<bool>((ref) {
   final session = ref.watch(activeLearnerSessionProvider).asData?.value;
@@ -116,7 +119,10 @@ final isChildModeActiveProvider = Provider<bool>((ref) {
 });
 
 final learnerDeviceManagementProvider =
-    FutureProvider.family<LearnerDeviceManagement, String>((ref, learnerId) async {
-  final service = ref.watch(learnerAuthServiceProvider);
-  return service.getDeviceManagement(learnerId);
-});
+    FutureProvider.family<LearnerDeviceManagement, String>((
+      ref,
+      learnerId,
+    ) async {
+      final service = ref.watch(learnerAuthServiceProvider);
+      return service.getDeviceManagement(learnerId);
+    });

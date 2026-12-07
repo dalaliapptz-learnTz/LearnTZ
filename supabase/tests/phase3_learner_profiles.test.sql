@@ -9,9 +9,9 @@ select plan(15);
 
 -- 1. Table and Functions existence
 select has_table('public', 'learner_social_profiles', 'learner_social_profiles table should exist');
-select has_function('public', 'get_or_create_learner_social_profile', ARRAY['uuid'], 'get_or_create_learner_social_profile should exist');
-select has_function('public', 'update_learner_social_profile', ARRAY['uuid', 'text', 'text', 'text', 'text[]', 'text', 'boolean', 'boolean', 'boolean'], 'update_learner_social_profile should exist');
-select has_function('public', 'get_public_learner_social_profile', ARRAY['uuid', 'uuid'], 'get_public_learner_social_profile should exist');
+select has_function('public', 'get_or_create_learner_social_profile', ARRAY['uuid', 'text'], 'get_or_create_learner_social_profile should exist');
+select has_function('public', 'update_learner_social_profile', ARRAY['uuid', 'text', 'text', 'text', 'text[]', 'text', 'boolean', 'boolean', 'boolean', 'text'], 'update_learner_social_profile should exist');
+select has_function('public', 'get_public_learner_social_profile', ARRAY['uuid', 'uuid', 'text'], 'get_public_learner_social_profile should exist');
 
 -- 2. Setup Test Users
 insert into auth.users (
@@ -59,19 +59,19 @@ select set_config(
 );
 
 -- 4. Verify Automatic Social Profile Provisioning
-select isnt_empty(
-  format('select * from public.learner_social_profiles where learner_id = %L::uuid', current_setting('test.learner_id')),
+select ok(
+  (public.get_or_create_learner_social_profile(current_setting('test.learner_id')::uuid)).id is not null,
   'Social profile was auto-provisioned upon learner creation'
 );
 
 select is(
-  (select display_name from public.learner_social_profiles where learner_id = current_setting('test.learner_id')::uuid),
+  (public.get_or_create_learner_social_profile(current_setting('test.learner_id')::uuid)).display_name,
   'Zawadi K.',
   'Auto-provisioned display name uses safe pseudonymous initial'
 );
 
 select is(
-  (select avatar_preset from public.learner_social_profiles where learner_id = current_setting('test.learner_id')::uuid),
+  (public.get_or_create_learner_social_profile(current_setting('test.learner_id')::uuid)).avatar_preset,
   'owl_scholar',
   'Default avatar is owl_scholar'
 );
@@ -110,7 +110,7 @@ select lives_ok(
 );
 
 select is(
-  (select display_name from public.learner_social_profiles where learner_id = current_setting('test.learner_id')::uuid),
+  (public.get_or_create_learner_social_profile(current_setting('test.learner_id')::uuid)).display_name,
   'MathWizard',
   'Display name updated to MathWizard'
 );
@@ -160,9 +160,9 @@ select public.update_learner_social_profile(
 select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000002', true);
 
 select is(
-  (public.get_public_learner_social_profile(current_setting('test.learner_id')::uuid) ->> 'is_private'),
-  'true',
-  'Stranger viewing private profile gets is_private: true'
+  public.get_public_learner_social_profile(current_setting('test.learner_id')::uuid),
+  null::jsonb,
+  'Stranger cannot retrieve a private profile'
 );
 
 select * from finish();

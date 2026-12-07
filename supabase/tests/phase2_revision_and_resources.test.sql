@@ -33,6 +33,15 @@ on conflict (id) do nothing;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd1000000-0000-0000-0000-000000000001', true);
 
+-- Restore the legacy demo subject fixture for this suite. Production hardening
+-- archives grade-less umbrella subjects while retaining the revision test data.
+reset role;
+update public.subjects
+set is_published = true
+where id = '30000000-0000-0000-0000-000000000101';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd1000000-0000-0000-0000-000000000001', true);
+
 -- Create learner
 select set_config(
   'test.learner_id',

@@ -39,7 +39,7 @@ on conflict do nothing;
 -- 2. Test unauthenticated throws 42501
 select throws_matching(
   $$ select public.get_content_studio_metrics('TZ') $$,
-  'Authentication required',
+  'Authentication is required for Content Studio',
   'Unauthenticated query to content studio metrics fails'
 );
 

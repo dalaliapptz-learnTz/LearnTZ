@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../learners/learner_providers.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import 'moderation_report_dialog.dart';
@@ -29,22 +29,24 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeLearner = ref.watch(activeLearnerProvider);
+    final activeLearner = ref.watch(activeSocialLearnerIdentityProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     if (activeLearner == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Community Feed')),
-        body: const Center(
-          child: Text('Please select an active learner to access the feed.'),
+        body: Center(
+          child: Text(l10n.socialNoActiveLearner),
         ),
       );
     }
 
     final feedAsync = ref.watch(
       socialFeedProvider((
-        viewerId: activeLearner.id,
+        viewerId: activeLearner.learnerId,
         postType: _selectedPostType,
         subjectId: _selectedSubjectId,
+        sessionToken: activeLearner.sessionToken,
       )),
     );
 
@@ -57,21 +59,33 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(
               socialFeedProvider((
-                viewerId: activeLearner.id,
+                viewerId: activeLearner.learnerId,
                 postType: _selectedPostType,
                 subjectId: _selectedSubjectId,
+                sessionToken: activeLearner.sessionToken,
               )),
             ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_comment_outlined),
-        label: const Text('Ask / Share'),
-        onPressed: () => _showCreatePostDialog(context, activeLearner.id),
-      ),
+      floatingActionButton: activeLearner.isSessionBased
+          ? null
+          : FloatingActionButton.extended(
+              icon: const Icon(Icons.add_comment_outlined),
+              label: const Text('Ask / Share'),
+              onPressed: () =>
+                  _showCreatePostDialog(context, activeLearner.learnerId),
+            ),
       body: Column(
         children: [
+          if (activeLearner.isSessionBased)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                l10n.socialFeedReadOnly,
+                textAlign: TextAlign.center,
+              ),
+            ),
           // Filter Chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -114,9 +128,10 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                       ElevatedButton(
                         onPressed: () => ref.invalidate(
                           socialFeedProvider((
-                            viewerId: activeLearner.id,
+                            viewerId: activeLearner.learnerId,
                             postType: _selectedPostType,
                             subjectId: _selectedSubjectId,
+                            sessionToken: activeLearner.sessionToken,
                           )),
                         ),
                         child: const Text('Retry'),
@@ -162,13 +177,16 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                     final post = posts[index];
                     return _PostCard(
                       post: post,
-                      viewerLearnerId: activeLearner.id,
+                      viewerLearnerId: activeLearner.learnerId,
+                      sessionToken: activeLearner.sessionToken,
+                      isReadOnly: activeLearner.isSessionBased,
                       onReactionChanged: () {
                         ref.invalidate(
                           socialFeedProvider((
-                            viewerId: activeLearner.id,
+                            viewerId: activeLearner.learnerId,
                             postType: _selectedPostType,
                             subjectId: _selectedSubjectId,
+                            sessionToken: activeLearner.sessionToken,
                           )),
                         );
                       },
@@ -198,6 +216,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
               viewerId: learnerId,
               postType: _selectedPostType,
               subjectId: _selectedSubjectId,
+              sessionToken: null,
             )),
           );
         },
@@ -209,11 +228,15 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
 class _PostCard extends ConsumerWidget {
   final SocialPost post;
   final String viewerLearnerId;
+  final String? sessionToken;
+  final bool isReadOnly;
   final VoidCallback onReactionChanged;
 
   const _PostCard({
     required this.post,
     required this.viewerLearnerId,
+    required this.sessionToken,
+    required this.isReadOnly,
     required this.onReactionChanged,
   });
 
@@ -268,8 +291,21 @@ class _PostCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Author row
-            Row(
-              children: [
+            if (isReadOnly)
+              Row(
+                children: [
+                  const Icon(Icons.thumb_up_alt_outlined, size: 18),
+                  const SizedBox(width: 6),
+                  Text('${post.likesCount}'),
+                  const SizedBox(width: 20),
+                  const Icon(Icons.chat_bubble_outline, size: 18),
+                  const SizedBox(width: 6),
+                  Text('${post.commentsCount}'),
+                ],
+              )
+            else
+              Row(
+                children: [
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: avatar.primaryColor,
@@ -346,35 +382,37 @@ class _PostCard extends ConsumerWidget {
             // Interactions row
             Row(
               children: [
-                // Helpful Reaction
-                TextButton.icon(
-                  onPressed: () async {
-                    try {
-                      await ref.read(socialRepositoryProvider).toggleReaction(
-                            postId: post.id,
-                            learnerId: viewerLearnerId,
-                            reactionType: 'helpful',
+                if (!isReadOnly)
+                  TextButton.icon(
+                    onPressed: () async {
+                      try {
+                        await ref
+                            .read(socialRepositoryProvider)
+                            .toggleReaction(
+                              postId: post.id,
+                              learnerId: viewerLearnerId,
+                              reactionType: 'helpful',
+                            );
+                        onReactionChanged();
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Reaction error: $e')),
                           );
-                      onReactionChanged();
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Reaction error: $e')),
-                        );
+                        }
                       }
-                    }
-                  },
-                  icon: Icon(
-                    post.viewerHasReacted
-                        ? Icons.thumb_up_alt
-                        : Icons.thumb_up_alt_outlined,
-                    size: 18,
-                    color: post.viewerHasReacted ? theme.primaryColor : null,
+                    },
+                    icon: Icon(
+                      post.viewerHasReacted
+                          ? Icons.thumb_up_alt
+                          : Icons.thumb_up_alt_outlined,
+                      size: 18,
+                      color:
+                          post.viewerHasReacted ? theme.primaryColor : null,
+                    ),
+                    label: Text('${post.likesCount}'),
                   ),
-                  label: Text('${post.likesCount}'),
-                ),
 
-                // Comment Button
                 TextButton.icon(
                   onPressed: () => _showCommentsSheet(context, ref),
                   icon: const Icon(Icons.chat_bubble_outline, size: 18),
@@ -383,87 +421,92 @@ class _PostCard extends ConsumerWidget {
 
                 const Spacer(),
 
-                // Save / Bookmark Button
-                IconButton(
-                  tooltip: 'Save for revision',
-                  icon: Icon(
-                    post.viewerHasSaved
-                        ? Icons.bookmark
-                        : Icons.bookmark_border,
-                    color: post.viewerHasSaved ? Colors.amber.shade800 : null,
-                  ),
-                  onPressed: () async {
-                    try {
-                      await ref.read(socialRepositoryProvider).toggleSavePost(
-                            postId: post.id,
-                            learnerId: viewerLearnerId,
-                          );
-                      onReactionChanged();
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Save error: $e')),
-                        );
-                      }
-                    }
-                  },
-                ),
-
-                // Block Author Menu
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 20),
-                  onSelected: (val) async {
-                    if (val == 'report') {
-                      await showDialog(
-                        context: context,
-                        builder: (ctx) => ModerationReportDialog(
-                          reporterLearnerId: viewerLearnerId,
-                          targetType: 'post',
-                          targetId: post.id,
-                          targetTitle: post.title,
-                        ),
-                      );
-                    } else if (val == 'block') {
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Block Learner?'),
-                          content: const Text(
-                            'Their posts and comments will no longer appear in your feed.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Cancel'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Block'),
-                            ),
-                          ],
-                        ),
-                      );
-
-                      if (confirmed == true) {
-                        await ref.read(socialRepositoryProvider).blockLearner(
-                              blockerLearnerId: viewerLearnerId,
-                              blockedLearnerId: post.authorLearnerId,
+                if (!isReadOnly) ...[
+                  IconButton(
+                    tooltip: 'Save for revision',
+                    icon: Icon(
+                      post.viewerHasSaved
+                          ? Icons.bookmark
+                          : Icons.bookmark_border,
+                      color:
+                          post.viewerHasSaved ? Colors.amber.shade800 : null,
+                    ),
+                    onPressed: () async {
+                      try {
+                        await ref
+                            .read(socialRepositoryProvider)
+                            .toggleSavePost(
+                              postId: post.id,
+                              learnerId: viewerLearnerId,
                             );
                         onReactionChanged();
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Save error: $e')),
+                          );
+                        }
                       }
-                    }
-                  },
-                  itemBuilder: (ctx) => const [
-                    PopupMenuItem(
-                      value: 'report',
-                      child: Text('Report Inappropriate Content'),
-                    ),
-                    PopupMenuItem(
-                      value: 'block',
-                      child: Text('Block Contributor'),
-                    ),
-                  ],
-                ),
+                    },
+                  ),
+
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, size: 20),
+                    onSelected: (val) async {
+                      if (val == 'report') {
+                        await showDialog(
+                          context: context,
+                          builder: (ctx) => ModerationReportDialog(
+                            reporterLearnerId: viewerLearnerId,
+                            targetType: 'post',
+                            targetId: post.id,
+                            targetTitle: post.title,
+                            ),
+                        );
+                      } else if (val == 'block') {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Block Learner?'),
+                            content: const Text(
+                              'Their posts and comments will no longer appear in your feed.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Block'),
+                              ),
+                            ],
+                          ),
+                        );
+
+                        if (confirmed == true) {
+                          await ref
+                              .read(socialRepositoryProvider)
+                              .blockLearner(
+                                blockerLearnerId: viewerLearnerId,
+                                blockedLearnerId: post.authorLearnerId,
+                              );
+                          onReactionChanged();
+                        }
+                      }
+                    },
+                    itemBuilder: (ctx) => const [
+                      PopupMenuItem(
+                        value: 'report',
+                        child: Text('Report Inappropriate Content'),
+                      ),
+                      PopupMenuItem(
+                        value: 'block',
+                        child: Text('Block Contributor'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ],
@@ -482,6 +525,8 @@ class _PostCard extends ConsumerWidget {
       builder: (ctx) => _CommentsSheet(
         postId: post.id,
         viewerLearnerId: viewerLearnerId,
+        sessionToken: sessionToken,
+        isReadOnly: isReadOnly,
         onCommentAdded: onReactionChanged,
       ),
     );
@@ -757,11 +802,15 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
 class _CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
   final String viewerLearnerId;
+  final String? sessionToken;
+  final bool isReadOnly;
   final VoidCallback onCommentAdded;
 
   const _CommentsSheet({
     required this.postId,
     required this.viewerLearnerId,
+    required this.sessionToken,
+    required this.isReadOnly,
     required this.onCommentAdded,
   });
 
@@ -814,6 +863,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       ref.invalidate(postCommentsProvider((
         postId: widget.postId,
         viewerId: widget.viewerLearnerId,
+        sessionToken: widget.sessionToken,
       )));
       widget.onCommentAdded();
     } catch (e) {
@@ -833,6 +883,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     final commentsAsync = ref.watch(postCommentsProvider((
       postId: widget.postId,
       viewerId: widget.viewerLearnerId,
+      sessionToken: widget.sessionToken,
     )));
 
     return Container(
@@ -919,41 +970,49 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
               },
             ),
           ),
-          const Divider(height: 1),
-          const SizedBox(height: 8),
-
-          // Comment Composer
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _commentController,
-                  maxLength: 600,
-                  decoration: const InputDecoration(
-                    hintText: 'Write a helpful academic answer or tip...',
-                    counterText: '',
-                    border: OutlineInputBorder(),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          if (widget.isReadOnly)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                AppLocalizations.of(context)!.socialFeedReadOnly,
+                textAlign: TextAlign.center,
+              ),
+            )
+          else ...[
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _commentController,
+                    maxLength: 600,
+                    decoration: const InputDecoration(
+                      hintText: 'Write a helpful academic answer or tip...',
+                      counterText: '',
+                      border: OutlineInputBorder(),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                icon: _isPosting
-                    ? const SizedBox(
-                        height: 16,
-                        width: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.send),
-                onPressed: _isPosting ? null : _handlePostComment,
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  icon: _isPosting
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send),
+                  onPressed: _isPosting ? null : _handlePostComment,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
