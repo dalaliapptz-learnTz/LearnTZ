@@ -27,9 +27,9 @@ so no public production launch decision should be made from local evidence alone
 | Local database reset | PASSED | `supabase db reset` recreated the local database and applied all 80 repository migrations |
 | Local migration state | PASSED | `supabase migration up` reported no pending migrations |
 | Local pgTAP tests | PASSED | `supabase test db` passed all 49 suites: 994 tests, 0 failures |
-| Hosted migration history | VERIFIED READ-ONLY | Every pre-Batch-2 repository migration was present; the new 20261204000100–20261204001500 hardening migrations are not yet applied remotely |
+| Hosted migration history | VERIFIED | All 80 repository migrations are now present on the hosted project after `supabase db push` applied the 15 Batch-2 hardening migrations |
 | Hosted schema behavior | UNVERIFIED | Migration history match does not verify RLS, RPC behavior or current object definitions |
-| Hosted Supabase modification | NONE | Batch 1 and Batch 1.1 used read-only hosted migration inspection only |
+| Hosted Supabase modification | MIGRATIONS APPLIED | `supabase db push --remote` applied 15 Batch-2 migrations (20261204000100–20261204001500) on 2026-12-07; no seed data or other objects modified |
 
 ### pgTAP Remediation Summary
 
@@ -44,8 +44,9 @@ so no public production launch decision should be made from local evidence alone
 ## Migration State
 
 The local repository has 80 migration files. A fresh `supabase db reset` applied all 80 migrations and
-`supabase migration up` reported no pending migrations. The new 20261204000100–20261204001500 hardening
-migrations have not been applied to the hosted project.
+`supabase migration up` reported no pending migrations. On 2026-12-07, `supabase db push --remote` applied
+the 15 Batch-2 hardening migrations (20261204000100–20261204001500) to the hosted project; `supabase
+migration list --remote` confirms no pending migrations remain.
 
 This proves migration-history alignment only. It does **not** prove:
 
