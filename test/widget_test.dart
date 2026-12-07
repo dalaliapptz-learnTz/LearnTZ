@@ -47,8 +47,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
-      expect(find.text('Learn Anywhere, Anytime.'), findsWidgets);
-      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Learn Anywhere, Anytime'), findsWidgets);
+      expect(
+        find.byKey(const Key('landing-header-get-started-btn')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const ValueKey('nav-/country')));
       await tester.pumpAndSettle();

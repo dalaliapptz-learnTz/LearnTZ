@@ -31,127 +31,104 @@ Widget _buildTestApp({CountryConfiguration? country}) {
 }
 
 void main() {
-  group('LearnTZ Enterprise Home Page UI/UX Implementation', () {
-    testWidgets(
-      'renders enterprise landing page with all core sections and typography',
-      (tester) async {
-        tester.view.physicalSize = const Size(390, 844);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
+  group('LearnTZ landing page', () {
+    testWidgets('renders all sections with conversion CTAs', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
+      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpAndSettle();
+
+      // Header
+      expect(find.byKey(const Key('header-brand-logo-btn')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav-/country')), findsOneWidget);
+      expect(find.byKey(const Key('header-language-menu-btn')), findsOneWidget);
+      expect(find.byKey(const Key('header-notifications-btn')), findsNothing);
+      expect(
+        find.byKey(const Key('landing-header-sign-in-btn')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('landing-header-get-started-btn')),
+        findsOneWidget,
+      );
+
+      // Hero
+      expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
+      expect(find.text('Learn Anywhere, Anytime'), findsWidgets);
+      expect(find.byKey(const Key('hero-get-started-btn')), findsOneWidget);
+      expect(find.byKey(const Key('hero-sign-in-btn')), findsOneWidget);
+
+      // Features
+      expect(find.text('National Syllabi Coverage'), findsOneWidget);
+      expect(find.text('Interactive Practice'), findsOneWidget);
+      expect(find.text('Examination Preparation'), findsOneWidget);
+      expect(find.text('Learning Progress & Analytics'), findsOneWidget);
+      expect(find.text('Explore Syllabi'), findsOneWidget);
+
+      // How it works
+      expect(find.text('How it works'), findsOneWidget);
+      expect(find.text('Create a parent account'), findsOneWidget);
+      expect(find.text('Add your children'), findsOneWidget);
+      expect(find.text('Start learning'), findsOneWidget);
+
+      // CTA
+      expect(
+        find.text("Your child's learning journey starts here."),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('landing-cta-create-account-btn')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('landing-cta-sign-in-btn')), findsOneWidget);
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('responsive layout renders without overflow across viewports', (
+      tester,
+    ) async {
+      final viewports = [
+        const Size(320, 640),
+        const Size(360, 780),
+        const Size(390, 844),
+        const Size(430, 932),
+        const Size(768, 1024),
+        const Size(1024, 768),
+        const Size(1440, 900),
+      ];
+
+      for (final size in viewports) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
         await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
-        // 1. Header Navigation (auth actions removed)
-        expect(find.byKey(const Key('header-brand-logo-btn')), findsOneWidget);
-        expect(find.byKey(const ValueKey('nav-/country')), findsOneWidget);
-        expect(
-          find.byKey(const Key('header-language-menu-btn')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('header-notifications-btn')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('landing-header-sign-in-btn')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(const Key('landing-header-get-started-btn')),
-          findsNothing,
-        );
-        expect(find.byKey(const ValueKey('account-action')), findsNothing);
-
-        // 2. Hero Section (Image-Only Official Logo, "Learn Anywhere, Anytime.")
+        expect(find.text('Learn Anywhere, Anytime'), findsWidgets);
         expect(
           find.byKey(const Key('hero-official-brand-logo')),
           findsOneWidget,
         );
-        expect(find.text('Learn Anywhere, Anytime.'), findsWidgets);
-
-        // 3. Four Core Learning Feature Cards (section pill & subtitle removed)
-        expect(find.text('COMPREHENSIVE LEARNING ECOSYSTEM'), findsNothing);
-        expect(
-          find.textContaining('Four core pillars empowering African learners'),
-          findsNothing,
-        );
         expect(find.text('National Syllabi Coverage'), findsOneWidget);
-        expect(find.text('Interactive Practice'), findsOneWidget);
-        expect(find.text('Examination Preparation'), findsOneWidget);
-        expect(find.text('Learning Progress & Analytics'), findsOneWidget);
-        expect(find.text('Explore Syllabi →'), findsOneWidget);
-        expect(find.text('Start Practice →'), findsOneWidget);
-        expect(find.text('View Exam Centre →'), findsOneWidget);
-        expect(find.text('See Analytics →'), findsOneWidget);
-
-        // 4. Call to Action Section (clean open surface, sentence case, fits within 390x844 smartphone screen)
-        expect(find.text('PARENT ONBOARDING'), findsNothing);
         expect(
-          find.text("Your child's learning journey starts here."),
+          find.byKey(const Key('landing-header-get-started-btn')),
           findsOneWidget,
         );
         expect(
-          find.byKey(const Key('landing-cta-register-parent-btn')),
-          findsNothing,
+          tester.takeException(),
+          isNull,
+          reason: 'Failed at viewport: ${size.width}x${size.height}',
         );
-        final ctaFinder = find.byKey(const Key('landing-cta-sign-in-btn'));
-        expect(ctaFinder, findsOneWidget);
-        expect(find.text('Sign In'), findsOneWidget);
+      }
 
-        // Verify the entire welcome page fits inside a standard 390x844 smartphone viewport
-        final ctaBottom = tester.getBottomRight(ctaFinder).dy;
-        expect(
-          ctaBottom,
-          lessThanOrEqualTo(844),
-          reason: 'Welcome page CTA should fit within a standard 390x844 smartphone screen (got bottom=$ctaBottom)',
-        );
-
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets(
-      'responsive layout renders without overflow across all 7 viewports',
-      (tester) async {
-        final viewports = [
-          const Size(320, 640), // 320px mobile
-          const Size(360, 780), // 360px mobile
-          const Size(390, 844), // 390px mobile
-          const Size(430, 932), // 430px mobile
-          const Size(768, 1024), // 768px tablet
-          const Size(1024, 768), // 1024px laptop/tablet
-          const Size(1440, 900), // 1440px desktop
-        ];
-
-        for (final size in viewports) {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1;
-
-          await tester.pumpWidget(_buildTestApp());
-          await tester.pumpAndSettle();
-
-          expect(find.text('Learn Anywhere, Anytime.'), findsWidgets);
-          expect(
-            find.byKey(const Key('hero-official-brand-logo')),
-            findsOneWidget,
-          );
-          expect(find.text('National Syllabi Coverage'), findsOneWidget);
-          expect(find.text('Sign In'), findsOneWidget);
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: 'Failed at viewport: ${size.width}x${size.height}',
-          );
-        }
-
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      },
-    );
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
 
     testWidgets('dynamically adapts to country configuration', (tester) async {
       const kenyaConfig = CountryConfiguration(
