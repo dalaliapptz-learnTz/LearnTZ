@@ -1121,12 +1121,10 @@
   "@socialNoActiveLearner": {},
   "socialFeedReadOnly": "Mtiririko wa jamii unasomeka tu kwa vipindi huru vya mwanafunzi.",
   "@socialFeedReadOnly": {},
-  "signInAction": "Ingia",
-  "@signInAction": {},
   "getStartedAction": "Anza Sasa",
   "@getStartedAction": {},
-  "createAccountAction": "Fungua akaunti bure",
-  "@createAccountAction": {},
+  "createFreeAccountAction": "Fungua akaunti bure",
+  "@createFreeAccountAction": {},
   "notificationsTooltip": "Arifa",
   "@notificationsTooltip": {},
   "heroSubheadline": "Jukwaa la kujifunzia linalofuata mtaala wa kitaifa kwa familia za Tanzania.",
@@ -1186,5 +1184,11 @@
   "ctaTitle": "Safari ya masomo ya mtoto wako inaanzia hapa.",
   "@ctaTitle": {},
   "ctaDescription": "Fungua akaunti ya mzazi, ongeza watoto wako, na uanze masomo ya mtaala.",
-  "@ctaDescription": {}
+  "@ctaDescription": {},
+  "phoneNumberLabel": "Nambari ya simu ya mkononi",
+  "@phoneNumberLabel": {},
+  "phoneNumberHelper": "Inatumika kwa uthibitishaji wa akaunti na usalama.",
+  "@phoneNumberHelper": {},
+  "phoneInvalidMessage": "Weka nambari sahihi ya simu ya mkononi.",
+  "@phoneInvalidMessage": {}
 }

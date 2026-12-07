@@ -121,7 +121,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   label: l10n.passwordLabel,
                   icon: Icons.lock_outline_rounded,
                   suffixIcon: IconButton(
-                    tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                    tooltip: _obscurePassword
+                        ? 'Show password'
+                        : 'Hide password',
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_outlined
@@ -295,6 +297,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
+  final _phone = TextEditingController();
   String? _error;
   String? _countryCode;
   bool _isSubmitting = false;
@@ -305,7 +308,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _email.dispose();
     _password.dispose();
     _confirmPassword.dispose();
+    _phone.dispose();
     super.dispose();
+  }
+
+  String _formatFullPhoneNumber(String input, String dialCode) {
+    final clean = input.trim().replaceAll(RegExp(r'\D'), '');
+    if (input.trim().startsWith('+')) return input.trim();
+    if (clean.startsWith('0')) return '$dialCode${clean.substring(1)}';
+    return '$dialCode$clean';
   }
 
   Future<void> _submit() async {
@@ -318,11 +329,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       _error = null;
     });
     try {
+      final phone = _phone.text.trim().isEmpty
+          ? null
+          : _formatFullPhoneNumber(
+              _phone.text,
+              CountryConfiguration.phoneDialCodeFor(_countryCode!),
+            );
       final response = await repository.signUp(
         fullName: _name.text,
         email: _email.text,
         password: _password.text,
         countryCode: _countryCode!,
+        phoneNumber: phone,
       );
       if (!mounted) return;
       if (response.session != null) {
@@ -381,12 +399,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final country = ref.watch(selectedCountryProvider);
     if (_countryCode == null && countries.isNotEmpty) {
       _countryCode = countries
-          .firstWhere(
-            (c) => c.isDefault,
-            orElse: () => countries.first,
-          )
+          .firstWhere((c) => c.isDefault, orElse: () => countries.first)
           .countryCode;
     }
+    final selectedCountry = countries.firstWhere(
+      (c) => c.countryCode == _countryCode,
+      orElse: () => countries.first,
+    );
     return AuthFormFrame(
       title: l10n.signUpTitle,
       description: l10n.signUpDescription(country.productName),
@@ -407,6 +426,49 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 ],
                 onChanged: (value) => setState(() => _countryCode = value),
                 validator: (value) => value == null ? l10n.requiredField : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _phone,
+                decoration: InputDecoration(
+                  labelText: l10n.phoneNumberLabel,
+                  helperText: l10n.phoneNumberHelper,
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 88,
+                    minHeight: 48,
+                  ),
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          selectedCountry.flagEmoji,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          selectedCountry.phoneDialCode,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.telephoneNumber],
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return l10n.requiredField;
+                  }
+                  final digits = value.replaceAll(RegExp(r'\D'), '');
+                  if (digits.length < 8) return l10n.phoneInvalidMessage;
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -879,8 +941,9 @@ class AuthInlineMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = isError ? const Color(0xFFB91C1C) : const Color(0xFF15803D);
     final bgColor = isError ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4);
-    final borderColor =
-        isError ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0);
+    final borderColor = isError
+        ? const Color(0xFFFECACA)
+        : const Color(0xFFBBF7D0);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Semantics(

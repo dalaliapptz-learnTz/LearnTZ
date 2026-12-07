@@ -17,12 +17,18 @@ class AuthRepository {
     required String email,
     required String password,
     required String countryCode,
+    String? phoneNumber,
   }) {
     return _client.auth.signUp(
       email: email.trim(),
       password: password,
       emailRedirectTo: redirectUrl,
-      data: {'full_name': fullName.trim(), 'country_code': countryCode},
+      data: {
+        'full_name': fullName.trim(),
+        'country_code': countryCode,
+        if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+          'phone_number': phoneNumber.trim(),
+      },
     );
   }
 

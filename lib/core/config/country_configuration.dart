@@ -35,6 +35,34 @@ class CountryConfiguration {
   final String educationSystem;
   final List<String> supportedLanguageCodes;
   final bool isDefault;
+
+  /// Emoji flag for this country's phone/identity UI.
+  String get flagEmoji => _countryFlags[countryCode] ?? '🌍';
+
+  /// International phone dialing code for this country.
+  String get phoneDialCode => _phoneDialCodes[countryCode] ?? '+255';
+
+  /// Static lookup of the phone dialing code for a country code.
+  static String phoneDialCodeFor(String countryCode) =>
+      _phoneDialCodes[countryCode] ?? '+255';
+
+  static const Map<String, String> _countryFlags = {
+    'TZ': '🇹🇿',
+    'KE': '🇰🇪',
+    'UG': '🇺🇬',
+    'RW': '🇷🇼',
+    'BI': '🇧🇮',
+    'SS': '🇸🇸',
+  };
+
+  static const Map<String, String> _phoneDialCodes = {
+    'TZ': '+255',
+    'KE': '+254',
+    'UG': '+256',
+    'RW': '+250',
+    'BI': '+257',
+    'SS': '+211',
+  };
 }
 
 const tanzaniaConfiguration = CountryConfiguration(

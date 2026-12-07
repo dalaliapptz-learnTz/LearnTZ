@@ -80,7 +80,7 @@ class WelcomeCta extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: Text(l10n.createAccountAction),
+                      child: Text(l10n.createFreeAccountAction),
                     ),
                     OutlinedButton(
                       key: const Key('landing-cta-sign-in-btn'),

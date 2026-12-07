@@ -1121,12 +1121,10 @@
   "@socialNoActiveLearner": {},
   "socialFeedReadOnly": "Social feed is read-only for independent learner sessions.",
   "@socialFeedReadOnly": {},
-  "signInAction": "Sign In",
-  "@signInAction": {},
   "getStartedAction": "Get Started",
   "@getStartedAction": {},
-  "createAccountAction": "Create free account",
-  "@createAccountAction": {},
+  "createFreeAccountAction": "Create free account",
+  "@createFreeAccountAction": {},
   "notificationsTooltip": "Notifications",
   "@notificationsTooltip": {},
   "heroSubheadline": "Tanzania's curriculum-aligned learning platform for families.",
@@ -1186,5 +1184,11 @@
   "ctaTitle": "Your child's learning journey starts here.",
   "@ctaTitle": {},
   "ctaDescription": "Create a parent account, add your children, and start learning.",
-  "@ctaDescription": {}
+  "@ctaDescription": {},
+  "phoneNumberLabel": "Mobile phone number",
+  "@phoneNumberLabel": {},
+  "phoneNumberHelper": "Used for account verification and security.",
+  "@phoneNumberHelper": {},
+  "phoneInvalidMessage": "Enter a valid mobile phone number.",
+  "@phoneInvalidMessage": {}
 }

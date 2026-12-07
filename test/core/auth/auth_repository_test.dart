@@ -161,6 +161,51 @@ void main() {
     );
 
     test(
+      'signUp includes phone_number in metadata when provided',
+      () async {
+        final server = await _FakeSupabaseServer.start((request, body) async {
+          _writeJson(
+            request,
+            200,
+            _fakeSessionJson(email: 'amina@example.com'),
+          );
+        });
+        final client = SupabaseClient(
+          server.baseUrl,
+          'test-anon-key',
+          authOptions: AuthClientOptions(
+            autoRefreshToken: false,
+            pkceAsyncStorage: _MemoryAsyncStorage(),
+          ),
+        );
+        addTearDown(() async {
+          await client.dispose();
+          await server.close();
+        });
+
+        final repo = AuthRepository(
+          client,
+          redirectUrl: 'learnapp://login-callback/',
+        );
+
+        await repo.signUp(
+          fullName: 'Amina Juma',
+          email: 'amina@example.com',
+          password: 'Password123!',
+          countryCode: 'TZ',
+          phoneNumber: '+255712345678',
+        );
+
+        final captured = server.requests.single;
+        expect(captured.body['data'], {
+          'full_name': 'Amina Juma',
+          'country_code': 'TZ',
+          'phone_number': '+255712345678',
+        });
+      },
+    );
+
+    test(
       'changePassword requires a signed-in user and re-authenticates before update',
       () async {
         final server = await _FakeSupabaseServer.start((request, body) async {
