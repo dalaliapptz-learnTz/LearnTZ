@@ -112,12 +112,25 @@ class ParentDashboardScreen extends ConsumerWidget {
                         spacing: 8,
                         children: [
                           OutlinedButton.icon(
-                            onPressed: () => context.go(AppRoutes.accountSettings),
+                            onPressed: () =>
+                                context.push(AppRoutes.accountSettings),
                             icon: const Icon(Icons.settings_outlined, size: 18),
                             label: const Text('Settings'),
                           ),
+                          OutlinedButton.icon(
+                            key: const ValueKey(
+                                'parent-dashboard-progression-notifications'),
+                            onPressed: () => context.push(
+                              AppRoutes.parentProgressionNotifications,
+                            ),
+                            icon: const Icon(
+                              Icons.notifications_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l10n.progressionNotificationsTitle),
+                          ),
                           FilledButton.icon(
-                            onPressed: () => context.go(AppRoutes.addLearner),
+                            onPressed: () => context.push(AppRoutes.addLearner),
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('+ Add Child'),
                           ),

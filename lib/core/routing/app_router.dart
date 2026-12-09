@@ -60,6 +60,7 @@ import '../../features/onboarding/screens/onboarding_confirm_screen.dart';
 import '../../features/onboarding/screens/onboarding_country_screen.dart';
 import '../../features/onboarding/screens/onboarding_otp_screen.dart';
 import '../../features/onboarding/screens/onboarding_register_screen.dart';
+import '../../features/progression/screens/parent_progression_notifications_screen.dart';
 import '../../features/social/screens/community_feed_screen.dart';
 import '../../features/social/screens/communities_hub_screen.dart';
 import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
@@ -92,6 +93,8 @@ abstract final class AppRoutes {
   static const subscriptions = '/account/subscriptions';
   static const planSelection = '/account/plans';
   static const parentDashboard = '/account/parent-dashboard';
+  static const parentProgressionNotifications =
+      '/account/progression-notifications';
   static const curriculumExplorer = '/curriculum/explorer';
   static const learn = '/learn';
   static const revisionCentre = '/learn/revision';
@@ -119,6 +122,7 @@ abstract final class AppRoutes {
   static const adminSupport = '/admin/support';
   static const adminSecurity = '/admin/security';
   static const adminAuditLogs = '/admin/audit-logs';
+  static const adminProgression = '/admin/progression';
   static const adminSettings = '/admin/settings';
   static const curriculumAdmin = '/admin/curriculum';
   static const examCentre = '/exams/centre';
@@ -466,6 +470,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ParentDashboardScreen(),
           ),
           GoRoute(
+            path: AppRoutes.parentProgressionNotifications,
+            builder: (context, state) =>
+                const ParentProgressionNotificationsScreen(),
+          ),
+          GoRoute(
             path: AppRoutes.curriculumExplorer,
             builder: (context, state) => const CurriculumExplorerScreen(),
           ),
@@ -587,6 +596,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.adminAuditLogs,
             builder: (context, state) => const SuperAdminControlCentreScreen(
               initialModule: 'audit-logs',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminProgression,
+            builder: (context, state) => const SuperAdminControlCentreScreen(
+              initialModule: 'progression',
             ),
           ),
           GoRoute(

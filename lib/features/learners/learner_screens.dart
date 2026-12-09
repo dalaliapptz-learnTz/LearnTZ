@@ -15,6 +15,7 @@ import 'learner_models.dart';
 import 'learner_providers.dart';
 import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
+import '../progression/widgets/learner_progression_card.dart';
 import 'learner_repository.dart';
 
 class LearnerFormScreen extends ConsumerWidget {
@@ -972,6 +973,8 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 20),
+              LearnerProgressionCard(learner: learner, catalog: catalog),
               const SizedBox(height: 20),
               if (overview != null) ...[
                 ProfileAchievementsView(overview: overview),

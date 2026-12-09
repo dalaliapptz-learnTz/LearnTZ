@@ -12,6 +12,7 @@ import '../../../core/state/app_providers.dart';
 import '../admin_models.dart';
 import '../admin_providers.dart';
 import '../services/demo_accounts_service.dart';
+import 'progression_admin_screen.dart';
 
 /// LearnTZ — Enterprise Super Admin Control Centre
 /// Central multi-module administration interface across all 6 East African nations.
@@ -119,6 +120,11 @@ class _SuperAdminControlCentreScreenState
             route: 'examinations',
             label: 'Examination Management',
             icon: Icons.assignment_outlined,
+          ),
+          AdminNavItem(
+            route: 'progression',
+            label: 'Annual Progression',
+            icon: Icons.trending_up_outlined,
           ),
         ],
       ),
@@ -276,6 +282,7 @@ class _SuperAdminControlCentreScreenState
           'support' => 'Customer Support',
           'security' => 'Security & Sessions',
           'audit-logs' => 'Immutable Audit Trail',
+          'progression' => 'Annual Learner Progression',
           'demo-sandbox' => 'Demo Sandbox & Test Data',
           _ => _activeModule.toUpperCase(),
         };
@@ -316,6 +323,7 @@ class _SuperAdminControlCentreScreenState
       'support' => _buildSupportModule(stats),
       'security' => _buildSecurityModule(),
       'audit-logs' => _buildAuditLogsModule(),
+      'progression' => const ProgressionAdminScreen(),
       'demo-sandbox' => (ref.watch(appEnvironmentProvider).name ==
               AppEnvironmentName.development)
           ? _buildDemoSandboxModule()
