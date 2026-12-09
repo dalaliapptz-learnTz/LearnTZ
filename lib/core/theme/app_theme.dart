@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config/country_configuration.dart';
 import '../design_system/tokens/design_tokens.dart';
 
-/// Legacy AppColors aliases maintained for backwards-compatibility.
-/// New code should reference LearnTzColors directly.
+/// Legacy aliases maintained for backwards compatibility.
 abstract final class AppColors {
   static const ink = LearnTzColors.textPrimary;
   static const muted = LearnTzColors.textSecondary;
@@ -12,7 +11,8 @@ abstract final class AppColors {
   static const border = LearnTzColors.border;
 }
 
-/// ThemeExtension to pass Country Branding into BuildContext
+/// Country identity remains available to country-aware features, while the
+/// shared interface keeps a consistent neutral-first design language.
 class CountryThemeExtension extends ThemeExtension<CountryThemeExtension> {
   const CountryThemeExtension({
     required this.countryCode,
@@ -32,14 +32,12 @@ class CountryThemeExtension extends ThemeExtension<CountryThemeExtension> {
     String? displayName,
     Color? primaryBrandColor,
     Color? accentBrandColor,
-  }) {
-    return CountryThemeExtension(
-      countryCode: countryCode ?? this.countryCode,
-      displayName: displayName ?? this.displayName,
-      primaryBrandColor: primaryBrandColor ?? this.primaryBrandColor,
-      accentBrandColor: accentBrandColor ?? this.accentBrandColor,
-    );
-  }
+  }) => CountryThemeExtension(
+    countryCode: countryCode ?? this.countryCode,
+    displayName: displayName ?? this.displayName,
+    primaryBrandColor: primaryBrandColor ?? this.primaryBrandColor,
+    accentBrandColor: accentBrandColor ?? this.accentBrandColor,
+  );
 
   @override
   CountryThemeExtension lerp(
@@ -50,19 +48,19 @@ class CountryThemeExtension extends ThemeExtension<CountryThemeExtension> {
     return CountryThemeExtension(
       countryCode: t < 0.5 ? countryCode : other.countryCode,
       displayName: t < 0.5 ? displayName : other.displayName,
-      primaryBrandColor: Color.lerp(primaryBrandColor, other.primaryBrandColor, t)!,
-      accentBrandColor: Color.lerp(accentBrandColor, other.accentBrandColor, t)!,
+      primaryBrandColor:
+          Color.lerp(primaryBrandColor, other.primaryBrandColor, t)!,
+      accentBrandColor:
+          Color.lerp(accentBrandColor, other.accentBrandColor, t)!,
     );
   }
 }
 
-/// LearnTZ Design System 2.0 — Central Theme Engine
+/// LearnTZ Design System 3.0 — Calm & Modern central theme engine.
 abstract final class AppTheme {
-  /// Backwards-compatible alias for lightTheme
   static ThemeData forCountry(CountryConfiguration country) =>
       lightTheme(country);
 
-  /// Light Theme (Default)
   static ThemeData lightTheme(CountryConfiguration country) {
     final countryPrimary = Color(country.primaryBrandColor);
     final countryAccent = Color(country.accentBrandColor);
@@ -71,15 +69,17 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: countryPrimary,
-        primary: countryPrimary,
+        seedColor: LearnTzColors.primary,
+        primary: LearnTzColors.primary,
         onPrimary: Colors.white,
         primaryContainer: LearnTzColors.primary50,
         onPrimaryContainer: LearnTzColors.primary900,
-        secondary: countryAccent,
+        // Secondary actions stay neutral; country accent is not sprayed
+        // across ordinary controls and cards.
+        secondary: LearnTzColors.neutral700,
         onSecondary: Colors.white,
-        secondaryContainer: LearnTzColors.secondary50,
-        onSecondaryContainer: LearnTzColors.secondary900,
+        secondaryContainer: LearnTzColors.neutral100,
+        onSecondaryContainer: LearnTzColors.textPrimary,
         tertiary: LearnTzColors.accent,
         surface: LearnTzColors.surface,
         onSurface: LearnTzColors.textPrimary,
@@ -91,7 +91,7 @@ abstract final class AppTheme {
       fontFamily: LearnTzTypography.bodyFontFamily,
       textTheme: LearnTzTypography.toTextTheme(),
       appBarTheme: const AppBarTheme(
-        backgroundColor: LearnTzColors.background,
+        backgroundColor: LearnTzColors.surface,
         foregroundColor: LearnTzColors.textPrimary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -103,9 +103,14 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: LearnTzColors.border, width: 1.0),
+          side: const BorderSide(color: LearnTzColors.border),
           borderRadius: LearnTzRadii.borderLg,
         ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: LearnTzColors.border,
+        thickness: 1,
+        space: 1,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -124,7 +129,7 @@ abstract final class AppTheme {
           foregroundColor: LearnTzColors.textPrimary,
           minimumSize: const Size(48, LearnTzSpacing.buttonHeightLg),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          side: const BorderSide(color: LearnTzColors.border, width: 1.0),
+          side: const BorderSide(color: LearnTzColors.border),
           shape: const RoundedRectangleBorder(
             borderRadius: LearnTzRadii.borderMd,
           ),
@@ -142,8 +147,11 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        fillColor: LearnTzColors.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: const OutlineInputBorder(
           borderRadius: LearnTzRadii.borderMd,
           borderSide: BorderSide(color: LearnTzColors.border),
@@ -162,16 +170,18 @@ abstract final class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        elevation: 3,
+        backgroundColor: LearnTzColors.surface,
+        elevation: 0,
         indicatorColor: LearnTzColors.primary50,
         labelTextStyle: WidgetStateProperty.all(
           LearnTzTypography.caption.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(borderRadius: LearnTzRadii.borderXl),
+        backgroundColor: LearnTzColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: LearnTzRadii.borderXl,
+        ),
         titleTextStyle: LearnTzTypography.h3,
       ),
       extensions: [
@@ -185,7 +195,6 @@ abstract final class AppTheme {
     );
   }
 
-  /// Dark Theme
   static ThemeData darkTheme(CountryConfiguration country) {
     return ThemeData(
       useMaterial3: true,
@@ -193,9 +202,9 @@ abstract final class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: LearnTzColors.primary,
         brightness: Brightness.dark,
-        primary: const Color(0xFF60A5FA),
-        onPrimary: const Color(0xFF061B30),
-        primaryContainer: const Color(0xFF1E3A8A),
+        primary: const Color(0xFF8EAAFA),
+        onPrimary: const Color(0xFF0B1738),
+        primaryContainer: const Color(0xFF172C68),
         surface: LearnTzColors.darkSurface,
         onSurface: LearnTzColors.darkTextPrimary,
         error: const Color(0xFFF87171),
@@ -209,6 +218,7 @@ abstract final class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: LearnTzColors.darkBackground,
         foregroundColor: LearnTzColors.darkTextPrimary,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         toolbarHeight: LearnTzSpacing.appBarHeight,
         titleTextStyle: TextStyle(
@@ -220,15 +230,20 @@ abstract final class AppTheme {
       cardTheme: CardThemeData(
         color: LearnTzColors.darkSurface,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: LearnTzColors.darkBorder, width: 1.0),
+          side: const BorderSide(color: LearnTzColors.darkBorder),
           borderRadius: LearnTzRadii.borderLg,
         ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: LearnTzColors.darkBorder,
+        thickness: 1,
+        space: 1,
       ),
     );
   }
 
-  /// High Contrast Theme (WCAG AAA)
   static ThemeData highContrastTheme(CountryConfiguration country) {
     return ThemeData(
       useMaterial3: true,
@@ -246,7 +261,7 @@ abstract final class AppTheme {
       cardTheme: CardThemeData(
         color: LearnTzColors.highContrastSurface,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: Colors.white, width: 2.0),
+          side: const BorderSide(color: Colors.white, width: 2),
           borderRadius: LearnTzRadii.borderMd,
         ),
       ),
