@@ -40,6 +40,36 @@ Fully automated, idempotent, per-country annual learner progression:
 | `flutter analyze` | No new issues (3 pre-existing infos in unrelated enterprise screen) |
 | `flutter build web --release` | Built successfully |
 
+## Production deployment record (2026-12-09)
+
+Deployed to project `jmllsuohmllklzhmhiva` via `supabase db push --linked --yes`
+(single migration `20261209000600`). Post-deploy read-only verification:
+
+- `supabase migration list --linked`: local == remote == `20261209000600`. ✓
+- 6 new tables present, all with RLS enabled; 7 expected policies present
+  (country-admin policy management, parent read policies, admin job reads). ✓
+- All 10 functions present with correct signatures
+  (`progress_learner_for_year`, `run_annual_progression`,
+  `request_progression_exception`, `apply_progression_exception`,
+  `get_learner_progression_status`, `list_parent_progression_notifications`,
+  `mark_parent_progression_notifications_read`, `next_grade_after`,
+  `progression_policy_due`, `progression_actor_is_admin`). ✓
+- Grants: `authenticated` can execute the RPCs; `anon` cannot. ✓
+- Backfill: 7 active learners → 7 active enrolments (6 TZ, 1 KE, all 2026). ✓
+- Policies: 0 configured, 0 enabled — **no learner can auto-progress** until a
+  country admin creates and enables a policy in the admin centre. ✓
+- `run_annual_progression` was **not** invoked during deployment. ✓
+
+**pg_cron finding:** the `pg_cron` extension is not installed on the remote
+project, so the migration's guarded schedule block correctly no-opped (no
+daily job registered). The feature is fully operational via the admin
+"Run now" RPC (`run_annual_progression`), manual single-learner progression,
+and exception application. To activate the automatic daily 02:15 run, enable
+the `pg_cron` extension on the project (Dashboard → Database → Extensions,
+or `create extension pg_cron;`) and schedule
+`select public.run_annual_progression(current_date, 500);` — tracked as a
+follow-up; intentionally not changed during this deployment.
+
 ## Remote compatibility review
 
 - `supabase migration list --linked` before push: the **only** pending
