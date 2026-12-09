@@ -60,15 +60,16 @@ Deployed to project `jmllsuohmllklzhmhiva` via `supabase db push --linked --yes`
   country admin creates and enables a policy in the admin centre. ✓
 - `run_annual_progression` was **not** invoked during deployment. ✓
 
-**pg_cron finding:** the `pg_cron` extension is not installed on the remote
-project, so the migration's guarded schedule block correctly no-opped (no
-daily job registered). The feature is fully operational via the admin
-"Run now" RPC (`run_annual_progression`), manual single-learner progression,
-and exception application. To activate the automatic daily 02:15 run, enable
-the `pg_cron` extension on the project (Dashboard → Database → Extensions,
-or `create extension pg_cron;`) and schedule
-`select public.run_annual_progression(current_date, 500);` — tracked as a
-follow-up; intentionally not changed during this deployment.
+**pg_cron activation (2026-12-09):** migration
+`20261209000800_activate_annual_progression_schedule.sql` subsequently
+installed `pg_cron` 1.6.4 and registered the exact daily job
+`annual-learner-progression-daily` at `15 2 * * *`, executing
+`select public.run_annual_progression(current_date, 500);`. Remote
+verification confirmed the job is active in database `postgres`.
+Country progression policies were not created or enabled by this activation:
+`country_progression_policies` remains 0 total / 0 enabled, progression jobs,
+events, and parent notifications remain 0, enrolments and active learners
+remain 7, and progression execution was not invoked during activation.
 
 ## Remote compatibility review
 

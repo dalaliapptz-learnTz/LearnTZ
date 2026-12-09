@@ -648,6 +648,86 @@ class _LearnerHubBottomNav extends StatelessWidget {
   }
 }
 
+class _LearnerHomeProgressionSections extends ConsumerWidget {
+  const _LearnerHomeProgressionSections({
+    required this.learnerId,
+    required this.dashboardSubjects,
+  });
+  final String learnerId;
+  final List<ParentSubjectOverview> dashboardSubjects;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recs = ref.watch(learnerRecommendationsProvider(learnerId)).asData?.value ?? const <LearnerRecommendation>[];
+    final mastery = ref.watch(learnerMasteryReportProvider(learnerId)).asData?.value;
+    final widgets = <Widget>[];
+    if (mastery != null) {
+      widgets.addAll([
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('My Mastery', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
+              const SizedBox(height: 12),
+              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: mastery.readinessIndex.clamp(0, 100) / 100.0, minHeight: 8, backgroundColor: const Color(0xFFE2E8F0), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF15803D)))),
+              const SizedBox(height: 8),
+              Text('Readiness ${mastery.readinessIndex}% • ${mastery.masteredTopics} mastered, ${mastery.proficientTopics} proficient, ${mastery.inProgressTopics} in progress of ${mastery.totalTopics} topics', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF475569))),
+              const SizedBox(height: 12),
+              for (final s in mastery.subjectsBreakdown.take(6))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(children: [
+                    Row(children: [Expanded(child: Text(s.subjectName, style: const TextStyle(fontWeight: FontWeight.w600))), Text('${s.masteryPercent}%')]),
+                    const SizedBox(height: 4),
+                    ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: s.masteryPercent.clamp(0, 100) / 100.0, minHeight: 5, backgroundColor: const Color(0xFFE2E8F0), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F4C81)))),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    } else if (dashboardSubjects.isNotEmpty) {
+      widgets.addAll([
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Subject Progress', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
+            const SizedBox(height: 12),
+            for (final s in dashboardSubjects.take(6))
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(s.subjectName)), Text('${s.masteryPercent}%')])),
+          ]),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    }
+    if (recs.isNotEmpty) {
+      widgets.add(Text('Recommended for you', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))));
+      widgets.add(const SizedBox(height: 8));
+      for (final rec in recs.take(3)) {
+        widgets.add(Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFBFDBFE))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(rec.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (rec.reason.isNotEmpty) Text(rec.reason, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF475569))),
+            if (rec.lessonId != null) TextButton(onPressed: () => context.push(AppRoutes.lessonReader(rec.lessonId!)), child: Text(rec.lessonTitle ?? 'Start lesson')),
+          ]),
+        ));
+      }
+    }
+    if (widgets.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widgets);
+  }
+}
+
 class _LearnerHomeTab extends StatelessWidget {
   const _LearnerHomeTab({
     required this.learnerId,
@@ -691,6 +771,11 @@ class _LearnerHomeTab extends StatelessWidget {
           ),
           const SizedBox(height: 24),
         ],
+        _LearnerHomeProgressionSections(
+          learnerId: learnerId,
+          dashboardSubjects: dashboard?.subjectsOverview ?? const [],
+        ),
+        const SizedBox(height: 24),
         Text(
           'My Learning',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(

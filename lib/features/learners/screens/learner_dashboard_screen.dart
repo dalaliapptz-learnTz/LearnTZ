@@ -12,6 +12,46 @@ import '../../billing/widgets/entitlement_widgets.dart';
 import '../../gamification/gamification_providers.dart';
 import '../../gamification/widgets/gamification_widgets.dart';
 import '../providers/learner_auth_providers.dart';
+import '../../learning/learning_providers.dart';
+
+class _ChildModeProgressionCard extends ConsumerWidget {
+  const _ChildModeProgressionCard({required this.learnerId});
+  final String learnerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mastery = ref.watch(learnerMasteryReportProvider(learnerId)).asData?.value;
+    final recs = ref.watch(learnerRecommendationsProvider(learnerId)).asData?.value ?? const [];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: LearnTzColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('My Progress', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Your mastery grows as you complete topics and quizzes.', style: LearnTzTypography.bodySmall.copyWith(color: LearnTzColors.textSecondary)),
+        if (mastery != null) ...[
+          const SizedBox(height: 12),
+          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: mastery.readinessIndex.clamp(0, 100) / 100.0, minHeight: 8, backgroundColor: LearnTzColors.neutral200, valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF15803D)))),
+          const SizedBox(height: 8),
+          Text('Readiness ${mastery.readinessIndex}% • ${mastery.masteredTopics} mastered • ${mastery.proficientTopics} proficient of ${mastery.totalTopics} topics', style: LearnTzTypography.bodySmall),
+          if (mastery.subjectsBreakdown.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (final s in mastery.subjectsBreakdown.take(4))
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(children: [Expanded(child: Text(s.subjectName)), Text('${s.masteryPercent}%')])),
+          ],
+        ],
+        if (recs.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('Recommended next', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          for (final rec in recs.take(2))
+            Text('• ${rec.title}', style: LearnTzTypography.bodySmall),
+        ],
+      ]),
+    );
+  }
+}
 
 class LearnerDashboardScreen extends ConsumerWidget {
   const LearnerDashboardScreen({super.key});
@@ -441,6 +481,8 @@ class LearnerDashboardScreen extends ConsumerWidget {
                       learnerId: learner.id,
                       subjects: const [],
                     ),
+                    const SizedBox(height: 18),
+                    _ChildModeProgressionCard(learnerId: learner.id),
                     const SizedBox(height: 22),
 
                     // Colourful Photo-Backed Learning Hubs Grid

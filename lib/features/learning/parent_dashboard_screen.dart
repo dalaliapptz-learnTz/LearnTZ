@@ -335,7 +335,37 @@ class _ParentLearnerCard extends ConsumerWidget {
             '${learner.completedLessons} of ${learner.totalLessons} ${l10n.lessonsCompletedLabel} • ${l10n.averageQuizLabel}: ${learner.averageQuizScorePercent}%',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          ref.watch(parentChildrenGamificationSummaryProvider).maybeWhen(
+          if (learner.xp != null || learner.badgeCount != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (learner.xp != null)
+                  AppBadge(
+                    icon: Icons.bolt_rounded,
+                    label: '${learner.xp} XP',
+                    variant: AppBadgeVariant.info,
+                  ),
+                if (learner.badgeCount != null)
+                  AppBadge(
+                    icon: Icons.emoji_events_outlined,
+                    label: '${learner.badgeCount} badges',
+                    variant: AppBadgeVariant.accent,
+                  ),
+                if (learner.masteredTopics != null)
+                  AppBadge(
+                    icon: Icons.school_outlined,
+                    label:
+                        '${learner.masteredTopics}/${learner.totalTopics ?? 0} topics mastered',
+                    variant: AppBadgeVariant.success,
+                  ),
+              ],
+            ),
+          ],
+          ref
+              .watch(parentChildrenGamificationSummaryProvider)
+              .maybeWhen(
                 data: (summaries) {
                   final childSummary = summaries
                       .where((s) => s.learnerId == learner.learnerId)
@@ -385,17 +415,78 @@ class _ParentLearnerCard extends ConsumerWidget {
                     icon: subj.status == 'excelling'
                         ? Icons.trending_up
                         : subj.status == 'needs_practice'
-                            ? Icons.priority_high
-                            : Icons.check_circle_outline,
-                    label: '${subj.subjectName}: ${subj.averageQuizScore}% (${subj.completedLessons}/${subj.totalLessons})',
+                        ? Icons.priority_high
+                        : Icons.check_circle_outline,
+                    label:
+                        '${subj.subjectName}: ${subj.masteryPercent}% mastery • ${subj.averageQuizScore}% quiz (${subj.completedLessons}/${subj.totalLessons})',
                     variant: subj.status == 'excelling'
                         ? AppBadgeVariant.success
                         : subj.status == 'needs_practice'
-                            ? AppBadgeVariant.error
-                            : AppBadgeVariant.info,
+                        ? AppBadgeVariant.error
+                        : AppBadgeVariant.info,
                   ),
               ],
             ),
+          ],
+          if (learner.improvementAreas.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Areas to improve',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            for (final area in learner.improvementAreas.take(3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.trending_up_rounded,
+                      size: 18,
+                      color: Color(0xFFB45309),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${area.subjectName} — ${area.topicTitle}'
+                        '${area.quizzesAttempted > 0 ? ' (${area.accuracyRate.toStringAsFixed(0)}% accuracy)' : ''}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (learner.recentActivity.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Recent activity',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            for (final item in learner.recentActivity.take(5))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      item.status == 'completed'
+                          ? Icons.check_circle_outline
+                          : Icons.play_circle_outline,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${item.subjectName} — ${item.lessonTitle}'
+                        '${item.bestQuizScorePercent != null ? ' • ${item.bestQuizScorePercent}% quiz' : ''}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
           const SizedBox(height: 16),
           // Actions
