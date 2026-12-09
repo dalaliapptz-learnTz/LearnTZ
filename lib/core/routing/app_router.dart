@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/welcome/how_it_works_screen.dart';
 
 import '../../core/auth/auth_providers.dart';
 import '../../core/state/app_providers.dart';
@@ -68,6 +69,7 @@ import '../../shared/widgets/app_scaffold.dart';
 
 abstract final class AppRoutes {
   static const welcome = '/';
+  static const howItWorks = '/how-it-works';
   static const home = '/home';
   static const about = '/about';
   static const country = '/country';
@@ -367,6 +369,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.welcome,
             builder: (context, state) => const WelcomeScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.howItWorks,
+            builder: (context, state) => const HowItWorksScreen(),
           ),
           GoRoute(
             path: AppRoutes.home,

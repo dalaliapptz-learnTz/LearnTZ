@@ -238,46 +238,6 @@ class WelcomeHeader extends ConsumerWidget {
                         onPressed: () => context.go(AppRoutes.notifications),
                       ),
                     ],
-                    if (width >= 380) ...[
-                      SizedBox(width: isNarrow ? 3 : 8),
-                      TextButton(
-                        key: const Key('landing-header-sign-in-btn'),
-                        onPressed: () => context.go(AppRoutes.signIn),
-                        style: TextButton.styleFrom(
-                          foregroundColor: LearnTzColors.primary,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: Text(l10n.signInAction),
-                      ),
-                    ],
-                    const SizedBox(width: 4),
-                    FilledButton(
-                      key: const Key('landing-header-get-started-btn'),
-                      onPressed: () => context.go(AppRoutes.signUp),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: LearnTzColors.secondary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: Text(l10n.getStartedAction),
-                    ),
                   ],
                 ),
               ),

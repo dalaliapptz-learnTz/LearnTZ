@@ -32,7 +32,7 @@ class WelcomeFeatures extends StatelessWidget {
         title: l10n.featureSyllabiTitle,
         description: l10n.featureSyllabiDescription,
         actionLabel: l10n.featureSyllabiAction,
-        route: AppRoutes.curriculumExplorer,
+        route: AppRoutes.signUp,
       ),
       _FeatureCardData(
         icon: Icons.quiz_rounded,
@@ -44,7 +44,7 @@ class WelcomeFeatures extends StatelessWidget {
         title: l10n.featurePracticeTitle,
         description: l10n.featurePracticeDescription,
         actionLabel: l10n.featurePracticeAction,
-        route: AppRoutes.learn,
+        route: AppRoutes.signUp,
       ),
       _FeatureCardData(
         icon: Icons.assignment_turned_in_rounded,
@@ -56,7 +56,7 @@ class WelcomeFeatures extends StatelessWidget {
         title: l10n.featureExamsTitle,
         description: l10n.featureExamsDescription,
         actionLabel: l10n.featureExamsAction,
-        route: AppRoutes.examCentreV2,
+        route: AppRoutes.signUp,
       ),
       _FeatureCardData(
         icon: Icons.insights_rounded,
@@ -68,7 +68,7 @@ class WelcomeFeatures extends StatelessWidget {
         title: l10n.featureAnalyticsTitle,
         description: l10n.featureAnalyticsDescription,
         actionLabel: l10n.featureAnalyticsAction,
-        route: AppRoutes.parentDashboard,
+        route: AppRoutes.signUp,
       ),
     ];
 

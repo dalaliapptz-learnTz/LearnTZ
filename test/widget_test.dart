@@ -49,7 +49,7 @@ void main() {
       expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
       expect(find.text('Learn Anywhere, Anytime'), findsWidgets);
       expect(
-        find.byKey(const Key('landing-header-get-started-btn')),
+        find.byKey(const Key('hero-get-started-btn')),
         findsOneWidget,
       );
 

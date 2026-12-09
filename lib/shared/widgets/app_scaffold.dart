@@ -22,6 +22,7 @@ class AppScaffold extends ConsumerWidget {
         location == AppRoutes.welcome ||
         location == AppRoutes.home ||
         location == AppRoutes.contentStudio ||
+        location == AppRoutes.howItWorks ||
         location.startsWith('/admin') ||
         location.startsWith('/exams')) {
       return child;

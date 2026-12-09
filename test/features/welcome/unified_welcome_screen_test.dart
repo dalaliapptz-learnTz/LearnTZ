@@ -48,14 +48,6 @@ void main() {
       expect(find.byKey(const ValueKey('nav-/country')), findsOneWidget);
       expect(find.byKey(const Key('header-language-menu-btn')), findsOneWidget);
       expect(find.byKey(const Key('header-notifications-btn')), findsNothing);
-      expect(
-        find.byKey(const Key('landing-header-sign-in-btn')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('landing-header-get-started-btn')),
-        findsOneWidget,
-      );
 
       // Hero
       expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
@@ -70,22 +62,11 @@ void main() {
       expect(find.text('Learning Progress & Analytics'), findsOneWidget);
       expect(find.text('Explore Syllabi'), findsOneWidget);
 
-      // How it works
-      expect(find.text('How it works'), findsOneWidget);
-      expect(find.text('Create a parent account'), findsOneWidget);
-      expect(find.text('Add your children'), findsOneWidget);
-      expect(find.text('Start learning'), findsOneWidget);
-
-      // CTA
+      // How it works link
       expect(
-        find.text("Your child's learning journey starts here."),
+        find.byKey(const Key('landing-header-how-it-works-btn')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('landing-cta-create-account-btn')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('landing-cta-sign-in-btn')), findsOneWidget);
 
       expect(tester.takeException(), isNull);
     });
@@ -116,7 +97,7 @@ void main() {
         );
         expect(find.text('National Syllabi Coverage'), findsOneWidget);
         expect(
-          find.byKey(const Key('landing-header-get-started-btn')),
+          find.byKey(const Key('landing-header-how-it-works-btn')),
           findsOneWidget,
         );
         expect(
