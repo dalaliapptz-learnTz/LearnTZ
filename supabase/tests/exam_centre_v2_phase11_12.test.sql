@@ -46,6 +46,15 @@ insert into public.parent_accounts (user_id, country_code) values
   ('00000000-0000-0000-0000-000000000821', 'TZ')
 on conflict (user_id) do nothing;
 
+-- Entitlement fixture: parent holds Basic (supersedes auto-Free row) so
+-- mock-exam RPCs pass the entitlement gate.
+update public.parent_subscriptions set status = 'superseded'
+where parent_user_id = '00000000-0000-0000-0000-000000000821' and status = 'active';
+insert into public.parent_subscriptions (parent_user_id, plan_id, status, current_period_start, current_period_end)
+select '00000000-0000-0000-0000-000000000821', id, 'active', now(), now() + interval '1 month'
+from public.subscription_plans
+where country_code = 'TZ' and code = 'tz-family-monthly' and is_active limit 1;
+
 insert into public.learners (
   id, created_by_parent_user_id, first_name, last_name, date_of_birth,
   country_code, education_system_id, curriculum_id, education_level_id, grade_id, registration_request_id

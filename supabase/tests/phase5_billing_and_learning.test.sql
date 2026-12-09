@@ -135,11 +135,12 @@ select set_config(
   true
 );
 
--- Before payment settles: free preview lesson visible, paid lesson hidden
+-- Before payment settles: free preview lessons visible, paid lesson hidden.
+-- (4 original fixtures + 18 Standard IV English lessons published 2026-12-09)
 select is(
   (select count(*)::integer from public.lessons
     where is_published and is_free_preview),
-  4,
+  22,
   'unsubscribed parent only reads published free-preview lessons'
 );
 select is(
@@ -191,7 +192,8 @@ select is(
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000502', true);
 
 select is(
-  (select count(*)::integer from public.parent_subscriptions),
+  (select count(*)::integer from public.parent_subscriptions
+   where parent_user_id = '00000000-0000-0000-0000-000000000501'),
   0,
   'parent two cannot read parent one subscriptions'
 );
@@ -298,9 +300,11 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000501', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
+-- Subscribed Parent One now sees the full published library
+-- (5 original fixtures + 18 Standard IV English lessons published 2026-12-09)
 select is(
   (select count(*)::integer from public.lessons where is_published),
-  5,
+  23,
   'subscribed parent unlocks full library of published lessons'
 );
 select is(

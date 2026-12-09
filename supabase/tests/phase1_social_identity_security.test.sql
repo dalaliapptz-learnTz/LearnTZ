@@ -123,6 +123,18 @@ values
   )
 on conflict (id) do nothing;
 
+-- Entitlement fixtures: both TZ parents hold Family (supersede auto-Free
+-- rows) so parent two's second learner passes capacity and the guardian
+-- link on parent one's learner passes the Family-only check.
+update public.parent_subscriptions set status = 'superseded'
+where parent_user_id in ('c1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000002') and status = 'active';
+insert into public.parent_subscriptions (parent_user_id, plan_id, status, current_period_start, current_period_end)
+select a.user_id, pl.id, 'active', now(), now() + interval '1 month'
+from public.parent_accounts a
+join public.subscription_plans pl
+  on pl.country_code = 'TZ' and pl.code = 'tz-family2-monthly' and pl.is_active
+where a.user_id in ('c1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000002');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c1000000-0000-0000-0000-000000000001', true);
 select set_config(

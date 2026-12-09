@@ -50,6 +50,15 @@ values (
   'TZ'
 );
 
+-- Entitlement fixtures: parent one holds Family (multiple learners +
+-- guardian invitations above Free limits); supersedes auto-provisioned Free.
+update public.parent_subscriptions set status = 'superseded'
+where parent_user_id = '00000000-0000-0000-0000-000000000101' and status = 'active';
+insert into public.parent_subscriptions (parent_user_id, plan_id, status, current_period_start, current_period_end)
+select '00000000-0000-0000-0000-000000000101', id, 'active', now(), now() + interval '1 month'
+from public.subscription_plans
+where country_code = 'TZ' and code = 'tz-family2-monthly' and is_active limit 1;
+
 select is(
   (select count(*)::integer from public.education_systems where country_code = 'TZ'),
   1,

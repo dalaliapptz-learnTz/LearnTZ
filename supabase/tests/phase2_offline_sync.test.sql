@@ -307,12 +307,16 @@ select is(
 );
 
 reset role;
-insert into public.subscription_plans (
-  country_code, code, name, price_cents, currency, billing_interval
-)
-values (
-  'TZ', 'offline-session-test', 'Offline Session Test', 0, 'TZS', 'monthly'
-);
+-- Entitlement fixture: upgrade the parent to the real Basic plan (an ad-hoc
+-- 'family' plan would collide with the active tz-family2-monthly row under
+-- subscription_plans_tier_interval_unique) and supersede the auto-Free row
+-- so exactly one active subscription remains.
+update public.parent_subscriptions ps
+set status = 'superseded'
+from public.learners learner
+where learner.id = current_setting('test.learner_id')::uuid
+  and ps.parent_user_id = learner.created_by_parent_user_id
+  and ps.status = 'active';
 
 insert into public.parent_subscriptions (
   parent_user_id, plan_id, status, current_period_start, current_period_end
@@ -326,7 +330,8 @@ select
 from public.learners learner
 join public.subscription_plans plan
   on plan.country_code = learner.country_code
- and plan.code = 'offline-session-test'
+ and plan.code = 'tz-family-monthly'
+ and plan.is_active
 where learner.id = current_setting('test.learner_id')::uuid;
 
 update public.lessons

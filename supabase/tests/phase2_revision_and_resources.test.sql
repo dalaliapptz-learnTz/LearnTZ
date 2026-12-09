@@ -30,6 +30,16 @@ values
   )
 on conflict (id) do nothing;
 
+-- Entitlement fixture: parent holds Basic (supersedes auto-Free row) so
+-- revision RPCs pass the entitlement gate while the stranger probe still
+-- reaches the legacy parent-authorization denial.
+update public.parent_subscriptions set status = 'superseded'
+where parent_user_id = 'd1000000-0000-0000-0000-000000000001' and status = 'active';
+insert into public.parent_subscriptions (parent_user_id, plan_id, status, current_period_start, current_period_end)
+select 'd1000000-0000-0000-0000-000000000001', id, 'active', now(), now() + interval '1 month'
+from public.subscription_plans
+where country_code = 'TZ' and code = 'tz-family-monthly' and is_active limit 1;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd1000000-0000-0000-0000-000000000001', true);
 
