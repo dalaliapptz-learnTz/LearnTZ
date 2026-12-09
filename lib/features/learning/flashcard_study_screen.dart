@@ -1,18 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
+import '../../core/routing/app_navigator.dart';
 
 class FlashcardStudyScreen extends ConsumerStatefulWidget {
-  const FlashcardStudyScreen({
-    super.key,
-    required this.deckId,
-  });
+  const FlashcardStudyScreen({super.key, required this.deckId});
 
   final String deckId;
 
@@ -82,7 +79,8 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
         title: Text(l10n.flashcardsStudyTitle),
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => context.go(AppRoutes.revisionCentre),
+          onPressed: () =>
+              AppNavigator.goBack(context, fallback: AppRoutes.revisionCentre),
         ),
         actions: [
           IconButton(
@@ -150,7 +148,10 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                             ),
                             const SizedBox(width: 12),
                             FilledButton.icon(
-                              onPressed: () => context.go(AppRoutes.revisionCentre),
+                              onPressed: () => AppNavigator.goBack(
+                                context,
+                                fallback: AppRoutes.revisionCentre,
+                              ),
                               icon: const Icon(Icons.check),
                               label: Text(l10n.finishAction),
                             ),
@@ -204,7 +205,10 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 300),
                           transitionBuilder: (child, animation) {
-                            return FadeTransition(opacity: animation, child: child);
+                            return FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            );
                           },
                           child: AppCard(
                             key: ValueKey('${currentCard.id}_$_isFlipped'),
@@ -216,7 +220,8 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Chip(
                                         label: Text(
@@ -228,7 +233,9 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                                       ),
                                       Text(
                                         l10n.tapToFlipHint,
-                                        style: Theme.of(context).textTheme.labelSmall,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.labelSmall,
                                       ),
                                     ],
                                   ),
@@ -239,7 +246,9 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                                       style: Theme.of(context)
                                           .textTheme
                                           .headlineSmall
-                                          ?.copyWith(fontWeight: FontWeight.w600),
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                       textAlign: TextAlign.center,
                                     ),
                                     if (currentCard.hint != null &&
@@ -249,10 +258,16 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                                         Container(
                                           padding: const EdgeInsets.all(12),
                                           decoration: BoxDecoration(
-                                            color: Colors.amber.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(8),
+                                            color: Colors.amber.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                             border: Border.all(
-                                              color: Colors.amber.withValues(alpha: 0.4),
+                                              color: Colors.amber.withValues(
+                                                alpha: 0.4,
+                                              ),
                                             ),
                                           ),
                                           child: Row(
@@ -266,9 +281,9 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                                               Expanded(
                                                 child: Text(
                                                   currentCard.hint!,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodySmall,
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.bodySmall,
                                                 ),
                                               ),
                                             ],
@@ -296,18 +311,22 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen> {
                                           .headlineMedium
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
                                           ),
                                       textAlign: TextAlign.center,
                                     ),
                                     if (currentCard.explanation != null &&
-                                        currentCard.explanation!.isNotEmpty) ...[
+                                        currentCard
+                                            .explanation!
+                                            .isNotEmpty) ...[
                                       const SizedBox(height: 16),
                                       Text(
                                         currentCard.explanation!,
-                                        style: Theme.of(context).textTheme.bodyMedium,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyMedium,
                                         textAlign: TextAlign.center,
                                       ),
                                     ],

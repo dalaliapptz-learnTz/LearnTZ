@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/routing/app_navigator.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/design_system/components/components.dart';
@@ -17,6 +18,11 @@ class AppScaffold extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Guard system/predictive Back: at a pushed child route Back pops to the
+    // immediately preceding screen; at a top-level root it is a no-op in the
+    // shell (AppBar shows no back button there). Modal routes sit on the
+    // root navigator above this shell, so they dismiss first naturally.
+    final canPopShell = context.canPop();
     if (location == AppRoutes.learnerLogin ||
         location == AppRoutes.learnerDashboard ||
         location == AppRoutes.welcome ||
@@ -25,7 +31,7 @@ class AppScaffold extends ConsumerWidget {
         location == AppRoutes.howItWorks ||
         location.startsWith('/admin') ||
         location.startsWith('/exams')) {
-      return child;
+      return PopScope(canPop: canPopShell, child: child);
     }
 
     final l10n = AppLocalizations.of(context)!;
@@ -40,47 +46,51 @@ class AppScaffold extends ConsumerWidget {
       (AppRoutes.country, l10n.navigationCountry, Icons.public),
       (AppRoutes.help, l10n.navigationHelp, Icons.help_outline),
     ];
-    final selectedIndex = (location == AppRoutes.welcome || location == AppRoutes.home)
+    final selectedIndex =
+        (location == AppRoutes.welcome || location == AppRoutes.home)
         ? 0
-        : destinations.indexWhere(
-            (destination) => destination.$1 == location,
-          );
+        : destinations.indexWhere((destination) => destination.$1 == location);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const _BrandMark(),
-        actions: [
-          if (isWide)
-            for (final (index, destination) in destinations.indexed)
-              TextButton(
-                key: ValueKey('nav-${destination.$1}'),
-                onPressed: () => context.go(destination.$1),
-                style: TextButton.styleFrom(
-                  foregroundColor: index == selectedIndex
-                      ? Theme.of(context).colorScheme.primary
-                      : AppColors.muted,
+    return PopScope(
+      canPop: canPopShell,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: canPopShell ? const AppBackButton() : null,
+          title: const _BrandMark(),
+          actions: [
+            if (isWide)
+              for (final (index, destination) in destinations.indexed)
+                TextButton(
+                  key: ValueKey('nav-${destination.$1}'),
+                  onPressed: () => context.go(destination.$1),
+                  style: TextButton.styleFrom(
+                    foregroundColor: index == selectedIndex
+                        ? Theme.of(context).colorScheme.primary
+                        : AppColors.muted,
+                  ),
+                  child: Text(destination.$2),
                 ),
-                child: Text(destination.$2),
+            IconButton(
+              key: const ValueKey('account-action'),
+              tooltip: isSignedIn ? l10n.accountTitle : l10n.signInAction,
+              onPressed: () => context.push(
+                isSignedIn ? AppRoutes.account : AppRoutes.signIn,
               ),
-          IconButton(
-            key: const ValueKey('account-action'),
-            tooltip: isSignedIn ? l10n.accountTitle : l10n.signInAction,
-            onPressed: () =>
-                context.go(isSignedIn ? AppRoutes.account : AppRoutes.signIn),
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-          _LanguageMenu(
-            onSelected: ref.read(appLocaleProvider.notifier).setLocale,
-          ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: child,
+              icon: const Icon(Icons.account_circle_outlined),
+            ),
+            _LanguageMenu(
+              onSelected: ref.read(appLocaleProvider.notifier).setLocale,
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: child,
+            ),
           ),
         ),
       ),

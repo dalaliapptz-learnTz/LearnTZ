@@ -9,12 +9,10 @@ import '../../../core/routing/app_router.dart';
 import '../exam_models.dart';
 import '../exam_providers.dart';
 import '../exam_repository.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class TimedExaminationRunnerScreen extends ConsumerStatefulWidget {
-  const TimedExaminationRunnerScreen({
-    required this.attemptId,
-    super.key,
-  });
+  const TimedExaminationRunnerScreen({required this.attemptId, super.key});
 
   final String attemptId;
 
@@ -94,7 +92,9 @@ class _TimedExaminationRunnerScreenState
 
   @override
   Widget build(BuildContext context) {
-    final attemptAsync = ref.watch(learnerExamAttemptProvider(widget.attemptId));
+    final attemptAsync = ref.watch(
+      learnerExamAttemptProvider(widget.attemptId),
+    );
     final runnerState = ref.watch(examRunnerProvider);
     final repo = ref.watch(examRepositoryProvider);
 
@@ -109,13 +109,20 @@ class _TimedExaminationRunnerScreenState
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: LearnTzColors.error),
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: LearnTzColors.error,
+              ),
               const SizedBox(height: 12),
               Text('Failed to load examination attempt: $err'),
               const SizedBox(height: 16),
               AppButton(
                 label: 'Return to Exam Centre',
-                onPressed: () => context.go(AppRoutes.examCentre),
+                onPressed: () => AppNavigator.goBack(
+                  context,
+                  fallback: AppRoutes.examCentre,
+                ),
               ),
             ],
           ),
@@ -136,7 +143,8 @@ class _TimedExaminationRunnerScreenState
                 ? attempt.questions.first
                 : null;
             if (currentQ != null) {
-              final initialAns = attempt.responses[currentQ.questionId]?.learnerAnswer;
+              final initialAns =
+                  attempt.responses[currentQ.questionId]?.learnerAnswer;
               _syncCurrentQuestionText(currentQ, initialAns);
             }
           });
@@ -147,15 +155,16 @@ class _TimedExaminationRunnerScreenState
         final currentAns = currentQuestion != null
             ? runnerState.answers[currentQuestion.questionId]
             : null;
-        final isFlagged = currentQuestion != null &&
+        final isFlagged =
+            currentQuestion != null &&
             runnerState.flaggedQuestionIds.contains(currentQuestion.questionId);
 
         // Timer badge color
         final timerColor = runnerState.isUrgentTime
             ? LearnTzColors.error
             : runnerState.isCriticalTime
-                ? LearnTzColors.warning
-                : LearnTzColors.primary;
+            ? LearnTzColors.warning
+            : LearnTzColors.primary;
 
         return PopScope(
           canPop: false,
@@ -191,10 +200,14 @@ class _TimedExaminationRunnerScreenState
               actions: [
                 // Floating Timer Widget in AppBar
                 Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: timerColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -216,8 +229,10 @@ class _TimedExaminationRunnerScreenState
                   ),
                 ),
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   child: AppButton(
                     label: 'Submit Exam',
                     icon: Icons.check_circle_outline,
@@ -245,11 +260,15 @@ class _TimedExaminationRunnerScreenState
                         ),
                       );
 
-                      if (confirmed == true && repo != null && context.mounted) {
+                      if (confirmed == true &&
+                          repo != null &&
+                          context.mounted) {
                         try {
                           await repo.submitAndGradeAttempt(widget.attemptId);
                           if (context.mounted) {
-                            context.go(AppRoutes.examResults(widget.attemptId));
+                            context.push(
+                              AppRoutes.examResults(widget.attemptId),
+                            );
                           }
                         } catch (e) {
                           if (context.mounted) {
@@ -267,75 +286,77 @@ class _TimedExaminationRunnerScreenState
             body: runnerState.isExpired
                 ? _buildExpiredView(context)
                 : currentQuestion == null
-                    ? const Center(child: Text('No questions in this examination'))
-                    : SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 20),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1200),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Progress bar
-                                _buildProgressBar(runnerState, attempt),
+                ? const Center(child: Text('No questions in this examination'))
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 20,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1200),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Progress bar
+                            _buildProgressBar(runnerState, attempt),
 
-                                const SizedBox(height: 16),
+                            const SizedBox(height: 16),
 
-                                // Main Layout: Question Canvas & Side Palette
-                                LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final isWide = constraints.maxWidth >= 900;
-                                    if (isWide) {
-                                      return Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(
-                                            flex: 7,
-                                            child: _buildQuestionCanvas(
-                                              currentQuestion: currentQuestion,
-                                              currentAns: currentAns,
-                                              isFlagged: isFlagged,
-                                              repo: repo,
-                                              runnerState: runnerState,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 20),
-                                          Expanded(
-                                            flex: 3,
-                                            child: _buildQuestionNavigatorPalette(
-                                              attempt: attempt,
-                                              runnerState: runnerState,
-                                            ),
-                                          ),
-                                        ],
-                                      );
-                                    } else {
-                                      return Column(
-                                        children: [
-                                          _buildQuestionCanvas(
-                                            currentQuestion: currentQuestion,
-                                            currentAns: currentAns,
-                                            isFlagged: isFlagged,
-                                            repo: repo,
-                                            runnerState: runnerState,
-                                          ),
-                                          const SizedBox(height: 20),
-                                          _buildQuestionNavigatorPalette(
-                                            attempt: attempt,
-                                            runnerState: runnerState,
-                                          ),
-                                        ],
-                                      );
-                                    }
-                                  },
-                                ),
-                              ],
+                            // Main Layout: Question Canvas & Side Palette
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final isWide = constraints.maxWidth >= 900;
+                                if (isWide) {
+                                  return Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        flex: 7,
+                                        child: _buildQuestionCanvas(
+                                          currentQuestion: currentQuestion,
+                                          currentAns: currentAns,
+                                          isFlagged: isFlagged,
+                                          repo: repo,
+                                          runnerState: runnerState,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 20),
+                                      Expanded(
+                                        flex: 3,
+                                        child: _buildQuestionNavigatorPalette(
+                                          attempt: attempt,
+                                          runnerState: runnerState,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                } else {
+                                  return Column(
+                                    children: [
+                                      _buildQuestionCanvas(
+                                        currentQuestion: currentQuestion,
+                                        currentAns: currentAns,
+                                        isFlagged: isFlagged,
+                                        repo: repo,
+                                        runnerState: runnerState,
+                                      ),
+                                      const SizedBox(height: 20),
+                                      _buildQuestionNavigatorPalette(
+                                        attempt: attempt,
+                                        runnerState: runnerState,
+                                      ),
+                                    ],
+                                  );
+                                }
+                              },
                             ),
-                          ),
+                          ],
                         ),
                       ),
+                    ),
+                  ),
           ),
         );
       },
@@ -343,7 +364,9 @@ class _TimedExaminationRunnerScreenState
   }
 
   Widget _buildProgressBar(
-      ExamRunnerState runnerState, LearnerExamAttemptData attempt) {
+    ExamRunnerState runnerState,
+    LearnerExamAttemptData attempt,
+  ) {
     final answeredCount = runnerState.answers.length;
     final totalCount = attempt.questions.length;
     final fraction = totalCount > 0 ? (answeredCount / totalCount) : 0.0;
@@ -356,8 +379,9 @@ class _TimedExaminationRunnerScreenState
             child: LinearProgressIndicator(
               value: fraction,
               backgroundColor: LearnTzColors.neutral200,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(LearnTzColors.success),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                LearnTzColors.success,
+              ),
               minHeight: 8,
             ),
           ),
@@ -470,16 +494,16 @@ class _TimedExaminationRunnerScreenState
                 margin: const EdgeInsets.only(bottom: 8),
                 child: InkWell(
                   onTap: () {
-                    ref.read(examRunnerProvider.notifier).setAnswer(
-                          currentQuestion.questionId,
-                          opt.key,
-                          repo,
-                        );
+                    ref
+                        .read(examRunnerProvider.notifier)
+                        .setAnswer(currentQuestion.questionId, opt.key, repo);
                   },
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? LearnTzColors.primary.withValues(alpha: 0.08)
@@ -546,11 +570,9 @@ class _TimedExaminationRunnerScreenState
               hint: 'Write your calculation steps or essay explanation here...',
               maxLines: 5,
               onChanged: (val) {
-                ref.read(examRunnerProvider.notifier).setAnswer(
-                      currentQuestion.questionId,
-                      val,
-                      repo,
-                    );
+                ref
+                    .read(examRunnerProvider.notifier)
+                    .setAnswer(currentQuestion.questionId, val, repo);
               },
             ),
           ],
@@ -571,8 +593,9 @@ class _TimedExaminationRunnerScreenState
                         ref
                             .read(examRunnerProvider.notifier)
                             .previousQuestion();
-                        final prevQ = runnerState.attemptData?.questions[
-                            runnerState.currentQuestionIndex - 1];
+                        final prevQ = runnerState
+                            .attemptData
+                            ?.questions[runnerState.currentQuestionIndex - 1];
                         if (prevQ != null) {
                           _syncCurrentQuestionText(
                             prevQ,
@@ -603,13 +626,15 @@ class _TimedExaminationRunnerScreenState
                 trailingIcon: Icons.chevron_right,
                 variant: AppButtonVariant.primary,
                 size: AppButtonSize.sm,
-                onPressed: runnerState.attemptData != null &&
+                onPressed:
+                    runnerState.attemptData != null &&
                         runnerState.currentQuestionIndex <
                             runnerState.attemptData!.questions.length - 1
                     ? () {
                         ref.read(examRunnerProvider.notifier).nextQuestion();
-                        final nextQ = runnerState.attemptData?.questions[
-                            runnerState.currentQuestionIndex + 1];
+                        final nextQ = runnerState
+                            .attemptData
+                            ?.questions[runnerState.currentQuestionIndex + 1];
                         if (nextQ != null) {
                           _syncCurrentQuestionText(
                             nextQ,
@@ -668,10 +693,12 @@ class _TimedExaminationRunnerScreenState
             itemBuilder: (context, index) {
               final q = attempt.questions[index];
               final isCurrent = index == runnerState.currentQuestionIndex;
-              final isAnswered = runnerState.answers.containsKey(q.questionId) &&
+              final isAnswered =
+                  runnerState.answers.containsKey(q.questionId) &&
                   runnerState.answers[q.questionId]!.isNotEmpty;
-              final isFlagged =
-                  runnerState.flaggedQuestionIds.contains(q.questionId);
+              final isFlagged = runnerState.flaggedQuestionIds.contains(
+                q.questionId,
+              );
 
               Color tileBg = Colors.white;
               Color tileBorder = LearnTzColors.border;
@@ -705,7 +732,10 @@ class _TimedExaminationRunnerScreenState
                   decoration: BoxDecoration(
                     color: tileBg,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: tileBorder, width: isCurrent ? 2 : 1),
+                    border: Border.all(
+                      color: tileBorder,
+                      width: isCurrent ? 2 : 1,
+                    ),
                   ),
                   child: Text(
                     '${index + 1}',
@@ -731,10 +761,7 @@ class _TimedExaminationRunnerScreenState
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
         Text(text, style: LearnTzTypography.caption),
@@ -775,7 +802,7 @@ class _TimedExaminationRunnerScreenState
                 label: 'View Examination Results',
                 icon: Icons.analytics_outlined,
                 onPressed: () {
-                  context.go(AppRoutes.examResults(widget.attemptId));
+                  context.push(AppRoutes.examResults(widget.attemptId));
                 },
               ),
             ],

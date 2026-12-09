@@ -17,6 +17,7 @@ import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
+import '../../core/routing/app_navigator.dart';
 
 class MasteryProgressBar extends StatelessWidget {
   const MasteryProgressBar({required this.summary, super.key});
@@ -265,7 +266,7 @@ class _LearningHubScreenState extends ConsumerState<LearningHubScreen> {
                               onOpenProgress: () =>
                                   _selectTab(_LearnerHubTab.profile),
                               onOpenSaved: () =>
-                                  context.go(AppRoutes.resourceLibrary),
+                                  context.push(AppRoutes.resourceLibrary),
                             );
                           case _LearnerHubTab.subjects:
                             return _LearnerSubjectsTab(
@@ -1062,7 +1063,7 @@ class _ContinueLearningHeroCard extends StatelessWidget {
                 FilledButton.icon(
                   key: const ValueKey('continue-learning-cta'),
                   onPressed: () =>
-                      context.go(AppRoutes.lessonReader(lesson!.lessonId)),
+                      context.push(AppRoutes.lessonReader(lesson!.lessonId)),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF0F4C81),
@@ -1295,7 +1296,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFF15803D),
           tintColor: const Color(0xFFDCFCE7),
           actionLabel: 'Start revision',
-          onTap: () => context.go(AppRoutes.revisionCentre),
+          onTap: () => context.push(AppRoutes.revisionCentre),
         ),
         const SizedBox(height: 12),
         _PracticeActionCard(
@@ -1305,7 +1306,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFF0F4C81),
           tintColor: const Color(0xFFE0F2FE),
           actionLabel: 'Open exams',
-          onTap: () => context.go(AppRoutes.examCentre),
+          onTap: () => context.push(AppRoutes.examCentre),
         ),
         const SizedBox(height: 12),
         _PracticeActionCard(
@@ -1315,7 +1316,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFFB45309),
           tintColor: const Color(0xFFFEF3C7),
           actionLabel: 'View challenges',
-          onTap: () => context.go(AppRoutes.challenges),
+          onTap: () => context.push(AppRoutes.challenges),
         ),
         const SizedBox(height: 20),
         _LearnerRecommendationsSection(learnerId: learnerId),
@@ -1541,7 +1542,7 @@ class _LearnerProfileTab extends ConsumerWidget {
                     Icons.arrow_forward_ios_rounded,
                     size: 16,
                   ),
-                  onTap: () => context.go(AppRoutes.socialProfile),
+                  onTap: () => context.push(AppRoutes.socialProfile),
                 ),
               if (showAdvancedProgress) const Divider(height: 1),
               ListTile(
@@ -1588,7 +1589,7 @@ class _SelectLearnerPrompt extends ConsumerWidget {
                 Text(l10n.noLearnersDescription),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: () => context.go(AppRoutes.addLearner),
+                  onPressed: () => context.push(AppRoutes.addLearner),
                   icon: const Icon(Icons.person_add_alt_1),
                   label: Text(l10n.addLearnerAction),
                 ),
@@ -1827,7 +1828,8 @@ class _SubjectSectionCardState extends State<_SubjectSectionCard> {
                       '${widget.progressByLesson[lesson.id]?.bestQuizScorePercent != null ? ' · ${l10n.bestScoreLabel(widget.progressByLesson[lesson.id]!.bestQuizScorePercent!)}' : ''}',
                     ),
                     trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
-                    onTap: () => context.go(AppRoutes.lessonReader(lesson.id)),
+                    onTap: () =>
+                        context.push(AppRoutes.lessonReader(lesson.id)),
                   ),
                 const SizedBox(height: 8),
               ],
@@ -1970,7 +1972,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
               Text(l10n.selectActiveLearnerTitle),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: () => context.go(AppRoutes.learn),
+                onPressed: () =>
+                    AppNavigator.goBack(context, fallback: AppRoutes.learn),
                 child: Text(l10n.learningHubTitle),
               ),
             ],
@@ -1993,7 +1996,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextButton.icon(
-                    onPressed: () => context.go(AppRoutes.learn),
+                    onPressed: () =>
+                        AppNavigator.goBack(context, fallback: AppRoutes.learn),
                     icon: const Icon(Icons.arrow_back),
                     label: Text(l10n.learningHubTitle),
                   ),
@@ -2066,7 +2070,7 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                               label: Text(l10n.markLessonCompletedAction),
                             ),
                             FilledButton.tonalIcon(
-                              onPressed: () => context.go(
+                              onPressed: () => context.push(
                                 AppRoutes.lessonQuiz(widget.lessonId),
                               ),
                               icon: const Icon(Icons.quiz_outlined),
@@ -2226,7 +2230,7 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
         padding: const EdgeInsets.all(24),
         child: AppCard(
           child: FilledButton(
-            onPressed: () => context.go(AppRoutes.learn),
+            onPressed: () => context.push(AppRoutes.learn),
             child: Text(l10n.learningHubTitle),
           ),
         ),
@@ -2279,7 +2283,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextButton.icon(
-          onPressed: () => context.go(AppRoutes.lessonReader(widget.lessonId)),
+          onPressed: () => AppNavigator.goBack(
+            context,
+            fallback: AppRoutes.lessonReader(widget.lessonId),
+          ),
           icon: const Icon(Icons.arrow_back),
           label: Text(l10n.backToLessonAction),
         ),
@@ -2323,7 +2330,8 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: () => context.go(AppRoutes.learn),
+                  onPressed: () =>
+                      AppNavigator.goBack(context, fallback: AppRoutes.learn),
                   child: Text(l10n.backToLearningHubAction),
                 ),
               ],
@@ -2684,8 +2692,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextButton.icon(
-              onPressed: () =>
-                  context.go(AppRoutes.lessonReader(widget.lessonId)),
+              onPressed: () => AppNavigator.goBack(
+                context,
+                fallback: AppRoutes.lessonReader(widget.lessonId),
+              ),
               icon: const Icon(Icons.arrow_back),
               label: Text(l10n.backToLessonAction),
             ),
@@ -2718,7 +2728,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: () => context.go(AppRoutes.learn),
+                      onPressed: () => AppNavigator.goBack(
+                        context,
+                        fallback: AppRoutes.learn,
+                      ),
                       child: Text(l10n.backToLearningHubAction),
                     ),
                   ],
@@ -3538,7 +3551,7 @@ class _RecommendationCardState extends ConsumerState<_RecommendationCard> {
             const SizedBox(height: 12),
             FilledButton.tonalIcon(
               onPressed: () =>
-                  context.go(AppRoutes.lessonReader(rec.lessonId!)),
+                  context.push(AppRoutes.lessonReader(rec.lessonId!)),
               icon: const Icon(Icons.play_arrow_outlined, size: 18),
               label: Text(l10n.startRecommendedLessonAction),
             ),

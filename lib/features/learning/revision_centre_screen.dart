@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
+import '../../core/routing/app_navigator.dart';
 
 class RevisionCentreScreen extends ConsumerWidget {
   const RevisionCentreScreen({super.key});
@@ -27,7 +28,8 @@ class RevisionCentreScreen extends ConsumerWidget {
               Row(
                 children: [
                   IconButton(
-                    onPressed: () => context.go(AppRoutes.learn),
+                    onPressed: () =>
+                        AppNavigator.goBack(context, fallback: AppRoutes.learn),
                     icon: const Icon(Icons.arrow_back),
                   ),
                   const SizedBox(width: 8),
@@ -48,7 +50,7 @@ class RevisionCentreScreen extends ConsumerWidget {
                   ),
                   if (activeLearner?.sessionToken == null)
                     OutlinedButton.icon(
-                      onPressed: () => context.go(AppRoutes.resourceLibrary),
+                      onPressed: () => context.push(AppRoutes.resourceLibrary),
                       icon: const Icon(Icons.menu_book_outlined, size: 18),
                       label: Text(l10n.resourceLibraryTitle),
                     ),
@@ -369,7 +371,7 @@ class _WeakTopicDrillsSectionState
                 ),
                 if (firstDrillable != null)
                   FilledButton.tonalIcon(
-                    onPressed: () => context.go(
+                    onPressed: () => context.push(
                       AppRoutes.lessonQuiz(firstDrillable.topicId!),
                     ),
                     icon: const Icon(Icons.bolt_rounded, size: 18),
@@ -529,10 +531,10 @@ class _WeakTopicDrillsSectionState
                           attemptsLabel: l10n.attemptsLabel,
                           drillLabel: l10n.drillAction,
                           onDrill: sc.topicId != null && sc.topicId!.isNotEmpty
-                              ? () => context.go(
+                              ? () => context.push(
                                   AppRoutes.lessonQuiz(sc.topicId!),
                                 )
-                              : () => context.go(AppRoutes.learn),
+                              : () => context.push(AppRoutes.learn),
                         ),
                         const SizedBox(height: 8),
                       ],
@@ -763,7 +765,7 @@ class _FlashcardDecksSection extends ConsumerWidget {
                                 ),
                                 TextButton.icon(
                                   onPressed: () {
-                                    context.go(
+                                    context.push(
                                       AppRoutes.flashcardStudy(deck.id),
                                     );
                                   },

@@ -46,9 +46,9 @@ class AccountScreen extends ConsumerWidget {
       await ref.read(authRepositoryProvider)?.signOut();
     } on AuthException catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
   }
@@ -60,7 +60,9 @@ class AccountScreen extends ConsumerWidget {
     final profile = ref.watch(parentProfileProvider);
     final learners = ref.watch(parentLearnersProvider);
     final overviewAsync = ref.watch(parentDashboardOverviewProvider);
-    final gamificationAsync = ref.watch(parentChildrenGamificationSummaryProvider);
+    final gamificationAsync = ref.watch(
+      parentChildrenGamificationSummaryProvider,
+    );
     final adminAccess = ref.watch(adminCapabilitiesProvider);
     final curriculumAccess = ref.watch(curriculumStaffCapabilitiesProvider);
     final incomingInvitations = ref.watch(incomingGuardianInvitationsProvider);
@@ -71,8 +73,11 @@ class AccountScreen extends ConsumerWidget {
     final hasStaffWorkspaces = canAccessAdmin || canAccessCurriculum;
 
     final learnerList = learners.asData?.value ?? const <Learner>[];
-    final overviewList = overviewAsync.asData?.value ?? const <ParentLearnerOverview>[];
-    final gamifList = gamificationAsync.asData?.value ?? const <ParentChildGamificationSummary>[];
+    final overviewList =
+        overviewAsync.asData?.value ?? const <ParentLearnerOverview>[];
+    final gamifList =
+        gamificationAsync.asData?.value ??
+        const <ParentChildGamificationSummary>[];
 
     return Container(
       color: LearnTzColors.background,
@@ -150,7 +155,7 @@ class AccountScreen extends ConsumerWidget {
                             icon: Icons.person_add_alt_1_rounded,
                             variant: ds.AppButtonVariant.primary,
                             size: ds.AppButtonSize.sm,
-                            onPressed: () => context.go(AppRoutes.addLearner),
+                            onPressed: () => context.push(AppRoutes.addLearner),
                           ),
                         ],
                       ),
@@ -171,7 +176,7 @@ class AccountScreen extends ConsumerWidget {
                             return _EmptyLearnersSnapshotCard(
                               l10n: l10n,
                               onAddLearner: () =>
-                                  context.go(AppRoutes.addLearner),
+                                  context.push(AppRoutes.addLearner),
                             );
                           }
                           final overviewById = {
@@ -284,7 +289,7 @@ class AccountScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(AppRoutes.editParentProfile);
+                  context.push(AppRoutes.editParentProfile);
                 },
               ),
               const Divider(height: 1),
@@ -312,7 +317,7 @@ class AccountScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(AppRoutes.subscriptions);
+                  context.push(AppRoutes.subscriptions);
                 },
               ),
               const Divider(height: 1),
@@ -336,11 +341,13 @@ class AccountScreen extends ConsumerWidget {
                   l10n.accountSettingsAction,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text('Password, security, and account preferences'),
+                subtitle: const Text(
+                  'Password, security, and account preferences',
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(AppRoutes.accountSettings);
+                  context.push(AppRoutes.accountSettings);
                 },
               ),
               const Divider(height: 1),
@@ -431,12 +438,14 @@ class AccountScreen extends ConsumerWidget {
                 final initials = _initials(value.fullName, email);
                 final displayName = value.fullName.trim().isNotEmpty
                     ? value.fullName
-                        .trim()
-                        .split(RegExp(r'\s+'))
-                        .map((w) => w.isEmpty
-                            ? w
-                            : '${w[0].toUpperCase()}${w.substring(1)}')
-                        .join(' ')
+                          .trim()
+                          .split(RegExp(r'\s+'))
+                          .map(
+                            (w) => w.isEmpty
+                                ? w
+                                : '${w[0].toUpperCase()}${w.substring(1)}',
+                          )
+                          .join(' ')
                     : l10n.parentDashboardTitle;
                 return Row(
                   children: [
@@ -610,7 +619,7 @@ class AccountScreen extends ConsumerWidget {
               icon: Icons.menu_book_outlined,
               title: l10n.curriculumAdminTitle,
               subtitle: 'Manage official national curricula & versions',
-              onTap: () => context.go(AppRoutes.curriculumAdmin),
+              onTap: () => context.push(AppRoutes.curriculumAdmin),
             ),
           ],
         ],
@@ -630,42 +639,45 @@ class _AccountBottomMenuBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = <(
-      String key,
-      IconData icon,
-      String label,
-      bool isActive,
-      VoidCallback onTap,
-    )>[
-      (
-        'account-nav-home',
-        Icons.home_rounded,
-        'Home',
-        true,
-        () => context.go(AppRoutes.account),
-      ),
-      (
-        'account-nav-learning',
-        Icons.school_outlined,
-        l10n.learningHubTitle,
-        false,
-        () => context.go(AppRoutes.learn),
-      ),
-      (
-        'account-nav-progress',
-        Icons.analytics_outlined,
-        'Progress',
-        false,
-        () => context.go(AppRoutes.parentDashboard),
-      ),
-      (
-        'account-nav-settings',
-        Icons.settings_outlined,
-        'Settings',
-        false,
-        onOpenSettings,
-      ),
-    ];
+    final items =
+        <
+          (
+            String key,
+            IconData icon,
+            String label,
+            bool isActive,
+            VoidCallback onTap,
+          )
+        >[
+          (
+            'account-nav-home',
+            Icons.home_rounded,
+            'Home',
+            true,
+            () => context.go(AppRoutes.account),
+          ),
+          (
+            'account-nav-learning',
+            Icons.school_outlined,
+            l10n.learningHubTitle,
+            false,
+            () => context.go(AppRoutes.learn),
+          ),
+          (
+            'account-nav-progress',
+            Icons.analytics_outlined,
+            'Progress',
+            false,
+            () => context.go(AppRoutes.parentDashboard),
+          ),
+          (
+            'account-nav-settings',
+            Icons.settings_outlined,
+            'Settings',
+            false,
+            onOpenSettings,
+          ),
+        ];
 
     return Container(
       decoration: const BoxDecoration(
@@ -744,16 +756,18 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
     final avgMastery = overviews.isEmpty
         ? 0
         : (overviews.fold<int>(0, (sum, o) => sum + o.masteryPercent) /
-                overviews.length)
-            .round();
+                  overviews.length)
+              .round();
     final totalXp = gamification.fold<int>(0, (sum, g) => sum + g.totalXp);
     final weeklyXp = gamification.fold<int>(0, (sum, g) => sum + g.weeklyXp);
     final bestStreak = gamification.fold<int>(
       overviews.fold<int>(0, (m, o) => o.streakDays > m ? o.streakDays : m),
       (m, g) => g.currentStreak > m ? g.currentStreak : m,
     );
-    final totalBadges =
-        gamification.fold<int>(0, (sum, g) => sum + g.earnedBadgesCount);
+    final totalBadges = gamification.fold<int>(
+      0,
+      (sum, g) => sum + g.earnedBadgesCount,
+    );
 
     final cards = <Widget>[
       _SnapshotKpiCard(
@@ -762,7 +776,7 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
         accent: const Color(0xFF0F4C81),
         tint: const Color(0xFFEFF6FF),
         border: const Color(0xFFBFDBFE),
-        onTap: () => context.go(AppRoutes.addLearner),
+        onTap: () => context.push(AppRoutes.addLearner),
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -851,8 +865,9 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
                   value: avgMastery.clamp(0, 100) / 100.0,
                   minHeight: 7,
                   backgroundColor: const Color(0xFFDCFCE7),
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(Color(0xFF15803D)),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFF15803D),
+                  ),
                 ),
               ),
             ),
@@ -1206,7 +1221,8 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
     final xp = gamification?.totalXp ?? 0;
     final streak = gamification?.currentStreak ?? overview?.streakDays ?? 0;
     final badgesCount = gamification?.earnedBadgesCount ?? 0;
-    final recentBadges = gamification?.recentBadges ?? const <ParentChildBadgePreview>[];
+    final recentBadges =
+        gamification?.recentBadges ?? const <ParentChildBadgePreview>[];
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -1322,9 +1338,11 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            [levelName, gradeName, learner.countryCode]
-                                .where((s) => s.isNotEmpty)
-                                .join(' · '),
+                            [
+                              levelName,
+                              gradeName,
+                              learner.countryCode,
+                            ].where((s) => s.isNotEmpty).join(' · '),
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: Color(0xFF64748B),
@@ -1337,7 +1355,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                     IconButton(
                       tooltip: l10n.editLearnerAction,
                       onPressed: () =>
-                          context.go(AppRoutes.editLearner(learner.id)),
+                          context.push(AppRoutes.editLearner(learner.id)),
                       icon: const Icon(
                         Icons.edit_outlined,
                         color: Color(0xFF64748B),
@@ -1443,7 +1461,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                             .read(activeLearnerProvider.notifier)
                             .select(learner.id);
                         if (context.mounted) {
-                          context.go(AppRoutes.learn);
+                          context.push(AppRoutes.learn);
                         }
                       },
                       style: FilledButton.styleFrom(
@@ -1466,7 +1484,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                     ),
                     OutlinedButton.icon(
                       onPressed: () =>
-                          context.go(AppRoutes.childDevices(learner.id)),
+                          context.push(AppRoutes.childDevices(learner.id)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF334155),
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -2121,9 +2139,9 @@ class _IncomingInvitationsCard extends ConsumerWidget {
       ref.invalidate(parentLearnersProvider);
     } on Exception catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.requestFailed)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.requestFailed)));
       }
     }
   }

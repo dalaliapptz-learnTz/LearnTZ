@@ -200,8 +200,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
         final liveStreak = gamifOverview?.currentStreak ?? 0;
         final entitlementAsync = ref.watch(learnerEntitlementProvider);
         final entitlements = entitlementAsync.asData?.value;
-        final entitlementNotifier =
-            ref.read(learnerEntitlementProvider.notifier);
+        final entitlementNotifier = ref.read(
+          learnerEntitlementProvider.notifier,
+        );
         bool entitled(LearnerFeature feature) =>
             entitlements?.hasFeature(feature) ??
             entitlementNotifier.hasFeature(feature);
@@ -408,7 +409,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
                                       const SizedBox(height: 14),
                                       FilledButton.icon(
                                         onPressed: () =>
-                                            context.go(AppRoutes.learn),
+                                            context.push(AppRoutes.learn),
                                         style: FilledButton.styleFrom(
                                           backgroundColor: Colors.white,
                                           foregroundColor: const Color(
@@ -512,7 +513,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             tint: const Color(0xFFEFF6FF),
                             border: const Color(0xFFBFDBFE),
                             isCompact: isCompact,
-                            onTap: () => context.go(AppRoutes.learn),
+                            onTap: () => context.push(AppRoutes.learn),
                           ),
                           _buildPhotoHubCard(
                             title: 'Practice Centre',
@@ -526,7 +527,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             tint: const Color(0xFFF0FDF4),
                             border: const Color(0xFFBBF7D0),
                             isCompact: isCompact,
-                            onTap: () => context.go(AppRoutes.learn),
+                            onTap: () => context.push(AppRoutes.learn),
                           ),
                           _buildEntitledHub(
                             entitled: entitled(LearnerFeature.revisionCentre),
@@ -542,7 +543,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             tint: const Color(0xFFFFF7ED),
                             border: const Color(0xFFFED7AA),
                             isCompact: isCompact,
-                            onTap: () => context.go(AppRoutes.revisionCentre),
+                            onTap: () => context.push(AppRoutes.revisionCentre),
                           ),
                           _buildEntitledHub(
                             entitled: entitled(LearnerFeature.mockExams),
@@ -557,7 +558,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             tint: const Color(0xFFF5F3FF),
                             border: const Color(0xFFDDD6FE),
                             isCompact: isCompact,
-                            onTap: () => context.go(AppRoutes.examCentre),
+                            onTap: () => context.push(AppRoutes.examCentre),
                           ),
                           _buildPhotoHubCard(
                             title: 'Achievements',
@@ -571,7 +572,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             tint: const Color(0xFFFFFBEB),
                             border: const Color(0xFFFDE68A),
                             isCompact: isCompact,
-                            onTap: () => context.go(AppRoutes.challenges),
+                            onTap: () => context.push(AppRoutes.challenges),
                           ),
                           _buildEntitledHub(
                             entitled: entitled(LearnerFeature.studyLibrary),
@@ -585,7 +586,8 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             tint: const Color(0xFFF0FDFA),
                             border: const Color(0xFF99F6E4),
                             isCompact: isCompact,
-                            onTap: () => context.go(AppRoutes.resourceLibrary),
+                            onTap: () =>
+                                context.push(AppRoutes.resourceLibrary),
                           ),
                         ];
 
@@ -649,10 +651,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
         description: description,
         icon: icon,
         color: color,
-        onUpgrade: () => showUpgradeBottomSheet(
-          context,
-          feature: feature,
-        ),
+        onUpgrade: () => showUpgradeBottomSheet(context, feature: feature),
         child: card,
       ),
     );

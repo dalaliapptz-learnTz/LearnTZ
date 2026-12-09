@@ -1,16 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class EnterpriseSupportScreen extends ConsumerStatefulWidget {
-  const EnterpriseSupportScreen({
-    required this.orgId,
-    super.key,
-  });
+  const EnterpriseSupportScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -61,7 +58,9 @@ class _EnterpriseSupportScreenState
                         borderRadius: BorderRadius.circular(8),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -86,7 +85,9 @@ class _EnterpriseSupportScreenState
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 8),
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
                               ),
                               items: const [
                                 DropdownMenuItem(
@@ -143,7 +144,9 @@ class _EnterpriseSupportScreenState
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 8),
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
                               ),
                               items: const [
                                 DropdownMenuItem(
@@ -225,7 +228,8 @@ class _EnterpriseSupportScreenState
                   );
 
                   ref.invalidate(
-                      organizationSupportTicketsProvider(widget.orgId));
+                    organizationSupportTicketsProvider(widget.orgId),
+                  );
                   if (ctx.mounted) {
                     Navigator.of(ctx).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -256,10 +260,12 @@ class _EnterpriseSupportScreenState
   @override
   Widget build(BuildContext context) {
     final detailsAsync = ref.watch(organizationDetailsProvider(widget.orgId));
-    final subAsync =
-        ref.watch(organizationSubscriptionStatusProvider(widget.orgId));
-    final ticketsAsync =
-        ref.watch(organizationSupportTicketsProvider(widget.orgId));
+    final subAsync = ref.watch(
+      organizationSubscriptionStatusProvider(widget.orgId),
+    );
+    final ticketsAsync = ref.watch(
+      organizationSupportTicketsProvider(widget.orgId),
+    );
 
     return Scaffold(
       backgroundColor: LearnTzColors.background,
@@ -273,7 +279,10 @@ class _EnterpriseSupportScreenState
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -357,7 +366,8 @@ class _EnterpriseSupportScreenState
                         icon: const Icon(Icons.refresh),
                         tooltip: 'Refresh Tickets',
                         onPressed: () => ref.invalidate(
-                            organizationSupportTicketsProvider(widget.orgId)),
+                          organizationSupportTicketsProvider(widget.orgId),
+                        ),
                       ),
                     ],
                   ),
@@ -405,8 +415,9 @@ class _EnterpriseSupportScreenState
                           final ticket = tickets[index];
                           return ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: _getPriorityColor(ticket.priority)
-                                  .withValues(alpha: 0.1),
+                              backgroundColor: _getPriorityColor(
+                                ticket.priority,
+                              ).withValues(alpha: 0.1),
                               child: Icon(
                                 _getCategoryIcon(ticket.category),
                                 color: _getPriorityColor(ticket.priority),
@@ -474,8 +485,11 @@ class _EnterpriseSupportScreenState
                         padding: const EdgeInsets.all(24),
                         child: Column(
                           children: [
-                            const Icon(Icons.error_outline,
-                                color: LearnTzColors.error, size: 48),
+                            const Icon(
+                              Icons.error_outline,
+                              color: LearnTzColors.error,
+                              size: 48,
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               'Failed to load support tickets: $err',
@@ -489,8 +503,10 @@ class _EnterpriseSupportScreenState
                               variant: AppButtonVariant.outlined,
                               size: AppButtonSize.md,
                               onPressed: () => ref.invalidate(
-                                  organizationSupportTicketsProvider(
-                                      widget.orgId)),
+                                organizationSupportTicketsProvider(
+                                  widget.orgId,
+                                ),
+                              ),
                             ),
                           ],
                         ),

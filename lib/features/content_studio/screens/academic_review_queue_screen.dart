@@ -8,6 +8,7 @@ import '../../../core/routing/app_router.dart';
 import '../lesson_authoring_models.dart';
 import '../review_queue_models.dart';
 import '../review_queue_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class AcademicReviewQueueScreen extends ConsumerStatefulWidget {
   const AcademicReviewQueueScreen({
@@ -65,8 +66,9 @@ class _AcademicReviewQueueScreenState
       subjectId: _subjectId,
       status: _status,
       search: _appliedSearch.isEmpty ? null : _appliedSearch,
-      assignedReviewerId:
-          _assignmentFilter == 'assigned_to_me' ? currentUid : null,
+      assignedReviewerId: _assignmentFilter == 'assigned_to_me'
+          ? currentUid
+          : null,
       onlyUnassigned: _assignmentFilter == 'unassigned',
       limit: _pageSize,
       offset: _offset,
@@ -133,8 +135,18 @@ class _AcademicReviewQueueScreenState
     if (dt == null) return '—';
     final local = dt.toLocal();
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final m = months[local.month - 1];
     final hh = local.hour.toString().padLeft(2, '0');
@@ -159,17 +171,9 @@ class _AcademicReviewQueueScreenState
           const Color(0xFFDC2626),
         );
       case 'approved':
-        return (
-          'Approved',
-          AppBadgeVariant.primary,
-          const Color(0xFF0F4C81),
-        );
+        return ('Approved', AppBadgeVariant.primary, const Color(0xFF0F4C81));
       case 'published':
-        return (
-          'Published',
-          AppBadgeVariant.success,
-          const Color(0xFF15803D),
-        );
+        return ('Published', AppBadgeVariant.success, const Color(0xFF15803D));
       default:
         return (
           status.replaceAll('_', ' '),
@@ -211,10 +215,8 @@ class _AcademicReviewQueueScreenState
                   ],
                   summaryAsync.when(
                     loading: () => _buildKpiLoading(),
-                    error: (err, _) => _buildErrorCard(
-                      error: err,
-                      onRetry: _refreshAll,
-                    ),
+                    error: (err, _) =>
+                        _buildErrorCard(error: err, onRetry: _refreshAll),
                     data: (summary) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -239,8 +241,8 @@ class _AcademicReviewQueueScreenState
     final roleLabel = summary == null
         ? 'Academic Governance'
         : summary.capabilities.canPublish
-            ? 'Curriculum Admin / Publisher'
-            : 'Academic Reviewer';
+        ? 'Curriculum Admin / Publisher'
+        : 'Academic Reviewer';
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -257,7 +259,10 @@ class _AcademicReviewQueueScreenState
                       if (context.canPop()) {
                         context.pop();
                       } else {
-                        context.go(AppRoutes.contentStudio);
+                        AppNavigator.goBack(
+                          context,
+                          fallback: AppRoutes.contentStudio,
+                        );
                       }
                     },
                   ),
@@ -313,7 +318,10 @@ class _AcademicReviewQueueScreenState
                 if (context.canPop()) {
                   context.pop();
                 } else {
-                  context.go(AppRoutes.contentStudio);
+                  AppNavigator.goBack(
+                    context,
+                    fallback: AppRoutes.contentStudio,
+                  );
                 }
               },
             ),
@@ -492,8 +500,8 @@ class _AcademicReviewQueueScreenState
         final cols = constraints.maxWidth >= 960
             ? 4
             : constraints.maxWidth >= 560
-                ? 2
-                : 1;
+            ? 2
+            : 1;
         final itemWidth = (constraints.maxWidth - (cols - 1) * 12) / cols;
         return Wrap(
           spacing: 12,
@@ -507,8 +515,7 @@ class _AcademicReviewQueueScreenState
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
                   setState(() {
-                    _status =
-                        isSelected ? 'all_reviewable' : card.targetStatus;
+                    _status = isSelected ? 'all_reviewable' : card.targetStatus;
                     _offset = 0;
                   });
                 },
@@ -579,8 +586,8 @@ class _AcademicReviewQueueScreenState
     final filteredLevels = _countryCode == null
         ? options.educationLevels
         : options.educationLevels
-            .where((l) => l.countryCode == _countryCode)
-            .toList();
+              .where((l) => l.countryCode == _countryCode)
+              .toList();
 
     final filteredGrades = options.grades.where((g) {
       if (_countryCode != null && g.countryCode != _countryCode) return false;
@@ -601,14 +608,15 @@ class _AcademicReviewQueueScreenState
       return true;
     }).toList();
 
-    final validLevelId =
-        filteredLevels.any((l) => l.id == _educationLevelId)
-            ? _educationLevelId
-            : null;
-    final validGradeId =
-        filteredGrades.any((g) => g.id == _gradeId) ? _gradeId : null;
-    final validSubjectId =
-        filteredSubjects.any((s) => s.id == _subjectId) ? _subjectId : null;
+    final validLevelId = filteredLevels.any((l) => l.id == _educationLevelId)
+        ? _educationLevelId
+        : null;
+    final validGradeId = filteredGrades.any((g) => g.id == _gradeId)
+        ? _gradeId
+        : null;
+    final validSubjectId = filteredSubjects.any((s) => s.id == _subjectId)
+        ? _subjectId
+        : null;
 
     return Container(
       width: double.infinity,
@@ -623,11 +631,7 @@ class _AcademicReviewQueueScreenState
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.filter_list,
-                size: 18,
-                color: Color(0xFF0F4C81),
-              ),
+              const Icon(Icons.filter_list, size: 18, color: Color(0xFF0F4C81)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -952,10 +956,7 @@ class _AcademicReviewQueueScreenState
           ],
         ),
       ),
-      error: (err, _) => _buildErrorCard(
-        error: err,
-        onRetry: _refreshAll,
-      ),
+      error: (err, _) => _buildErrorCard(error: err, onRetry: _refreshAll),
       data: (page) {
         if (page.items.isEmpty) {
           return Container(
@@ -1041,15 +1042,14 @@ class _AcademicReviewQueueScreenState
     );
   }
 
-  Widget _buildQueueItemCard(
-    ReviewQueueItem item,
-    ReviewQueueSummary summary,
-  ) {
+  Widget _buildQueueItemCard(ReviewQueueItem item, ReviewQueueSummary summary) {
     final (statusLabel, badgeVariant, accent) = _statusMeta(item.status);
     final isClaiming = _claimingLessonId == item.lessonId;
-    final currentUid =
-        ref.read(academicReviewQueueRepositoryProvider).currentUserId;
-    final canClaim = item.status == 'in_review' &&
+    final currentUid = ref
+        .read(academicReviewQueueRepositoryProvider)
+        .currentUserId;
+    final canClaim =
+        item.status == 'in_review' &&
         item.reviewerId == null &&
         item.authorId != currentUid &&
         (summary.capabilities.canReview || summary.capabilities.canPublish);
@@ -1239,8 +1239,10 @@ class _AcademicReviewQueueScreenState
               padding: const EdgeInsets.only(top: 10),
               child: Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFFBEB),
                   borderRadius: BorderRadius.circular(8),

@@ -6,6 +6,7 @@ import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_models.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class OrganizationRegistrationScreen extends ConsumerStatefulWidget {
   const OrganizationRegistrationScreen({super.key});
@@ -42,7 +43,8 @@ class _OrganizationRegistrationScreenState
 
   void _onNameChanged(String val) {
     if (_slugController.text.isEmpty ||
-        _slugController.text == _slugify(val.substring(0, val.length > 1 ? val.length - 1 : 0))) {
+        _slugController.text ==
+            _slugify(val.substring(0, val.length > 1 ? val.length - 1 : 0))) {
       _slugController.text = _slugify(val);
     }
   }
@@ -122,7 +124,10 @@ class _OrganizationRegistrationScreenState
                   children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back),
-                      onPressed: () => context.go('/enterprise/directory'),
+                      onPressed: () => AppNavigator.goBack(
+                        context,
+                        fallback: '/enterprise/directory',
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -156,7 +161,10 @@ class _OrganizationRegistrationScreenState
                     borderColor: LearnTzColors.error,
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline, color: LearnTzColors.error),
+                        const Icon(
+                          Icons.error_outline,
+                          color: LearnTzColors.error,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -201,21 +209,24 @@ class _OrganizationRegistrationScreenState
                               label: const Text('🇹🇿 Tanzania'),
                               selected: _countryCode == 'TZ',
                               onSelected: (selected) {
-                                if (selected) setState(() => _countryCode = 'TZ');
+                                if (selected)
+                                  setState(() => _countryCode = 'TZ');
                               },
                             ),
                             ChoiceChip(
                               label: const Text('🇰🇪 Kenya'),
                               selected: _countryCode == 'KE',
                               onSelected: (selected) {
-                                if (selected) setState(() => _countryCode = 'KE');
+                                if (selected)
+                                  setState(() => _countryCode = 'KE');
                               },
                             ),
                             ChoiceChip(
                               label: const Text('🇺🇬 Uganda'),
                               selected: _countryCode == 'UG',
                               onSelected: (selected) {
-                                if (selected) setState(() => _countryCode = 'UG');
+                                if (selected)
+                                  setState(() => _countryCode = 'UG');
                               },
                             ),
                           ],

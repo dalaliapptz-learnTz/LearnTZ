@@ -63,10 +63,12 @@ class _NotificationsCenterScreenState
       );
     }
 
-    final notifsAsync = ref.watch(learnerNotificationsProvider((
-      learnerId: activeLearner.id,
-      unreadOnly: _unreadOnly,
-    )));
+    final notifsAsync = ref.watch(
+      learnerNotificationsProvider((
+        learnerId: activeLearner.id,
+        unreadOnly: _unreadOnly,
+      )),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -79,19 +81,23 @@ class _NotificationsCenterScreenState
               await ref
                   .read(socialRepositoryProvider)
                   .markNotificationsRead(learnerId: activeLearner.id);
-              ref.invalidate(learnerNotificationsProvider((
-                learnerId: activeLearner.id,
-                unreadOnly: _unreadOnly,
-              )));
+              ref.invalidate(
+                learnerNotificationsProvider((
+                  learnerId: activeLearner.id,
+                  unreadOnly: _unreadOnly,
+                )),
+              );
             },
           ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(learnerNotificationsProvider((
-              learnerId: activeLearner.id,
-              unreadOnly: _unreadOnly,
-            ))),
+            onPressed: () => ref.invalidate(
+              learnerNotificationsProvider((
+                learnerId: activeLearner.id,
+                unreadOnly: _unreadOnly,
+              )),
+            ),
           ),
         ],
       ),
@@ -112,8 +118,7 @@ class _NotificationsCenterScreenState
           const Divider(height: 1),
           Expanded(
             child: notifsAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, stack) => Center(child: Text('Error: $err')),
               data: (notifs) {
                 if (notifs.isEmpty) {
@@ -123,8 +128,11 @@ class _NotificationsCenterScreenState
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.notifications_none,
-                              size: 56, color: Colors.grey.shade400),
+                          Icon(
+                            Icons.notifications_none,
+                            size: 56,
+                            color: Colors.grey.shade400,
+                          ),
                           const SizedBox(height: 16),
                           Text(
                             'No notifications right now',
@@ -195,13 +203,15 @@ class _NotificationsCenterScreenState
                                   learnerId: activeLearner.id,
                                   notificationIds: [notif.id],
                                 );
-                            ref.invalidate(learnerNotificationsProvider((
-                              learnerId: activeLearner.id,
-                              unreadOnly: _unreadOnly,
-                            )));
+                            ref.invalidate(
+                              learnerNotificationsProvider((
+                                learnerId: activeLearner.id,
+                                unreadOnly: _unreadOnly,
+                              )),
+                            );
                           }
                           if (notif.targetRoute != null && context.mounted) {
-                            context.go(notif.targetRoute!);
+                            context.push(notif.targetRoute!);
                           }
                         },
                       ),

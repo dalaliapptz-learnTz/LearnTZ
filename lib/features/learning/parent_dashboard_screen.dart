@@ -40,7 +40,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                         Row(
                           children: [
                             IconButton(
-                              onPressed: () => context.go(AppRoutes.account),
+                              onPressed: () => context.push(AppRoutes.account),
                               icon: const Icon(Icons.arrow_back),
                             ),
                             const SizedBox(width: 8),
@@ -50,13 +50,16 @@ class ParentDashboardScreen extends ConsumerWidget {
                                 children: [
                                   Text(
                                     l10n.parentDashboardTitle,
-                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                   Text(
                                     l10n.parentDashboardSubtitle,
-                                    style: Theme.of(context).textTheme.bodySmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
@@ -68,15 +71,20 @@ class ParentDashboardScreen extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: () => context.go(AppRoutes.accountSettings),
-                                icon: const Icon(Icons.settings_outlined, size: 16),
+                                onPressed: () =>
+                                    context.push(AppRoutes.accountSettings),
+                                icon: const Icon(
+                                  Icons.settings_outlined,
+                                  size: 16,
+                                ),
                                 label: const Text('Settings'),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: FilledButton.icon(
-                                onPressed: () => context.go(AppRoutes.addLearner),
+                                onPressed: () =>
+                                    context.push(AppRoutes.addLearner),
                                 icon: const Icon(Icons.add, size: 16),
                                 label: const Text('+ Add Child'),
                               ),
@@ -89,7 +97,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                   return Row(
                     children: [
                       IconButton(
-                        onPressed: () => context.go(AppRoutes.account),
+                        onPressed: () => context.push(AppRoutes.account),
                         icon: const Icon(Icons.arrow_back),
                       ),
                       const SizedBox(width: 8),
@@ -143,12 +151,19 @@ class ParentDashboardScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               // Family Subscription & Safety Status Banner
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.2),
                   ),
                 ),
                 child: Row(
@@ -170,7 +185,10 @@ class ParentDashboardScreen extends ConsumerWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.green.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(100),
@@ -207,7 +225,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 8),
                           FilledButton(
-                            onPressed: () => context.go(AppRoutes.addLearner),
+                            onPressed: () => context.push(AppRoutes.addLearner),
                             child: Text(l10n.registerChildAction),
                           ),
                         ],
@@ -221,8 +239,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                     children: [
                       LearnerSwitcher(
                         learners: learners,
-                        selectedLearnerId:
-                            ref.watch(activeLearnerProvider)?.id,
+                        selectedLearnerId: ref.watch(activeLearnerProvider)?.id,
                         onSelect: (selected) async {
                           await ref
                               .read(activeLearnerProvider.notifier)
@@ -236,9 +253,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
                               entry.key,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
+                              style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -278,7 +293,9 @@ class _ParentLearnerCard extends ConsumerWidget {
               CircleAvatar(
                 backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                 child: Text(
-                  learner.firstName.isNotEmpty ? learner.firstName[0].toUpperCase() : '?',
+                  learner.firstName.isNotEmpty
+                      ? learner.firstName[0].toUpperCase()
+                      : '?',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onPrimaryContainer,
                     fontWeight: FontWeight.bold,
@@ -380,7 +397,9 @@ class _ParentLearnerCard extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -496,24 +515,31 @@ class _ParentLearnerCard extends ConsumerWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () => context.go(AppRoutes.childDevices(learner.learnerId)),
+                onPressed: () =>
+                    context.push(AppRoutes.childDevices(learner.learnerId)),
                 icon: const Icon(Icons.devices_outlined, size: 16),
                 label: const Text('Devices'),
               ),
               OutlinedButton(
-                onPressed: () => context.go(AppRoutes.learnerProfile(learner.learnerId)),
+                onPressed: () =>
+                    context.push(AppRoutes.learnerProfile(learner.learnerId)),
                 child: Text(l10n.learnerProfileTitle),
               ),
               FilledButton.icon(
                 onPressed: () async {
-                  await ref.read(activeLearnerProvider.notifier).select(learner.learnerId);
-                  await ref.read(activeLearnerSessionProvider.notifier).startParentManagedChildMode(
+                  await ref
+                      .read(activeLearnerProvider.notifier)
+                      .select(learner.learnerId);
+                  await ref
+                      .read(activeLearnerSessionProvider.notifier)
+                      .startParentManagedChildMode(
                         learnerId: learner.learnerId,
                         firstName: learner.fullName.split(' ').first,
                         lastName: learner.fullName.split(' ').length > 1
                             ? learner.fullName.split(' ').last
                             : '',
-                        learnerCode: learner.learnerCode ??
+                        learnerCode:
+                            learner.learnerCode ??
                             learner.learnerId.substring(0, 8).toUpperCase(),
                         avatarPreset: learner.avatarPreset ?? 'lion_reader',
                         countryCode: learner.countryCode,
