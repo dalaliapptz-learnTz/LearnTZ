@@ -158,6 +158,17 @@ class AchievementBadgeItem {
   bool get isInProgress => status == 'in_progress';
   bool get isLocked => status == 'locked';
 
+  /// True when this achievement is showcased in the Stars section of the
+  /// learner profile. Star milestones use the
+  /// `stars` icon in the achievement catalogue (see
+  /// `20261120000100_gamification_system_v2.sql`).
+  bool get isStar => iconName == 'stars';
+
+  /// Visible on the learner profile when the learner has already achieved
+  /// this item or is actively progressing towards it. Locked (not started)
+  /// and unavailable achievements are never surfaced in the profile.
+  bool get isProfileVisible => isEarned || isInProgress;
+
   factory AchievementBadgeItem.fromJson(Map<String, dynamic> json) {
     return AchievementBadgeItem(
       badgeKey: (json['badge_key'] as String?) ?? '',
@@ -303,6 +314,27 @@ class LearnerGamificationOverview {
 
   int get earnedBadgesCount => badges.where((b) => b.isEarned).length;
 
+  int get earnedStarsCount =>
+      badges.where((b) => b.isStar && b.isEarned).length;
+
+  /// Earned or in-progress star milestones shown in the learner profile's
+  /// Stars section. Locked stars are excluded. Ordered earned-first, then
+  /// by catalogue order.
+  List<AchievementBadgeItem> get profileStars =>
+      [...badges.where((b) => b.isStar && b.isProfileVisible)]..sort((a, b) {
+        if (a.isEarned != b.isEarned) return a.isEarned ? -1 : 1;
+        return a.badgeKey.compareTo(b.badgeKey);
+      });
+
+  /// Earned or in-progress badges shown in the learner profile's Badges
+  /// section. Locked badges are excluded. Ordered earned-first, then by
+  /// catalogue order.
+  List<AchievementBadgeItem> get profileBadges =>
+      [...badges.where((b) => !b.isStar && b.isProfileVisible)]..sort((a, b) {
+        if (a.isEarned != b.isEarned) return a.isEarned ? -1 : 1;
+        return a.badgeKey.compareTo(b.badgeKey);
+      });
+
   factory LearnerGamificationOverview.fromJson(Map<String, dynamic> json) {
     final calRaw = (json['weekly_calendar'] as List?) ?? const [];
     final badgesRaw = (json['badges'] as List?) ?? const [];
@@ -326,16 +358,30 @@ class LearnerGamificationOverview {
       weeklyRank: (json['weekly_rank'] as num?)?.toInt(),
       cohortParticipants: (json['cohort_participants'] as num?)?.toInt() ?? 0,
       weeklyCalendar: calRaw
-          .map((e) => DailyActivityDay.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) =>
+                DailyActivityDay.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
           .toList(),
       badges: badgesRaw
-          .map((e) => AchievementBadgeItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => AchievementBadgeItem.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
           .toList(),
       recentNotifications: notifRaw
-          .map((e) => BadgeNotificationItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => BadgeNotificationItem.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
           .toList(),
       recentXpEvents: eventsRaw
-          .map((e) => XpLedgerEventItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) =>
+                XpLedgerEventItem.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
           .toList(),
     );
   }
@@ -426,7 +472,10 @@ class GamificationLeaderboardData {
             )
           : null,
       entries: entriesRaw
-          .map((e) => LeaderboardEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) =>
+                LeaderboardEntry.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
           .toList(),
     );
   }
@@ -498,7 +547,11 @@ class ParentChildGamificationSummary {
       earnedBadgesCount: (json['earned_badges_count'] as num?)?.toInt() ?? 0,
       lastActiveDate: json['last_active_date']?.toString(),
       recentBadges: badgesRaw
-          .map((e) => ParentChildBadgePreview.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => ParentChildBadgePreview.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
           .toList(),
     );
   }

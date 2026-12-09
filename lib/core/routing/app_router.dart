@@ -10,6 +10,7 @@ import '../../features/account/account_screens.dart';
 import '../../features/admin/admin_providers.dart';
 import '../../features/admin/admin_screens.dart';
 import '../../features/auth/auth_screens.dart';
+import '../../features/billing/plan_selection_screen.dart';
 import '../../features/billing/subscription_screen.dart';
 import '../../features/content_studio/lesson_authoring_models.dart';
 import '../../features/content_studio/screens/academic_review_queue_screen.dart';
@@ -89,6 +90,7 @@ abstract final class AppRoutes {
   static const editParentProfile = '/account/profile';
   static const accountSettings = '/account/settings';
   static const subscriptions = '/account/subscriptions';
+  static const planSelection = '/account/plans';
   static const parentDashboard = '/account/parent-dashboard';
   static const curriculumExplorer = '/curriculum/explorer';
   static const learn = '/learn';
@@ -454,6 +456,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.subscriptions,
             builder: (context, state) => const SubscriptionsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.planSelection,
+            builder: (context, state) => const PlanSelectionScreen(),
           ),
           GoRoute(
             path: AppRoutes.parentDashboard,

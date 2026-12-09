@@ -32,8 +32,14 @@ class _OnboardingAddChildScreenState
   final _pinController = TextEditingController();
 
   DateTime? _dateOfBirth;
-  String _gender = 'prefer_not_to_say';
+  String? _gender;
   String _selectedAvatar = 'owl_scholar';
+  bool _avatarTouched = false;
+
+  void _applyGenderAvatarDefault() {
+    if (_avatarTouched) return;
+    _selectedAvatar = _gender == 'male' ? 'lion_reader' : 'owl_scholar';
+  }
   String _accessMode = 'parent_managed';
   bool _obscurePin = true;
 
@@ -115,8 +121,11 @@ class _OnboardingAddChildScreenState
         _middleNameController.text = child.middleName ?? '';
         _lastNameController.text = child.lastName;
         _dateOfBirth = child.dateOfBirth;
-        _gender = child.gender ?? 'prefer_not_to_say';
+        _gender = child.gender == 'female' || child.gender == 'male'
+            ? child.gender
+            : null;
         _selectedAvatar = child.avatarPreset;
+        _avatarTouched = true;
         _selectedSystemId = child.educationSystemId;
         _selectedCurriculumId = child.curriculumId;
         _selectedLevelId = child.educationLevelId;
@@ -257,9 +266,11 @@ class _OnboardingAddChildScreenState
       _schoolLocationController.clear();
       _pinController.clear();
       _dateOfBirth = null;
+      _gender = null;
+      _avatarTouched = false;
       _selectedLevelId = null;
       _selectedGradeId = null;
-      _selectedAvatar = 'lion_reader';
+      _selectedAvatar = 'owl_scholar';
       _accessMode = 'parent_managed';
     });
   }
@@ -532,15 +543,17 @@ class _OnboardingAddChildScreenState
               Expanded(
                 flex: 5,
                 child: DropdownButtonFormField<String>(
+                  key: ValueKey('onboarding-gender-$_gender'),
                   isExpanded: true,
-                  initialValue: _gender,
+                  initialValue: _gender ?? '',
                   decoration: InputDecoration(
-                    labelText: 'Gender',
+                    labelText: 'Gender (optional)',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   items: const [
+                    DropdownMenuItem(value: '', child: Text('Not provided')),
                     DropdownMenuItem(
                       value: 'female',
                       child: Text('Female'),
@@ -549,14 +562,11 @@ class _OnboardingAddChildScreenState
                       value: 'male',
                       child: Text('Male'),
                     ),
-                    DropdownMenuItem(
-                      value: 'prefer_not_to_say',
-                      child: Text('Prefer not to say'),
-                    ),
                   ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => _gender = val);
-                  },
+                  onChanged: (val) => setState(() {
+                    _gender = val == null || val.isEmpty ? null : val;
+                    _applyGenderAvatarDefault();
+                  }),
                 ),
               ),
             ],
@@ -751,7 +761,10 @@ class _OnboardingAddChildScreenState
       children: [
         for (final preset in _avatarPresets) ...[
           InkWell(
-            onTap: () => setState(() => _selectedAvatar = preset.key),
+            onTap: () => setState(() {
+              _selectedAvatar = preset.key;
+              _avatarTouched = true;
+            }),
             borderRadius: BorderRadius.circular(12),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

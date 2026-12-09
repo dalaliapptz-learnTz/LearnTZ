@@ -525,6 +525,24 @@ class ParentLearnerOverview {
     this.lastAccessedAt,
     this.lastLessonAccessed,
     required this.subjectsOverview,
+    // Cross-country family context (optional for backward compatibility
+    // with older `get_parent_dashboard_overview` payloads).
+    this.middleName,
+    this.educationSystemId,
+    this.curriculumId,
+    this.educationLevelId,
+    this.gradeId,
+    this.schoolId,
+    this.avatarPreset,
+    this.learnerCode,
+    this.systemCode,
+    this.curriculumCode,
+    this.levelCode,
+    this.gradeCode,
+    this.productName,
+    this.currencyCode,
+    this.xp,
+    this.badgeCount,
   });
 
   final String learnerId;
@@ -547,6 +565,27 @@ class ParentLearnerOverview {
   final DateTime? lastAccessedAt;
   final LearnerLastAccessedLesson? lastLessonAccessed;
   final List<ParentSubjectOverview> subjectsOverview;
+
+  final String? middleName;
+  final String? educationSystemId;
+  final String? curriculumId;
+  final String? educationLevelId;
+  final String? gradeId;
+  final String? schoolId;
+  final String? avatarPreset;
+  final String? learnerCode;
+  final String? systemCode;
+  final String? curriculumCode;
+  final String? levelCode;
+  final String? gradeCode;
+  final String? productName;
+  final String? currencyCode;
+  final int? xp;
+  final int? badgeCount;
+
+  /// Progress ratio used by the cross-country learner switcher.
+  double get progressRatio =>
+      totalLessons == 0 ? 0 : completedLessons / totalLessons;
 
   factory ParentLearnerOverview.fromJson(Map<String, dynamic> json) {
     final rawSubjects = json['subjects_overview'] as List<dynamic>? ?? const [];
@@ -580,8 +619,41 @@ class ParentLearnerOverview {
       subjectsOverview: rawSubjects
           .map((s) => ParentSubjectOverview.fromJson(s as Map<String, dynamic>))
           .toList(growable: false),
+      middleName: json['middle_name'] as String?,
+      educationSystemId: json['education_system_id'] as String?,
+      curriculumId: json['curriculum_id'] as String?,
+      educationLevelId: json['education_level_id'] as String?,
+      gradeId: json['grade_id'] as String?,
+      schoolId: json['school_id'] as String?,
+      avatarPreset: json['avatar_preset'] as String?,
+      learnerCode: json['learner_code'] as String?,
+      systemCode: json['system_code'] as String?,
+      curriculumCode: json['curriculum_code'] as String?,
+      levelCode: json['level_code'] as String?,
+      gradeCode: json['grade_code'] as String?,
+      productName: json['product_name'] as String?,
+      currencyCode: json['currency_code'] as String?,
+      xp: (json['xp'] as num?)?.toInt(),
+      badgeCount: (json['badge_count'] as num?)?.toInt(),
     );
   }
+}
+
+/// Groups parent-dashboard learners by their own [countryCode] so a
+/// cross-country family renders one section per country. Keys are sorted
+/// and learners keep dashboard order within each country.
+Map<String, List<ParentLearnerOverview>> groupLearnersByCountry(
+  List<ParentLearnerOverview> learners,
+) {
+  final grouped = <String, List<ParentLearnerOverview>>{};
+  for (final learner in learners) {
+    final key = learner.countryCode.trim().isEmpty
+        ? 'TZ'
+        : learner.countryCode.trim().toUpperCase();
+    grouped.putIfAbsent(key, () => []).add(learner);
+  }
+  final codes = grouped.keys.toList()..sort();
+  return {for (final code in codes) code: grouped[code]!};
 }
 
 class LearnerDashboardData {

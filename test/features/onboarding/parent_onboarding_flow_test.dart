@@ -70,6 +70,44 @@ void main() {
       expect(reconstructed.avatarPreset, 'lion_reader');
     });
 
+    test('ChildDraft gender is optional and legacy values normalize to null', () {
+      final base = {
+        'id': 'test-child-null',
+        'first_name': 'Baraka',
+        'last_name': 'Mwangi',
+        'date_of_birth': '2016-01-10',
+        'country_code': 'TZ',
+        'education_system_id': 'sys-1',
+        'curriculum_id': 'cur-1',
+        'education_level_id': 'lvl-1',
+        'grade_id': 'grd-3',
+      };
+
+      expect(ChildDraft.fromJson(base).gender, isNull);
+      expect(ChildDraft.fromJson({...base, 'gender': 'prefer_not_to_say'}).gender, isNull);
+      expect(ChildDraft.fromJson({...base, 'gender': 'other'}).gender, isNull);
+      expect(ChildDraft.fromJson({...base, 'gender': 'male'}).gender, 'male');
+
+      final draft = ChildDraft(
+        id: 'test-child-null-2',
+        firstName: 'Baraka',
+        lastName: 'Mwangi',
+        dateOfBirth: DateTime(2016, 1, 10),
+        countryCode: 'TZ',
+        educationSystemId: 'sys-1',
+        systemName: 'TIE',
+        curriculumId: 'cur-1',
+        curriculumName: 'National',
+        educationLevelId: 'lvl-1',
+        levelName: 'Primary',
+        gradeId: 'grd-3',
+        gradeName: 'Standard 3',
+      );
+      expect(draft.gender, isNull);
+      expect(draft.copyWith(gender: 'female').gender, 'female');
+      expect(draft.copyWith(gender: 'female').copyWith(gender: null).gender, isNull);
+    });
+
     test('OnboardingStorageService saves and loads session across restarts', () async {
       final storage = OnboardingStorageService();
       final session = OnboardingSession(

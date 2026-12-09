@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../billing/entitlement_models.dart';
+import '../../billing/entitlement_providers.dart';
 import '../../learners/learner_providers.dart';
 import '../models/child_draft.dart';
 import '../models/onboarding_session.dart';
@@ -152,6 +154,8 @@ class _OnboardingConfirmScreenState
 
               // Parent & Account Summary Card
               _buildParentSummaryCard(session),
+              const SizedBox(height: 16),
+              _buildPlanSummaryCard(session),
               const SizedBox(height: 24),
 
               // Registered Children Header + Add another action
@@ -316,6 +320,70 @@ class _OnboardingConfirmScreenState
                     color: LearnTzColors.success,
                     fontWeight: FontWeight.w700,
                   ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Selected plan summary: Free is auto-provisioned server-side; paid
+  /// plans are chosen on the plan selection screen. Capacity is enforced
+  /// by the backend (Free/Basic = 1 learner, Family = up to 3).
+  Widget _buildPlanSummaryCard(OnboardingSession session) {
+    final entitlements = ref.watch(parentEntitlementsProvider).asData?.value;
+    final tier = entitlements?.planTier ?? PlanTier.free;
+    final maxLearners = entitlements?.limits.maxLearners ??
+        (tier == PlanTier.family ? 3 : 1);
+    final overCapacity = session.children.length > maxLearners;
+    final planLabel = entitlements?.planName ??
+        (tier == PlanTier.free
+            ? 'Free'
+            : tier == PlanTier.basic
+                ? 'Basic'
+                : 'Family');
+    return AppCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: LearnTzColors.primary50,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.workspace_premium_outlined,
+                    color: LearnTzColors.primary, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Plan: $planLabel',
+                        style: LearnTzTypography.h4.copyWith(
+                            color: LearnTzColors.textPrimary,
+                            fontWeight: FontWeight.w700)),
+                    Text(
+                      overCapacity
+                          ? 'Your ${tier.name} plan includes up to $maxLearners learner profile(s). '
+                              'Extra children can be added after upgrading to Family (up to 3).'
+                          : tier == PlanTier.free
+                              ? 'Includes My Subjects, Practice Centre & Achievements for 1 learner. '
+                                  'Basic/Family unlock Revision Centre, Mock Exams and Study Library.'
+                              : 'All premium learning features unlocked for up to $maxLearners learner(s).',
+                      style: LearnTzTypography.bodySmall.copyWith(
+                          color: overCapacity
+                              ? LearnTzColors.error
+                              : LearnTzColors.textSecondary),
+                    ),
+                  ],
                 ),
               ),
             ],

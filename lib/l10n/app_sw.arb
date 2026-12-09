@@ -363,10 +363,6 @@
   "@genderFemale": {},
   "genderMale": "Mwanaume",
   "@genderMale": {},
-  "genderOther": "Nyingine",
-  "@genderOther": {},
-  "preferNotToSayLabel": "Sipendi kusema",
-  "@preferNotToSayLabel": {},
   "countryLabel": "Nchi",
   "@countryLabel": {},
   "educationSystemNameLabel": "Mfumo wa elimu",
@@ -587,6 +583,27 @@
   "@noPendingInvitations": {},
   "revokeInvitationAction": "Batilisha",
   "@revokeInvitationAction": {},
+  "familyAdultsLimitMessage": "Watu wazima wa ziada hujumuishwa kwenye mpango wa Family (mmliki + hadi watu wazima {maxAdults}). Boresha ili kumwalika mzazi mwenza au mlezi.",
+  "@familyAdultsLimitMessage": {
+    "placeholders": {
+      "maxAdults": {
+        "type": "int"
+      }
+    }
+  },
+  "familyAdultsAtLimitMessage": "Mpango wako wa Family tayari una kiwango cha juu cha watu wazima wa ziada {maxAdults} ({currentAdults} wanatumika). Batilisha ufikiaji wa mtu kabla ya kumwalika mtu mzima mwingine.",
+  "@familyAdultsAtLimitMessage": {
+    "placeholders": {
+      "maxAdults": {
+        "type": "int"
+      },
+      "currentAdults": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeToFamilyAction": "Boresha hadi Family",
+  "@upgradeToFamilyAction": {},
   "incomingInvitationsTitle": "Mialiko ya ulezi",
   "@incomingInvitationsTitle": {},
   "incomingInvitationPrompt": "{inviterName} amekualika kusimamia kwa pamoja wasifu wa {learnerName}.",
@@ -644,9 +661,117 @@
   "@adminNoAuditLogs": {},
   "adminRefreshAction": "Onyesha upya",
   "@adminRefreshAction": {},
-  "subscriptionsTitle": "Usajili na Malipo ya Simu",
+  "subscriptionsTitle": "Usajili",
   "@subscriptionsTitle": {},
-  "subscriptionsSubtitle": "Chagua mpango wa familia na ulipe kwa usalama kupitia M-Pesa, Airtel Money, au Tigo Pesa.",
+  "subscriptionsSubtitle": "Mpango wako wa sasa unatambuliwa kwa usalama na seva. Maboresho yanahesabiwa kwa uwiano na ufikiaji wako wa sasa utabaki hai hadi malipo yathibitishwe.",
+  "currentPlanTitle": "Mpango wa sasa",
+  "@currentPlanTitle": {},
+  "currentPlanGracePeriod": "Kipindi cha neema: huduma zako za {plan} zitabaki hai hadi {endDate}. Huisha ili kuendelea kupata huduma bila kukatika.",
+  "@currentPlanGracePeriod": {
+    "placeholders": {
+      "plan": {},
+      "endDate": {}
+    }
+  },
+  "planCapacitySummary": "Wasifu wa wanafunzi {currentLearners} kati ya {maxLearners} • Watu wazima wa ziada {currentAdults} kati ya {maxAdults}",
+  "@planCapacitySummary": {
+    "placeholders": {
+      "currentLearners": {
+        "type": "int"
+      },
+      "maxLearners": {
+        "type": "int"
+      },
+      "currentAdults": {
+        "type": "int"
+      },
+      "maxAdults": {
+        "type": "int"
+      }
+    }
+  },
+  "comparePlansAction": "Linganisha mipango",
+  "@comparePlansAction": {},
+  "upgradeCheckoutPendingDescription": "Rejea {reference}. Kiasi kinachotakiwa {amount}{creditNote}. Ufikiaji wako wa sasa utabaki hai hadi malipo yathibitishwe.",
+  "@upgradeCheckoutPendingDescription": {
+    "placeholders": {
+      "reference": {},
+      "amount": {},
+      "creditNote": {}
+    }
+  },
+  "upgradeCreditNote": " baada ya mkopo wa uboreshaji wa {credit}",
+  "@upgradeCreditNote": {
+    "placeholders": {
+      "credit": {}
+    }
+  },
+  "upgradeToPlanAction": "Boresha hadi {plan}",
+  "@upgradeToPlanAction": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "currentTierAction": "Mpango wa sasa",
+  "@currentTierAction": {},
+  "planTierFree": "Bure",
+  "@planTierFree": {},
+  "planTierBasic": "Basic",
+  "@planTierBasic": {},
+  "planTierFamily": "Family",
+  "@planTierFamily": {},
+  "entitlementLockedLabel": "Mpango wa Basic au Family unahitajika",
+  "@entitlementLockedLabel": {},
+  "entitlementUpgradeAction": "Boresha kufungua",
+  "@entitlementUpgradeAction": {},
+  "entitlementUpgradeShortAction": "Boresha",
+  "@entitlementUpgradeShortAction": {},
+  "entitlementCurrentAction": "Wa sasa",
+  "@entitlementCurrentAction": {},
+  "entitlementLockedBadge": "IMEFUNGWA",
+  "@entitlementLockedBadge": {},
+  "entitlementRefreshTooltip": "Onyesha upya mpango",
+  "@entitlementRefreshTooltip": {},
+  "entitlementGraceBanner": "Kipindi cha neema: vipengele vya {plan} bado vinafanya kazi. Huisha ili kuendelea kupata huduma bila usumbufu.",
+  "@entitlementGraceBanner": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "entitlementFreeBanner": "Uko kwenye mpango wa Bure. Boresha kufungua Kituo cha Marekebisho, Mitihani ya Kujifanyia na Maktaba ya Masomo.",
+  "@entitlementFreeBanner": {},
+  "entitlementActiveBanner": "{plan} inafanya kazi. Vipengele vyote vya kujifunza vimefunguliwa.",
+  "@entitlementActiveBanner": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "entitlementUnlockTitle": "Fungua {feature}",
+  "@entitlementUnlockTitle": {
+    "placeholders": {
+      "feature": {}
+    }
+  },
+  "entitlementNeedsPaidPlan": "Kipengele hiki kinahitaji mpango wa Basic au Family.",
+  "@entitlementNeedsPaidPlan": {},
+  "entitlementCurrentPlanNote": "Mpango wako wa sasa: {plan}. Basic na Family hufungua Kituo cha Marekebisho, Mitihani ya Kujifanyia na Maktaba ya Masomo.",
+  "@entitlementCurrentPlanNote": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "entitlementPlansLoadError": "Imeshindwa kupakia mipango. Tafadhali angalia muunganisho wako na ujaribu tena.",
+  "@entitlementPlansLoadError": {},
+  "entitlementProRatedNote": "Maboresho hupunguzwa kwa wakati uliotumika: muda wowote wa mpango wako wa sasa unaobaki huhesabiwa kiotomatiki. Ufikiaji wako wa sasa utabaki hai hadi malipo yathibitishwe.",
+  "@entitlementProRatedNote": {},
+  "entitlementPaymentPendingTitle": "Malipo yanasubiri uthibitisho",
+  "@entitlementPaymentPendingTitle": {},
+  "entitlementHighestPlanNote": "Tayari una mpango wa juu zaidi unaopatikana.",
+  "@entitlementHighestPlanNote": {},
+  "entitlementFamilyCapacity": "Wanafunzi hadi 3 + watu wazima 2",
+  "@entitlementFamilyCapacity": {},
+  "entitlementSingleLearnerCapacity": "Mwanafunzi 1",
+  "@entitlementSingleLearnerCapacity": {},
   "@subscriptionsSubtitle": {},
   "checkoutPendingTitle": "Malipo ya Simu Yameanzishwa",
   "@checkoutPendingTitle": {},
@@ -1190,5 +1315,18 @@
   "phoneNumberHelper": "Inatumika kwa uthibitishaji wa akaunti na usalama.",
   "@phoneNumberHelper": {},
   "phoneInvalidMessage": "Weka nambari sahihi ya simu ya mkononi.",
-  "@phoneInvalidMessage": {}
+  "@phoneInvalidMessage": {},
+
+  "learnerProfileStarsTitle": "Nyenyezi",
+  "learnerProfileStarsTitlePlural": "Nyenyezi",
+  "learnerProfileBadgesTitle": "Vibeti",
+  "learnerProfileBadgesTitlePlural": "Vibeti",
+  "learnerProfileNoStars": "Hakuna nyenyezi zilizopatikana bado",
+  "learnerProfileNoStarsPlural": "Hakuna nyenyezi zilizopatikana bado",
+  "learnerProfileNoBadges": "Hakuna vibeti vilizopatikana bado",
+  "learnerProfileNoBadgesPlural": "Hakuna vibeti vilizopatikana bado",
+  "learnerProfileEarnedOn": "Ulipata tarehe",
+  "learnerProfileProgress": "Maendeleo",
+  "learnerProfileTowards": "Kuelekea",
+  "learnerProfileNextLevel": "Kiwango cha baadaye"
 }

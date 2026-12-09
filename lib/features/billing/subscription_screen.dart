@@ -2,13 +2,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import '../auth/auth_screens.dart';
 import 'billing_models.dart';
 import 'billing_providers.dart';
+import 'entitlement_models.dart';
+import 'entitlement_providers.dart';
 
+/// Parent subscription surface backed by the entitlement engine:
+///
+/// * the current plan/limits come from server-resolved
+///   `get_effective_entitlements` (never re-derived client-side);
+/// * upgrades go through `start_upgrade_checkout`, which pro-rates credit
+///   and keeps the current entitlement active until payment settles;
+/// * full Free/Basic/Family comparison lives on [PlanSelectionScreen].
 class SubscriptionsScreen extends ConsumerStatefulWidget {
   const SubscriptionsScreen({super.key});
 
@@ -18,19 +28,11 @@ class SubscriptionsScreen extends ConsumerStatefulWidget {
 }
 
 class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
-  String _selectedProvider = 'mpesa_tz';
-  final _phoneController = TextEditingController();
-  MobileMoneyCheckoutResult? _lastCheckout;
+  UpgradeCheckoutResult? _lastCheckout;
   String? _statusMessage;
   bool _isSubmitting = false;
 
-  @override
-  void dispose() {
-    _phoneController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _startCheckout(SubscriptionPlan plan) async {
+  Future<void> _startUpgrade(SubscriptionPlan plan) async {
     setState(() {
       _isSubmitting = true;
       _statusMessage = null;
@@ -38,13 +40,11 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     try {
       final repo = ref.read(billingRepositoryProvider);
       if (repo == null) return;
-      final res = await repo.startCheckout(
-        planId: plan.id,
-        provider: _selectedProvider,
-        msisdn: _phoneController.text,
-      );
+      final res = await repo.startUpgradeCheckout(targetPlanId: plan.id);
       ref.invalidate(parentSubscriptionsProvider);
       ref.invalidate(parentTransactionsProvider);
+      ref.invalidate(parentEntitlementsProvider);
+      await ref.read(learnerEntitlementProvider.notifier).refresh();
       if (mounted) {
         setState(() => _lastCheckout = res);
       }
@@ -114,6 +114,12 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                 const SizedBox(height: 16),
                 AuthInlineMessage(message: _statusMessage!, isError: true),
               ],
+              const SizedBox(height: 16),
+              _CurrentPlanCard(
+                entitlements:
+                    ref.watch(parentEntitlementsProvider).asData?.value ??
+                        ref.watch(learnerEntitlementProvider).asData?.value,
+              ),
               if (_lastCheckout != null) ...[
                 const SizedBox(height: 16),
                 AppCard(
@@ -126,9 +132,14 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        l10n.checkoutPendingDescription(
-                          _lastCheckout!.reference,
-                          _lastCheckout!.provider,
+                        l10n.upgradeCheckoutPendingDescription(
+                          _lastCheckout!.providerReference,
+                          _lastCheckout!.formattedAmountDue,
+                          _lastCheckout!.upgradeCreditCents > 0
+                              ? l10n.upgradeCreditNote(
+                                  _lastCheckout!.formattedCredit,
+                                )
+                              : '',
                         ),
                       ),
                     ],
@@ -136,63 +147,20 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                 ),
               ],
               const SizedBox(height: 20),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.mobileMoneyGatewayLabel,
-                      style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.availablePlansTitle,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedProvider,
-                      decoration: InputDecoration(
-                        labelText: l10n.mobileMoneyProviderField,
-                        border: const OutlineInputBorder(),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'mpesa_tz',
-                          child: Text('M-Pesa (Vodacom Tanzania)'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'mpesa_ke',
-                          child: Text('M-Pesa (Safaricom Kenya)'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'airtel_money',
-                          child: Text('Airtel Money'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'tigo_pesa',
-                          child: Text('Tigo Pesa'),
-                        ),
-                      ],
-                      onChanged: _isSubmitting
-                          ? null
-                          : (val) {
-                              if (val != null) {
-                                setState(() => _selectedProvider = val);
-                              }
-                            },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _phoneController,
-                      decoration: InputDecoration(
-                        labelText: l10n.mobilePhoneNumberLabel,
-                        hintText: '+255712345678',
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                l10n.availablePlansTitle,
-                style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  TextButton.icon(
+                    onPressed: () => context.go(AppRoutes.planSelection),
+                    icon: const Icon(Icons.compare_arrows_rounded),
+                    label: Text(l10n.comparePlansAction),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               plansAsync.when(
@@ -225,12 +193,36 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                 child: Text('• $feature'),
                               ),
                             const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: _isSubmitting
-                                  ? null
-                                  : () => _startCheckout(plan),
-                              icon: const Icon(Icons.payments_outlined),
-                              label: Text(l10n.subscribeWithMobileMoneyAction),
+                            Builder(
+                              builder: (buttonContext) {
+                                final currentEntitlements = ref
+                                    .watch(parentEntitlementsProvider)
+                                    .asData
+                                    ?.value;
+                                final isCurrentTier =
+                                    currentEntitlements != null &&
+                                        currentEntitlements.planTier ==
+                                            plan.planTier;
+                                final isUpgrade =
+                                    currentEntitlements == null ||
+                                        plan.planTier.rank >
+                                            currentEntitlements.planTier.rank;
+                                return FilledButton.icon(
+                                  onPressed: _isSubmitting ||
+                                          isCurrentTier ||
+                                          !isUpgrade
+                                      ? null
+                                      : () => _startUpgrade(plan),
+                                  icon: const Icon(Icons.payments_outlined),
+                                  label: Text(
+                                    isCurrentTier
+                                        ? l10n.currentTierAction
+                                        : l10n.upgradeToPlanAction(
+                                            _tierLabel(buttonContext, plan),
+                                          ),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
@@ -324,6 +316,82 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  String _tierLabel(BuildContext context, SubscriptionPlan plan) {
+    final l10n = AppLocalizations.of(context)!;
+    return switch (plan.planTier) {
+      PlanTier.free => l10n.planTierFree,
+      PlanTier.basic => l10n.planTierBasic,
+      PlanTier.family => l10n.planTierFamily,
+    };
+  }
+}
+
+/// Server-resolved current-plan summary. Prices and limits always come from
+/// `get_effective_entitlements`; nothing here re-derives entitlement.
+class _CurrentPlanCard extends StatelessWidget {
+  const _CurrentPlanCard({required this.entitlements});
+
+  final EffectiveEntitlements? entitlements;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final ent = entitlements;
+    if (ent == null) return const SizedBox.shrink();
+    final planLabel = ent.planName ?? ent.planTier.code.toUpperCase();
+    final endDate = ent.currentPeriodEnd == null
+        ? ''
+        : MaterialLocalizations.of(context).formatMediumDate(
+            ent.currentPeriodEnd!,
+          );
+    final limits = ent.limits;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                ent.isFree
+                    ? Icons.workspace_premium_outlined
+                    : Icons.verified_rounded,
+                color: LearnTzColors.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${l10n.currentPlanTitle}: $planLabel',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Chip(label: Text(ent.formattedPrice)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.planCapacitySummary(
+              limits.currentLearners,
+              limits.maxLearners,
+              limits.currentAdditionalAdults,
+              limits.maxAdditionalAdults,
+            ),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          if (ent.inGracePeriod && endDate.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              l10n.currentPlanGracePeriod(planLabel, endDate),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: LearnTzColors.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

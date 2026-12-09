@@ -259,6 +259,9 @@ class Learner {
     required this.updatedAt,
   });
 
+  static String? _normalizeGender(String? value) =>
+      value == 'female' || value == 'male' ? value : null;
+
   factory Learner.fromJson(Map<String, dynamic> json) {
     return Learner(
       id: json['id'] as String,
@@ -266,7 +269,7 @@ class Learner {
       middleName: json['middle_name'] as String?,
       lastName: json['last_name'] as String,
       dateOfBirth: DateTime.parse(json['date_of_birth'] as String),
-      gender: json['gender'] as String?,
+      gender: _normalizeGender(json['gender'] as String?),
       countryCode: json['country_code'] as String,
       educationSystemId: json['education_system_id'] as String,
       curriculumId: json['curriculum_id'] as String,

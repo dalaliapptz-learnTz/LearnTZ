@@ -363,10 +363,6 @@
   "@genderFemale": {},
   "genderMale": "Male",
   "@genderMale": {},
-  "genderOther": "Other",
-  "@genderOther": {},
-  "preferNotToSayLabel": "Prefer not to say",
-  "@preferNotToSayLabel": {},
   "countryLabel": "Country",
   "@countryLabel": {},
   "educationSystemNameLabel": "Education system",
@@ -587,6 +583,27 @@
   "@noPendingInvitations": {},
   "revokeInvitationAction": "Revoke",
   "@revokeInvitationAction": {},
+  "familyAdultsLimitMessage": "Additional adults are included with the Family plan (owner + up to {maxAdults} adults). Upgrade to invite a co-parent or guardian.",
+  "@familyAdultsLimitMessage": {
+    "placeholders": {
+      "maxAdults": {
+        "type": "int"
+      }
+    }
+  },
+  "familyAdultsAtLimitMessage": "Your Family plan already includes the maximum of {maxAdults} additional adults ({currentAdults} active). Revoke access for someone before inviting another adult.",
+  "@familyAdultsAtLimitMessage": {
+    "placeholders": {
+      "maxAdults": {
+        "type": "int"
+      },
+      "currentAdults": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeToFamilyAction": "Upgrade to Family",
+  "@upgradeToFamilyAction": {},
   "incomingInvitationsTitle": "Guardian invitations",
   "@incomingInvitationsTitle": {},
   "incomingInvitationPrompt": "{inviterName} invited you to co-manage {learnerName}.",
@@ -644,9 +661,117 @@
   "@adminNoAuditLogs": {},
   "adminRefreshAction": "Refresh",
   "@adminRefreshAction": {},
-  "subscriptionsTitle": "Subscriptions & Mobile Money",
+  "subscriptionsTitle": "Subscriptions",
   "@subscriptionsTitle": {},
-  "subscriptionsSubtitle": "Choose a family plan and pay securely using M-Pesa, Airtel Money, or Tigo Pesa.",
+  "subscriptionsSubtitle": "Your current plan is resolved securely by the server. Upgrades are pro-rated and your current access stays active until payment is confirmed.",
+  "currentPlanTitle": "Current plan",
+  "@currentPlanTitle": {},
+  "currentPlanGracePeriod": "Grace period: your {plan} features remain active until {endDate}. Renew to keep uninterrupted access.",
+  "@currentPlanGracePeriod": {
+    "placeholders": {
+      "plan": {},
+      "endDate": {}
+    }
+  },
+  "planCapacitySummary": "{currentLearners} of {maxLearners} learner profiles • {currentAdults} of {maxAdults} additional adults",
+  "@planCapacitySummary": {
+    "placeholders": {
+      "currentLearners": {
+        "type": "int"
+      },
+      "maxLearners": {
+        "type": "int"
+      },
+      "currentAdults": {
+        "type": "int"
+      },
+      "maxAdults": {
+        "type": "int"
+      }
+    }
+  },
+  "comparePlansAction": "Compare plans",
+  "@comparePlansAction": {},
+  "upgradeCheckoutPendingDescription": "Reference {reference}. Amount due {amount}{creditNote}. Your current access remains active until payment is confirmed.",
+  "@upgradeCheckoutPendingDescription": {
+    "placeholders": {
+      "reference": {},
+      "amount": {},
+      "creditNote": {}
+    }
+  },
+  "upgradeCreditNote": " after {credit} upgrade credit",
+  "@upgradeCreditNote": {
+    "placeholders": {
+      "credit": {}
+    }
+  },
+  "upgradeToPlanAction": "Upgrade to {plan}",
+  "@upgradeToPlanAction": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "currentTierAction": "Current plan",
+  "@currentTierAction": {},
+  "planTierFree": "Free",
+  "@planTierFree": {},
+  "planTierBasic": "Basic",
+  "@planTierBasic": {},
+  "planTierFamily": "Family",
+  "@planTierFamily": {},
+  "entitlementLockedLabel": "Basic or Family plan required",
+  "@entitlementLockedLabel": {},
+  "entitlementUpgradeAction": "Upgrade to unlock",
+  "@entitlementUpgradeAction": {},
+  "entitlementUpgradeShortAction": "Upgrade",
+  "@entitlementUpgradeShortAction": {},
+  "entitlementCurrentAction": "Current",
+  "@entitlementCurrentAction": {},
+  "entitlementLockedBadge": "LOCKED",
+  "@entitlementLockedBadge": {},
+  "entitlementRefreshTooltip": "Refresh plan",
+  "@entitlementRefreshTooltip": {},
+  "entitlementGraceBanner": "Grace period: {plan} features still active. Renew to keep uninterrupted access.",
+  "@entitlementGraceBanner": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "entitlementFreeBanner": "You are on the Free plan. Upgrade to unlock Revision Centre, Mock Exams and Study Library.",
+  "@entitlementFreeBanner": {},
+  "entitlementActiveBanner": "{plan} is active. All learning features unlocked.",
+  "@entitlementActiveBanner": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "entitlementUnlockTitle": "Unlock {feature}",
+  "@entitlementUnlockTitle": {
+    "placeholders": {
+      "feature": {}
+    }
+  },
+  "entitlementNeedsPaidPlan": "This feature needs a Basic or Family plan.",
+  "@entitlementNeedsPaidPlan": {},
+  "entitlementCurrentPlanNote": "Your current plan: {plan}. Basic and Family unlock Revision Centre, Mock Exams and Study Library.",
+  "@entitlementCurrentPlanNote": {
+    "placeholders": {
+      "plan": {}
+    }
+  },
+  "entitlementPlansLoadError": "Could not load plans. Please check your connection and try again.",
+  "@entitlementPlansLoadError": {},
+  "entitlementProRatedNote": "Upgrades are pro-rated: any unused time on your current plan is credited automatically. Your current access stays active until the payment is confirmed.",
+  "@entitlementProRatedNote": {},
+  "entitlementPaymentPendingTitle": "Payment pending confirmation",
+  "@entitlementPaymentPendingTitle": {},
+  "entitlementHighestPlanNote": "You already have the highest plan available.",
+  "@entitlementHighestPlanNote": {},
+  "entitlementFamilyCapacity": "Up to 3 learners + 2 adults",
+  "@entitlementFamilyCapacity": {},
+  "entitlementSingleLearnerCapacity": "1 learner",
+  "@entitlementSingleLearnerCapacity": {},
   "@subscriptionsSubtitle": {},
   "checkoutPendingTitle": "Mobile Money Checkout Initiated",
   "@checkoutPendingTitle": {},
@@ -1190,5 +1315,18 @@
   "phoneNumberHelper": "Used for account verification and security.",
   "@phoneNumberHelper": {},
   "phoneInvalidMessage": "Enter a valid mobile phone number.",
-  "@phoneInvalidMessage": {}
+  "@phoneInvalidMessage": {},
+
+  "learnerProfileStarsTitle": "Stars",
+  "learnerProfileStarsTitlePlural": "Stars",
+  "learnerProfileBadgesTitle": "Badges",
+  "learnerProfileBadgesTitlePlural": "Badges",
+  "learnerProfileNoStars": "No stars earned yet",
+  "learnerProfileNoStarsPlural": "No stars earned yet",
+  "learnerProfileNoBadges": "No badges earned yet",
+  "learnerProfileNoBadgesPlural": "No badges earned yet",
+  "learnerProfileEarnedOn": "Earned on",
+  "learnerProfileProgress": "Progress",
+  "learnerProfileTowards": "Towards",
+  "learnerProfileNextLevel": "Next level"
 }

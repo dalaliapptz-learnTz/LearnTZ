@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../billing/entitlement_models.dart';
+import '../../billing/entitlement_providers.dart';
+import '../../billing/widgets/entitlement_widgets.dart';
 import '../../gamification/gamification_providers.dart';
 import '../../gamification/widgets/gamification_widgets.dart';
 import '../providers/learner_auth_providers.dart';
@@ -155,6 +158,13 @@ class LearnerDashboardScreen extends ConsumerWidget {
             .asData
             ?.value;
         final liveStreak = gamifOverview?.currentStreak ?? 0;
+        final entitlementAsync = ref.watch(learnerEntitlementProvider);
+        final entitlements = entitlementAsync.asData?.value;
+        final entitlementNotifier =
+            ref.read(learnerEntitlementProvider.notifier);
+        bool entitled(LearnerFeature feature) =>
+            entitlements?.hasFeature(feature) ??
+            entitlementNotifier.hasFeature(feature);
 
         return Scaffold(
           backgroundColor: LearnTzColors.background,
@@ -417,6 +427,15 @@ class LearnerDashboardScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 18),
 
+                    // Subscription / entitlement banner (server-resolved plan)
+                    LearnerSubscriptionBanner(
+                      onUpgrade: () => showUpgradeBottomSheet(
+                        context,
+                        feature: LearnerFeature.revisionCentre,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
                     // Live Gamification Strip (Streaks, Verified XP & Badges, Leaderboard)
                     GamificationDashboardSection(
                       learnerId: learner.id,
@@ -467,7 +486,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             isCompact: isCompact,
                             onTap: () => context.go(AppRoutes.learn),
                           ),
-                          _buildPhotoHubCard(
+                          _buildEntitledHub(
+                            entitled: entitled(LearnerFeature.revisionCentre),
+                            feature: LearnerFeature.revisionCentre,
                             title: 'Revision Centre',
                             description:
                                 'Flashcards, formula sheets & summaries',
@@ -481,7 +502,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             isCompact: isCompact,
                             onTap: () => context.go(AppRoutes.revisionCentre),
                           ),
-                          _buildPhotoHubCard(
+                          _buildEntitledHub(
+                            entitled: entitled(LearnerFeature.mockExams),
+                            feature: LearnerFeature.mockExams,
                             title: 'Mock Examinations',
                             description: 'Timed past papers & real exam runner',
                             tag: 'Exams',
@@ -508,7 +531,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             isCompact: isCompact,
                             onTap: () => context.go(AppRoutes.challenges),
                           ),
-                          _buildPhotoHubCard(
+                          _buildEntitledHub(
+                            entitled: entitled(LearnerFeature.studyLibrary),
+                            feature: LearnerFeature.studyLibrary,
                             title: 'Study Library',
                             description: 'Saved bookmarks & offline resources',
                             tag: 'Library',
@@ -544,6 +569,50 @@ class LearnerDashboardScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+
+  /// Wraps a hub card with the entitlement lock overlay when the learner's
+  /// plan does not include [feature]. Backend RPC gates remain authoritative.
+  Widget _buildEntitledHub({
+    required bool entitled,
+    required LearnerFeature feature,
+    required String title,
+    required String description,
+    required String tag,
+    required String imageAsset,
+    required IconData icon,
+    required Color color,
+    required Color tint,
+    required Color border,
+    required bool isCompact,
+    required VoidCallback onTap,
+  }) {
+    final card = _buildPhotoHubCard(
+      title: title,
+      description: description,
+      tag: tag,
+      imageAsset: imageAsset,
+      icon: icon,
+      color: color,
+      tint: tint,
+      border: border,
+      isCompact: isCompact,
+      onTap: entitled ? onTap : () {},
+    );
+    if (entitled) return card;
+    return Builder(
+      builder: (context) => EntitlementLockedCard(
+        title: title,
+        description: description,
+        icon: icon,
+        color: color,
+        onUpgrade: () => showUpgradeBottomSheet(
+          context,
+          feature: feature,
+        ),
+        child: card,
+      ),
     );
   }
 

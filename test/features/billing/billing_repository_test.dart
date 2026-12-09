@@ -81,22 +81,24 @@ void main() {
   });
 
   group('BillingRepository integration', () {
-    test('startCheckout sends trimmed phone and parses MobileMoneyCheckoutResult', () async {
+    test('startUpgradeCheckout sends target plan and parses UpgradeCheckoutResult', () async {
       final server = await _FakeSupabaseServer.start((request, body) async {
         if (request.uri.path == '/auth/v1/token') {
           _writeJson(request, 200, _sessionPayload());
-        } else if (request.uri.path == '/rest/v1/rpc/start_parent_subscription_checkout') {
+        } else if (request.uri.path == '/rest/v1/rpc/start_upgrade_checkout') {
           _writeJson(request, 200, {
-            'subscription_id': 'sub-1',
             'transaction_id': 'tx-1',
-            'reference': 'LTZ-ABCDEF123456',
-            'provider': 'mpesa_tz',
-            'amount': 1500000,
+            'provider_reference': 'UPG-ABCDEF1234567890',
+            'from_subscription_id': 'sub-1',
+            'from_plan': 'free',
+            'to_plan_id': 'plan-family-monthly',
+            'to_plan': 'family',
+            'target_price_cents': 3000000,
+            'upgrade_credit_cents': 0,
+            'amount_due_cents': 3000000,
             'currency': 'TZS',
-            'status': 'pending',
-            'subscription_status': 'pending_payment',
-            'plan_name': 'LearnTZ Family Monthly',
             'billing_interval': 'monthly',
+            'status': 'pending',
           });
         } else {
           _writeJson(request, 404, {'message': 'Not found'});
@@ -109,31 +111,28 @@ void main() {
         password: 'password123',
       );
       final repo = BillingRepository(client);
-      final checkout = await repo.startCheckout(
-        planId: 'plan-1',
-        provider: 'mpesa_tz',
-        msisdn: ' +255712345678 ',
+      final checkout = await repo.startUpgradeCheckout(
+        targetPlanId: 'plan-family-monthly',
       );
 
-      expect(checkout.reference, 'LTZ-ABCDEF123456');
-      expect(checkout.provider, 'mpesa_tz');
-      expect(checkout.amount, 1500000);
+      expect(checkout.providerReference, 'UPG-ABCDEF1234567890');
+      expect(checkout.toPlan.code, 'family');
+      expect(checkout.amountDueCents, 3000000);
       expect(checkout.status, 'pending');
 
       final rpcReq = server.requests.last;
-      expect(rpcReq.body['p_plan_id'], 'plan-1');
-      expect(rpcReq.body['p_provider'], 'mpesa_tz');
-      expect(rpcReq.body['p_msisdn'], '+255712345678');
+      expect(rpcReq.body['p_target_plan_id'], 'plan-family-monthly');
+      expect(rpcReq.body['p_payment_method'], 'manual');
 
       await client.dispose();
       await server.close();
     });
 
-    test('startCheckout throws NotSignedInException when signed out', () async {
+    test('startUpgradeCheckout throws NotSignedInException when signed out', () async {
       final client = SupabaseClient('http://127.0.0.1:9', 'anon-key');
       final repo = BillingRepository(client);
       expect(
-        () => repo.startCheckout(planId: 'plan-1', provider: 'tigo_pesa'),
+        () => repo.startUpgradeCheckout(targetPlanId: 'plan-1'),
         throwsA(isA<NotSignedInException>()),
       );
       await client.dispose();

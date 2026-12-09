@@ -25,6 +25,32 @@ void main() {
     expect(learner.fullName, 'Asha Neema Mushi');
     expect(learner.dateOfBirth, DateTime(2015, 4, 12));
     expect(learner.schoolId, isNull);
+    expect(learner.gender, isNull);
+  });
+
+  test('learner model normalizes legacy gender values to null', () {
+    Map<String, dynamic> jsonWith(String? gender) => {
+          'id': 'learner-id',
+          'first_name': 'Asha',
+          'middle_name': null,
+          'last_name': 'Mushi',
+          'date_of_birth': '2015-04-12',
+          'gender': gender,
+          'country_code': 'TZ',
+          'education_system_id': 'system-id',
+          'curriculum_id': 'curriculum-id',
+          'education_level_id': 'level-id',
+          'grade_id': 'grade-id',
+          'school_id': null,
+          'status': 'active',
+          'created_at': '2026-11-11T09:00:00Z',
+          'updated_at': '2026-11-11T09:00:00Z',
+        };
+
+    expect(Learner.fromJson(jsonWith('female')).gender, 'female');
+    expect(Learner.fromJson(jsonWith('male')).gender, 'male');
+    expect(Learner.fromJson(jsonWith('other')).gender, isNull);
+    expect(Learner.fromJson(jsonWith('prefer_not_to_say')).gender, isNull);
   });
 
   test('education catalog only returns grades for the selected level', () {

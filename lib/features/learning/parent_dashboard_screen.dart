@@ -12,6 +12,7 @@ import '../learners/learner_providers.dart';
 import '../learners/providers/learner_auth_providers.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
+import 'widgets/learner_switcher.dart';
 
 class ParentDashboardScreen extends ConsumerWidget {
   const ParentDashboardScreen({super.key});
@@ -201,11 +202,37 @@ class ParentDashboardScreen extends ConsumerWidget {
                     );
                   }
 
+                  final grouped = groupLearnersByCountry(learners);
                   return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final learner in learners) ...[
-                        _ParentLearnerCard(learner: learner),
-                        const SizedBox(height: 20),
+                      LearnerSwitcher(
+                        learners: learners,
+                        selectedLearnerId:
+                            ref.watch(activeLearnerProvider)?.id,
+                        onSelect: (selected) async {
+                          await ref
+                              .read(activeLearnerProvider.notifier)
+                              .select(selected.learnerId);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      for (final entry in grouped.entries) ...[
+                        if (grouped.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              entry.key,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        for (final learner in entry.value) ...[
+                          _ParentLearnerCard(learner: learner),
+                          const SizedBox(height: 20),
+                        ],
                       ],
                     ],
                   );
@@ -382,13 +409,14 @@ class _ParentLearnerCard extends ConsumerWidget {
                         lastName: learner.fullName.split(' ').length > 1
                             ? learner.fullName.split(' ').last
                             : '',
-                        learnerCode: learner.learnerId.substring(0, 8).toUpperCase(),
-                        avatarPreset: 'lion_reader',
-                        countryCode: 'TZ',
-                        educationSystemId: '',
-                        curriculumId: '',
-                        educationLevelId: '',
-                        gradeId: '',
+                        learnerCode: learner.learnerCode ??
+                            learner.learnerId.substring(0, 8).toUpperCase(),
+                        avatarPreset: learner.avatarPreset ?? 'lion_reader',
+                        countryCode: learner.countryCode,
+                        educationSystemId: learner.educationSystemId ?? '',
+                        curriculumId: learner.curriculumId ?? '',
+                        educationLevelId: learner.educationLevelId ?? '',
+                        gradeId: learner.gradeId ?? '',
                       );
                   if (context.mounted) {
                     context.go(AppRoutes.learnerDashboard);

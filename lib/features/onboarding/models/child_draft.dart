@@ -2,13 +2,16 @@ import 'dart:math';
 
 /// Child Draft Model for LearnTZ Parent Onboarding
 class ChildDraft {
+  static const Object _sentinel = Object();
+
+
   const ChildDraft({
     required this.id,
     required this.firstName,
     this.middleName,
     required this.lastName,
     required this.dateOfBirth,
-    this.gender = 'prefer_not_to_say',
+    this.gender,
     required this.countryCode,
     required this.educationSystemId,
     required this.systemName,
@@ -84,7 +87,7 @@ class ChildDraft {
     String? middleName,
     String? lastName,
     DateTime? dateOfBirth,
-    String? gender,
+    Object? gender = _sentinel,
     String? countryCode,
     String? educationSystemId,
     String? systemName,
@@ -108,7 +111,7 @@ class ChildDraft {
       middleName: middleName ?? this.middleName,
       lastName: lastName ?? this.lastName,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
-      gender: gender ?? this.gender,
+      gender: identical(gender, _sentinel) ? this.gender : gender as String?,
       countryCode: countryCode ?? this.countryCode,
       educationSystemId: educationSystemId ?? this.educationSystemId,
       systemName: systemName ?? this.systemName,
@@ -162,7 +165,10 @@ class ChildDraft {
       middleName: json['middle_name'] as String?,
       lastName: json['last_name'] as String,
       dateOfBirth: DateTime.parse(json['date_of_birth'] as String),
-      gender: json['gender'] as String? ?? 'prefer_not_to_say',
+      gender: (() {
+        final value = json['gender'] as String?;
+        return value == 'female' || value == 'male' ? value : null;
+      })(),
       countryCode: json['country_code'] as String,
       educationSystemId: json['education_system_id'] as String,
       systemName: json['system_name'] as String? ?? '',

@@ -1,3 +1,5 @@
+import 'entitlement_models.dart';
+
 class SubscriptionPlan {
   const SubscriptionPlan({
     required this.id,
@@ -9,6 +11,7 @@ class SubscriptionPlan {
     required this.billingInterval,
     required this.features,
     required this.isActive,
+    this.planTier = PlanTier.family,
   });
 
   final String id;
@@ -20,6 +23,7 @@ class SubscriptionPlan {
   final String billingInterval;
   final List<String> features;
   final bool isActive;
+  final PlanTier planTier;
 
   String get formattedPrice {
     final major = (priceCents / 100).round();
@@ -38,6 +42,7 @@ class SubscriptionPlan {
       billingInterval: json['billing_interval'] as String,
       features: rawFeatures.map((item) => item.toString()).toList(),
       isActive: json['is_active'] as bool? ?? true,
+      planTier: PlanTier.fromCode(json['plan_tier'] as String?),
     );
   }
 }
@@ -118,47 +123,6 @@ class PaymentTransaction {
       createdAt: json['created_at'] == null
           ? null
           : DateTime.parse(json['created_at'] as String),
-    );
-  }
-}
-
-class MobileMoneyCheckoutResult {
-  const MobileMoneyCheckoutResult({
-    required this.subscriptionId,
-    required this.transactionId,
-    required this.reference,
-    required this.provider,
-    required this.amount,
-    required this.currency,
-    required this.status,
-    required this.subscriptionStatus,
-    required this.planName,
-    required this.billingInterval,
-  });
-
-  final String subscriptionId;
-  final String transactionId;
-  final String reference;
-  final String provider;
-  final int amount;
-  final String currency;
-  final String status;
-  final String subscriptionStatus;
-  final String planName;
-  final String billingInterval;
-
-  factory MobileMoneyCheckoutResult.fromJson(Map<String, dynamic> json) {
-    return MobileMoneyCheckoutResult(
-      subscriptionId: json['subscription_id'] as String,
-      transactionId: json['transaction_id'] as String,
-      reference: json['reference'] as String,
-      provider: json['provider'] as String,
-      amount: (json['amount'] as num).toInt(),
-      currency: json['currency'] as String,
-      status: json['status'] as String,
-      subscriptionStatus: json['subscription_status'] as String,
-      planName: json['plan_name'] as String,
-      billingInterval: json['billing_interval'] as String,
     );
   }
 }

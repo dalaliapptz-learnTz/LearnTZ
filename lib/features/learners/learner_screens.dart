@@ -9,8 +9,12 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
 import '../auth/auth_screens.dart';
+import '../billing/entitlement_providers.dart';
+import '../billing/widgets/entitlement_widgets.dart';
 import 'learner_models.dart';
 import 'learner_providers.dart';
+import '../gamification/gamification_providers.dart';
+import '../gamification/widgets/gamification_widgets.dart';
 import 'learner_repository.dart';
 
 class LearnerFormScreen extends ConsumerWidget {
@@ -222,7 +226,9 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Row(
             children: [
               Icon(Icons.add_business_outlined, color: Color(0xFF0F4C81)),
@@ -312,7 +318,10 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                       } catch (e) {
                         setDialogState(() {
                           isSubmitting = false;
-                          dialogError = e.toString().replaceAll('Exception: ', '');
+                          dialogError = e.toString().replaceAll(
+                            'Exception: ',
+                            '',
+                          );
                         });
                       }
                     },
@@ -343,7 +352,9 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
       });
       ref.invalidate(educationCatalogProvider);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Added "${createdSchool.name}" and selected it.')),
+        SnackBar(
+          content: Text('Added "${createdSchool.name}" and selected it.'),
+        ),
       );
     }
   }
@@ -469,7 +480,7 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                     items: [
                       DropdownMenuItem(
                         value: '',
-                        child: Text(l10n.preferNotToSayLabel),
+                        child: Text(l10n.notProvidedLabel),
                       ),
                       DropdownMenuItem(
                         value: 'female',
@@ -478,14 +489,6 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                       DropdownMenuItem(
                         value: 'male',
                         child: Text(l10n.genderMale),
-                      ),
-                      DropdownMenuItem(
-                        value: 'other',
-                        child: Text(l10n.genderOther),
-                      ),
-                      DropdownMenuItem(
-                        value: 'prefer_not_to_say',
-                        child: Text(l10n.preferNotToSayLabel),
                       ),
                     ],
                     onChanged: (value) => setState(
@@ -638,11 +641,13 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                         onPressed: _isSaving
                             ? null
                             : () => _showAddSchoolDialog(
-                                  countryCode: selectedCountryCode,
-                                  educationSystemId: selectedSystemId,
-                                ),
+                                countryCode: selectedCountryCode,
+                                educationSystemId: selectedSystemId,
+                              ),
                         icon: const Icon(Icons.add_business_outlined, size: 18),
-                        label: const Text('School not listed? Add a new school'),
+                        label: const Text(
+                          'School not listed? Add a new school',
+                        ),
                       ),
                     ),
                   if (_error != null)
@@ -828,9 +833,9 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
       );
       ref.invalidate(sentGuardianInvitationsProvider(learner.id));
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.inviteSentMessage(email))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.inviteSentMessage(email))));
       }
     } on PostgrestException catch (error) {
       if (mounted) _showError(error.message);
@@ -842,6 +847,14 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // Earned / in-progress stars & badges for this learner's profile. The
+    // provider is invalidated whenever verified learning activity awards XP
+    // or badges (see lesson/assessment/exam flows), so the showcase updates
+    // without a manual refresh.
+    final gamificationAsync = ref.watch(
+      learnerGamificationOverviewProvider(widget.learnerId),
+    );
+    final overview = gamificationAsync.asData?.value;
     final learnerState = ref.watch(learnerProvider(widget.learnerId));
     final catalogState = ref.watch(educationCatalogProvider);
     if (learnerState.isLoading || catalogState.isLoading) {
@@ -960,6 +973,10 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              if (overview != null) ...[
+                ProfileAchievementsView(overview: overview),
+                const SizedBox(height: 20),
+              ],
               _GuardianInvitationsSection(
                 learnerId: learner.id,
                 isActive: isActive,
@@ -1210,8 +1227,6 @@ String _learnerStatus(String value, AppLocalizations l10n) => switch (value) {
 String _genderLabel(String? value, AppLocalizations l10n) => switch (value) {
   'female' => l10n.genderFemale,
   'male' => l10n.genderMale,
-  'other' => l10n.genderOther,
-  'prefer_not_to_say' => l10n.preferNotToSayLabel,
   _ => l10n.notProvidedLabel,
 };
 
@@ -1237,6 +1252,28 @@ class _GuardianInvitationsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final invitations = ref.watch(sentGuardianInvitationsProvider(learnerId));
+    // Additional adults are a Family-plan entitlement (owner + up to 2).
+    // The server resolves entitlement and capacity; this only mirrors the
+    // resolved state so parents are not sent into a guaranteed RPC denial.
+    final entitlements =
+        ref.watch(parentEntitlementsProvider).asData?.value ??
+            ref.watch(learnerEntitlementProvider).asData?.value;
+    final limits = entitlements?.limits;
+    final canInviteAdult =
+        isActive && entitlements != null && limits != null && limits.canInviteAdult;
+    final isFamily = entitlements?.isFamily ?? false;
+    final adultLimitMessage = entitlements == null || limits == null
+        ? null
+        : !isFamily
+            ? l10n.familyAdultsLimitMessage(
+                limits.maxAdditionalAdults > 0 ? limits.maxAdditionalAdults : 2,
+              )
+            : !limits.canInviteAdult
+                ? l10n.familyAdultsAtLimitMessage(
+                    limits.maxAdditionalAdults,
+                    limits.currentAdditionalAdults,
+                  )
+                : null;
 
     return AppCard(
       child: Column(
@@ -1250,14 +1287,29 @@ class _GuardianInvitationsSection extends ConsumerWidget {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (isActive)
+              if (canInviteAdult)
                 OutlinedButton.icon(
                   onPressed: onInvite,
                   icon: const Icon(Icons.person_add_outlined),
                   label: Text(l10n.inviteGuardianAction),
+                )
+              else if (isActive && entitlements != null)
+                OutlinedButton.icon(
+                  onPressed: () => showUpgradeBottomSheet(context),
+                  icon: const Icon(Icons.lock_outline_rounded),
+                  label: Text(l10n.upgradeToFamilyAction),
                 ),
             ],
           ),
+          if (adultLimitMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              adultLimitMessage,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.secondary,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           invitations.when(
             loading: () => const Center(child: CircularProgressIndicator()),
