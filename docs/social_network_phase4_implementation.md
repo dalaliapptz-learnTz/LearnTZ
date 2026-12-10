@@ -103,7 +103,7 @@
 ## 2. Verification (local, this run)
 
 - `supabase db reset` clean; full `supabase test db`: **61 files /
-  1449 tests PASS** (includes new `phase4_challenge_leaderboard_safety`
+  1463 tests PASS** (includes new `phase4_challenge_leaderboard_safety`
   61 tests; legacy suites updated for new signatures/defaults:
   phase3 challenges/moderation + phase2 governance direct-table assertion
   converted to the RPC-only check).

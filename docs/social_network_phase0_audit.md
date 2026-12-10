@@ -351,7 +351,7 @@ deduped notifications (safety types default ON), `share_lesson_resource`
 with recipient-gated feed payload. Flutter updated atomically (no client
 score, server questions, prefs UI, resource picker/card, hub tier chips +
 membership-request status + feed navigation). Evidence: pgTAP 61 files /
-1449 tests PASS, fresh-reset 4-suite re-run 148/148, Flutter 388/388 PASS,
+1463 tests PASS, fresh-reset 4-suite re-run 148/148, Flutter 388/388 PASS,
 Deno media 7/7. Not deployed.
 
 **Addendum — answer-key lockdown (2026-12-10, migration
