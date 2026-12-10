@@ -29,79 +29,7 @@ class _FakeSupabaseServer {
 
   Future<void> close() => _server.close(force: true);
 
-  test('discovery preferences use parent-controlled settings RPCs', () async {
-    final current = await repository.getDiscoveryPreferences(
-      learnerId: 'learner-1',
-      sessionToken: 'learner-session',
-    );
-    expect(current.discoveryEnabled, isTrue);
-    expect(current.allowConnectionRequests, isTrue);
-    expect(recordedCalls['discovery_preferences']['p_session_token'],
-        'learner-session');
 
-    final updated = await repository.setDiscoveryPreferences(
-      learnerId: 'learner-1',
-      discoveryEnabled: true,
-      allowSameSchoolSuggestions: false,
-      allowSubjectSuggestions: true,
-      allowConnectionRequests: true,
-    );
-    expect(updated.allowSameSchoolSuggestions, isFalse);
-    expect(recordedCalls['set_discovery_preferences']
-        ['p_allow_same_school_suggestions'], isFalse);
-  });
-
-  test('people suggestions and connection requests use validated RPC payloads',
-      () async {
-    final suggestions = await repository.getPeopleYouMayKnow(
-      learnerId: 'learner-1',
-      sessionToken: 'learner-session',
-    );
-    expect(suggestions.single.displayName, 'Neema K.');
-    expect(suggestions.single.reason, 'same_school');
-    expect(recordedCalls['people_you_may_know']['p_session_token'],
-        'learner-session');
-
-    final result = await repository.requestConnection(
-      requesterLearnerId: 'learner-1',
-      targetLearnerId: 'learner-2',
-      sessionToken: 'learner-session',
-    );
-    expect(result['status'], 'pending');
-    expect(recordedCalls['request_connection']['p_target_learner_id'],
-        'learner-2');
-
-    final incoming = await repository.getConnectionRequests(
-      learnerId: 'learner-1',
-      direction: 'incoming',
-      sessionToken: 'learner-session',
-    );
-    expect(incoming.single.displayName, 'Neema K.');
-    expect(recordedCalls['connection_requests']['p_direction'], 'incoming');
-
-    final approved = await repository.approveConnection(
-      targetLearnerId: 'learner-1',
-      requesterLearnerId: 'learner-2',
-      sessionToken: 'learner-session',
-    );
-    expect(approved['action'], 'approved');
-    expect(recordedCalls['approve_connection']['p_requester_learner_id'],
-        'learner-2');
-
-    final rejected = await repository.rejectConnection(
-      targetLearnerId: 'learner-1',
-      requesterLearnerId: 'learner-2',
-      sessionToken: 'learner-session',
-    );
-    expect(rejected['action'], 'rejected');
-
-    final cancelled = await repository.cancelConnectionRequest(
-      requesterLearnerId: 'learner-1',
-      targetLearnerId: 'learner-2',
-      sessionToken: 'learner-session',
-    );
-    expect(cancelled, isTrue);
-  });
 
 }
 
@@ -764,4 +692,78 @@ void main() {
       expect(recordedCalls['mark_read']['p_learner_id'], 'learner-1');
     },
   );
+  test('discovery preferences use parent-controlled settings RPCs', () async {
+    final current = await repository.getDiscoveryPreferences(
+      learnerId: 'learner-1',
+      sessionToken: 'learner-session',
+    );
+    expect(current.discoveryEnabled, isTrue);
+    expect(current.allowConnectionRequests, isTrue);
+    expect(recordedCalls['discovery_preferences']['p_session_token'],
+        'learner-session');
+
+    final updated = await repository.setDiscoveryPreferences(
+      learnerId: 'learner-1',
+      discoveryEnabled: true,
+      allowSameSchoolSuggestions: false,
+      allowSubjectSuggestions: true,
+      allowConnectionRequests: true,
+    );
+    expect(updated.allowSameSchoolSuggestions, isFalse);
+    expect(recordedCalls['set_discovery_preferences']
+        ['p_allow_same_school_suggestions'], isFalse);
+  });
+
+  test('people suggestions and connection requests use validated RPC payloads',
+      () async {
+    final suggestions = await repository.getPeopleYouMayKnow(
+      learnerId: 'learner-1',
+      sessionToken: 'learner-session',
+    );
+    expect(suggestions.single.displayName, 'Neema K.');
+    expect(suggestions.single.reason, 'same_school');
+    expect(recordedCalls['people_you_may_know']['p_session_token'],
+        'learner-session');
+
+    final result = await repository.requestConnection(
+      requesterLearnerId: 'learner-1',
+      targetLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(result['status'], 'pending');
+    expect(recordedCalls['request_connection']['p_target_learner_id'],
+        'learner-2');
+
+    final incoming = await repository.getConnectionRequests(
+      learnerId: 'learner-1',
+      direction: 'incoming',
+      sessionToken: 'learner-session',
+    );
+    expect(incoming.single.displayName, 'Neema K.');
+    expect(recordedCalls['connection_requests']['p_direction'], 'incoming');
+
+    final approved = await repository.approveConnection(
+      targetLearnerId: 'learner-1',
+      requesterLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(approved['action'], 'approved');
+    expect(recordedCalls['approve_connection']['p_requester_learner_id'],
+        'learner-2');
+
+    final rejected = await repository.rejectConnection(
+      targetLearnerId: 'learner-1',
+      requesterLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(rejected['action'], 'rejected');
+
+    final cancelled = await repository.cancelConnectionRequest(
+      requesterLearnerId: 'learner-1',
+      targetLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(cancelled, isTrue);
+  });
+
 }
