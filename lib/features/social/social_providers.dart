@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'social_models.dart';
+import 'social_discovery_models.dart';
 import 'social_repository.dart';
 
 final socialRepositoryProvider = Provider<SocialRepository>((ref) {
@@ -180,4 +181,42 @@ final moderationQueueProvider =
     ) async {
       final repo = ref.watch(socialRepositoryProvider);
       return repo.getModerationQueue(status: status);
+    });
+
+
+final socialDiscoveryPreferencesProvider =
+    FutureProvider.family<
+      SocialDiscoveryPreferences,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getDiscoveryPreferences(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final peopleYouMayKnowProvider =
+    FutureProvider.family<
+      List<SocialConnectionSuggestion>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getPeopleYouMayKnow(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final socialConnectionRequestsProvider =
+    FutureProvider.family<
+      List<SocialConnectionRequest>,
+      ({String learnerId, String direction, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getConnectionRequests(
+        learnerId: args.learnerId,
+        direction: args.direction,
+        sessionToken: args.sessionToken,
+      );
     });
