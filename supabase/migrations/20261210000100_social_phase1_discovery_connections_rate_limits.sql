@@ -314,7 +314,7 @@ begin
           select 1 from public.learner_follows follow
           where follow.follower_learner_id = learner.id
             and follow.target_learner_id = p_viewer_learner_id
-            and follow.status = 'active'
+            and follow.status in ('pending', 'active')
         )
       order by relevance desc, profile.updated_at desc
       limit v_limit
@@ -356,6 +356,17 @@ begin
   if p_target_learner_id is null or p_requester_learner_id = p_target_learner_id then
     raise exception 'Invalid connection target'
       using errcode = '23514';
+  end if;
+
+  if not exists (
+    select 1 from public.learners learner
+    where learner.id = p_requester_learner_id and learner.status = 'active'
+  ) or not exists (
+    select 1 from public.learners learner
+    where learner.id = p_target_learner_id and learner.status = 'active'
+  ) then
+    raise exception 'Connection is unavailable'
+      using errcode = '42501';
   end if;
 
   if not public.can_view_social_profile_as_learner(
@@ -458,6 +469,16 @@ as $$
 begin
   if not public.can_access_social_learner(p_target_learner_id, p_session_token) then
     raise exception 'Unauthorized to approve connection'
+      using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.learners learner
+    where learner.id = p_requester_learner_id and learner.status = 'active'
+  ) or not public.can_view_social_profile_as_learner(
+    p_requester_learner_id, p_target_learner_id
+  ) then
+    raise exception 'Connection is unavailable'
       using errcode = '42501';
   end if;
 
