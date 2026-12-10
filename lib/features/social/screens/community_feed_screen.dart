@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
@@ -54,6 +56,11 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
       appBar: AppBar(
         title: const Text('Educational Community Feed'),
         actions: [
+          IconButton(
+            tooltip: 'Discover learners',
+            icon: const Icon(Icons.people_alt_outlined),
+            onPressed: () => context.push(AppRoutes.socialDiscover),
+          ),
           IconButton(
             tooltip: 'Refresh Feed',
             icon: const Icon(Icons.refresh),
