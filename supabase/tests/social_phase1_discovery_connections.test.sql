@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(19);
 
 select has_table(
   'public', 'social_discovery_preferences',
