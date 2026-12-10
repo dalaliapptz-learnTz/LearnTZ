@@ -697,7 +697,7 @@ begin
 
   return v_result;
 end;
-$;
+$$;
 
 revoke all on function public.get_social_connection_requests(uuid, text, text, integer)
   from public, anon, authenticated, service_role;
