@@ -15,6 +15,9 @@ create table if not exists public.social_discovery_preferences (
   updated_at timestamptz not null default now()
 );
 
+create index if not exists learner_social_profiles_interests_gin_idx
+  on public.learner_social_profiles using gin (academic_interests);
+
 create index if not exists social_discovery_preferences_enabled_idx
   on public.social_discovery_preferences (discovery_enabled, learner_id)
   where discovery_enabled;
@@ -346,7 +349,8 @@ declare
   v_target_profile public.learner_social_profiles%rowtype;
   v_requester_preferences public.social_discovery_preferences%rowtype;
   v_target_preferences public.social_discovery_preferences%rowtype;
-  v_existing public.learner_follows%rowtype;
+  v_existing_status text;
+  v_written_status text;
 begin
   if not public.can_access_social_learner(p_requester_learner_id, p_session_token) then
     raise exception 'Unauthorized connection requester'
@@ -413,6 +417,29 @@ begin
       using errcode = '42501';
   end if;
 
+  select follow.status into v_existing_status
+  from public.learner_follows follow
+  where follow.follower_learner_id = p_requester_learner_id
+    and follow.target_learner_id = p_target_learner_id;
+
+  if v_existing_status = 'active' then
+    return jsonb_build_object('action', 'already_connected', 'status', 'active');
+  elsif v_existing_status = 'pending' then
+    return jsonb_build_object('action', 'already_pending', 'status', 'pending');
+  elsif v_existing_status = 'blocked' then
+    raise exception 'Connection is unavailable'
+      using errcode = '42501';
+  elsif v_existing_status = 'rejected'
+    and exists (
+      select 1 from public.learner_follows follow
+      where follow.follower_learner_id = p_requester_learner_id
+        and follow.target_learner_id = p_target_learner_id
+        and follow.created_at > now() - interval '30 days'
+    ) then
+    raise exception 'A new request cannot be sent yet'
+      using errcode = '42501';
+  end if;
+
   if not public.consume_social_rate_limit(
     p_requester_learner_id, 'connection_request', 10, 86400
   ) then
@@ -420,39 +447,35 @@ begin
       using errcode = 'P0001';
   end if;
 
-  select * into v_existing
-  from public.learner_follows
-  where follower_learner_id = p_requester_learner_id
-    and target_learner_id = p_target_learner_id
-  for update;
+  insert into public.learner_follows (
+    follower_learner_id, target_learner_id, status
+  ) values (
+    p_requester_learner_id, p_target_learner_id, 'pending'
+  )
+  on conflict (follower_learner_id, target_learner_id)
+  do update set status = 'pending', created_at = now()
+  where public.learner_follows.status = 'rejected'
+    and public.learner_follows.created_at <= now() - interval '30 days'
+  returning status into v_written_status;
 
   if found then
-    if v_existing.status = 'active' then
-      return jsonb_build_object('action', 'already_connected', 'status', 'active');
-    elsif v_existing.status = 'pending' then
-      return jsonb_build_object('action', 'already_pending', 'status', 'pending');
-    elsif v_existing.status = 'blocked' then
-      raise exception 'Connection is unavailable'
-        using errcode = '42501';
-    elsif v_existing.status = 'rejected'
-      and v_existing.created_at > now() - interval '30 days' then
-      raise exception 'A new request cannot be sent yet'
-        using errcode = '42501';
-    end if;
-
-    update public.learner_follows
-    set status = 'pending', created_at = now()
-    where follower_learner_id = p_requester_learner_id
-      and target_learner_id = p_target_learner_id;
-  else
-    insert into public.learner_follows (
-      follower_learner_id, target_learner_id, status
-    ) values (
-      p_requester_learner_id, p_target_learner_id, 'pending'
-    );
+    return jsonb_build_object('action', 'requested', 'status', 'pending');
   end if;
 
-  return jsonb_build_object('action', 'requested', 'status', 'pending');
+  -- A concurrent request may have inserted the same pair after the first read.
+  select follow.status into v_existing_status
+  from public.learner_follows follow
+  where follow.follower_learner_id = p_requester_learner_id
+    and follow.target_learner_id = p_target_learner_id;
+
+  if v_existing_status = 'pending' then
+    return jsonb_build_object('action', 'already_pending', 'status', 'pending');
+  elsif v_existing_status = 'active' then
+    return jsonb_build_object('action', 'already_connected', 'status', 'active');
+  end if;
+
+  raise exception 'Connection is unavailable'
+    using errcode = '42501';
 end;
 $$;
 
