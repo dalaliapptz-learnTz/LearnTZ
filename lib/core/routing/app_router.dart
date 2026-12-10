@@ -65,6 +65,7 @@ import '../../features/social/screens/communities_hub_screen.dart';
 import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
 import '../../features/social/screens/learner_social_profile_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
+import '../../features/social/screens/social_discovery_screen.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
 
@@ -138,6 +139,7 @@ abstract final class AppRoutes {
   static const communityFeed = '/social/feed';
   static const notifications = '/social/notifications';
   static const socialProfile = '/social/profile';
+  static const socialDiscover = '/social/discover';
   static String socialProfileFor(String learnerId) =>
       '/social/profile?learnerId=$learnerId';
   static String learnerProfile(String learnerId) =>
@@ -215,7 +217,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (isChildMode && !isSignedIn) {
         if (isSocialRoute &&
             path != AppRoutes.socialProfile &&
-            path != AppRoutes.communityFeed) {
+            path != AppRoutes.communityFeed &&
+            path != AppRoutes.socialDiscover) {
           return AppRoutes.learnerDashboard;
         }
         final isParentAdminRoute =
@@ -619,6 +622,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.challenges,
             builder: (context, state) => const ChallengesAndLeaderboardScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.socialDiscover,
+            builder: (context, state) => const SocialDiscoveryScreen(),
           ),
           GoRoute(
             path: AppRoutes.notifications,
