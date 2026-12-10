@@ -360,8 +360,10 @@ begin
 
   if not public.can_view_social_profile_as_learner(
     p_target_learner_id, p_requester_learner_id
+  ) or not public.can_view_social_profile_as_learner(
+    p_requester_learner_id, p_target_learner_id
   ) then
-    raise exception 'Target profile is not available to this learner'
+    raise exception 'Connection profiles are not mutually available'
       using errcode = '42501';
   end if;
 
@@ -629,5 +631,77 @@ comment on function public.get_people_you_may_know(uuid, text, integer) is
   'Returns minimal same-country educational suggestions only when both learners opted into discovery; no contact or precise location matching.';
 comment on function public.request_social_connection(uuid, uuid, text) is
   'Creates a pending learner follow request after validating both parties, privacy, guardian preferences, blocks and rate limits.';
+
+
+-- A learner can inspect only their own incoming/outgoing pending requests.
+create or replace function public.get_social_connection_requests(
+  p_learner_id uuid,
+  p_direction text default 'incoming',
+  p_session_token text default null,
+  p_limit integer default 20
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_result jsonb;
+  v_limit integer := greatest(1, least(coalesce(p_limit, 20), 50));
+begin
+  if not public.can_access_social_learner(p_learner_id, p_session_token) then
+    raise exception 'Unauthorized to read connection requests'
+      using errcode = '42501';
+  end if;
+
+  if p_direction not in ('incoming', 'outgoing') then
+    raise exception 'Invalid connection request direction'
+      using errcode = '22023';
+  end if;
+
+  select coalesce(jsonb_agg(request_row), '[]'::jsonb)
+  into v_result
+  from (
+    select
+      follow.follower_learner_id as requester_learner_id,
+      follow.target_learner_id,
+      profile.display_name,
+      profile.avatar_preset,
+      follow.created_at
+    from public.learner_follows follow
+    join public.learner_social_profiles profile
+      on profile.learner_id = case
+        when p_direction = 'incoming' then follow.follower_learner_id
+        else follow.target_learner_id
+      end
+    where follow.status = 'pending'
+      and (
+        (p_direction = 'incoming' and follow.target_learner_id = p_learner_id)
+        or (p_direction = 'outgoing' and follow.follower_learner_id = p_learner_id)
+      )
+      and not exists (
+        select 1 from public.learner_blocks block
+        where (block.blocker_learner_id = follow.follower_learner_id
+               and block.blocked_learner_id = follow.target_learner_id)
+           or (block.blocker_learner_id = follow.target_learner_id
+               and block.blocked_learner_id = follow.follower_learner_id)
+      )
+      and public.can_view_social_profile_as_learner(
+        case when p_direction = 'incoming'
+          then follow.follower_learner_id else follow.target_learner_id end,
+        p_learner_id
+      )
+    order by follow.created_at desc
+    limit v_limit
+  ) request_row;
+
+  return v_result;
+end;
+$;
+
+revoke all on function public.get_social_connection_requests(uuid, text, text, integer)
+  from public, anon, authenticated, service_role;
+grant execute on function public.get_social_connection_requests(uuid, text, text, integer)
+  to anon, authenticated;
 
 commit;
