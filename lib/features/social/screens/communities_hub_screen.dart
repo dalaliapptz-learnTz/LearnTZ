@@ -5,6 +5,7 @@ import '../../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import 'community_governance_screen.dart';
 
 class CommunitiesHubScreen extends ConsumerStatefulWidget {
   const CommunitiesHubScreen({super.key});
@@ -169,7 +170,7 @@ class _MyCommunitiesTab extends ConsumerWidget {
   }
 }
 
-class _DiscoverCommunitiesTab extends ConsumerWidget {
+class _DiscoverCommunitiesTab extends ConsumerStatefulWidget {
   final String learnerId;
   final String? sessionToken;
   final bool readOnly;
@@ -181,57 +182,187 @@ class _DiscoverCommunitiesTab extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DiscoverCommunitiesTab> createState() =>
+      _DiscoverCommunitiesTabState();
+}
+
+class _DiscoverCommunitiesTabState
+    extends ConsumerState<_DiscoverCommunitiesTab> {
+  String? _selectedTier;
+
+  static const _tiers = [
+    (null, 'All'),
+    ('national', 'National'),
+    ('region', 'Region'),
+    ('district', 'District'),
+    ('school', 'School'),
+    ('class', 'Class'),
+    ('subject', 'Subject'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final learnerId = widget.learnerId;
+    final sessionToken = widget.sessionToken;
     final discoverAsync = ref.watch(
       discoverableCommunitiesProvider((
         learnerId: learnerId,
-        tier: null,
+        tier: _selectedTier,
+        sessionToken: sessionToken,
+      )),
+    );
+    final myRequestsAsync = ref.watch(
+      myMembershipRequestsProvider((
+        learnerId: learnerId,
         sessionToken: sessionToken,
       )),
     );
 
-    return discoverAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, stack) =>
-          Center(child: Text(AppLocalizations.of(context)!.requestFailed)),
-      data: (communities) {
-        if (communities.isEmpty) {
-          return const Center(
-            child: Text('No discoverable clubs or communities found.'),
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: communities.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final community = communities[index];
-            return _CommunityCard(
-              community: community,
-              learnerId: learnerId,
-              sessionToken: sessionToken,
-              isMember: community.isMember,
-              isPending: community.isPending,
-              readOnly: readOnly,
-              onTapped: community.isMember
-                  ? () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (ctx) => _CommunityDetailScreen(
-                            community: community,
-                            learnerId: learnerId,
-                            sessionToken: sessionToken,
+    return Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(
+            children: _tiers.map((entry) {
+              final isSelected = _selectedTier == entry.$1;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(entry.$2),
+                  selected: isSelected,
+                  onSelected: (selected) {
+                    if (!selected) return;
+                    setState(() => _selectedTier = entry.$1);
+                  },
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        myRequestsAsync.when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (requests) {
+            if (requests.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'My Membership Requests',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: requests
+                        .map(
+                          (r) => Chip(
+                            avatar: Icon(
+                              _statusIcon(r.status),
+                              size: 16,
+                              color: _statusColor(r.status),
+                            ),
+                            label: Text(
+                              '${r.communityName} · ${_statusLabel(r.status)}',
+                            ),
                           ),
-                        ),
-                      );
-                    }
-                  : null,
+                        )
+                        .toList(),
+                  ),
+                ],
+              ),
             );
           },
-        );
-      },
+        ),
+        const SizedBox(height: 8),
+        const Divider(height: 1),
+        Expanded(
+          child: discoverAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Center(
+              child: Text(AppLocalizations.of(context)!.requestFailed),
+            ),
+            data: (communities) {
+              if (communities.isEmpty) {
+                return const Center(
+                  child: Text('No discoverable clubs or communities found.'),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: communities.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final community = communities[index];
+                  return _CommunityCard(
+                    community: community,
+                    learnerId: learnerId,
+                    sessionToken: sessionToken,
+                    isMember: community.isMember,
+                    isPending: community.isPending,
+                    readOnly: widget.readOnly,
+                    onTapped: community.isMember
+                        ? () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (ctx) => _CommunityDetailScreen(
+                                  community: community,
+                                  learnerId: learnerId,
+                                  sessionToken: sessionToken,
+                                ),
+                              ),
+                            );
+                          }
+                        : null,
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
+  }
+
+  IconData _statusIcon(String status) {
+    switch (status) {
+      case 'approved':
+        return Icons.check_circle;
+      case 'rejected':
+        return Icons.cancel;
+      default:
+        return Icons.hourglass_top;
+    }
+  }
+
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'approved':
+        return Colors.green.shade700;
+      case 'rejected':
+        return Colors.red.shade600;
+      default:
+        return Colors.amber.shade800;
+    }
+  }
+
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'approved':
+        return 'Approved';
+      case 'rejected':
+        return 'Rejected';
+      default:
+        return 'Pending';
+    }
   }
 }
 
@@ -342,7 +473,11 @@ class _CommunityCard extends ConsumerWidget {
                   ),
                   if (!isMember)
                     FilledButton.tonal(
-                      onPressed: isPending || readOnly
+                      onPressed:
+                          isPending ||
+                              readOnly ||
+                              community.isBanned ||
+                              community.visibility == 'invite_only'
                           ? null
                           : () async {
                               try {
@@ -374,7 +509,11 @@ class _CommunityCard extends ConsumerWidget {
                               }
                             },
                       child: Text(
-                        isPending
+                        community.isBanned
+                            ? l10n.communityBannedLabel
+                            : community.visibility == 'invite_only'
+                            ? l10n.communityVisibilityInviteOnly
+                            : isPending
                             ? l10n.communityRequestPending
                             : readOnly
                             ? l10n.communityReadOnly
@@ -429,6 +568,25 @@ class _CommunityCard extends ConsumerWidget {
                         ),
                       ),
                     ),
+                  if (community.visibility != 'public') ...[
+                    const SizedBox(width: 8),
+                    Chip(
+                      label: Text(
+                        community.visibility == 'private'
+                            ? l10n.communityVisibilityPrivate
+                            : l10n.communityVisibilityInviteOnly,
+                      ),
+                    ),
+                  ],
+                  if (community.canManage &&
+                      community.pendingRequestCount > 0) ...[
+                    const SizedBox(width: 8),
+                    Chip(
+                      label: Text(
+                        '${l10n.communityPendingRequestsTitle}: ${community.pendingRequestCount}',
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],
@@ -469,8 +627,38 @@ class _CommunityDetailScreenState
       )),
     );
 
+    final isSessionBased =
+        ref.watch(activeSocialLearnerIdentityProvider)?.isSessionBased ?? true;
+    final canOpenGovernance = widget.community.canManage && !isSessionBased;
+
     return Scaffold(
-      appBar: AppBar(title: Text(widget.community.name)),
+      appBar: AppBar(
+        title: Text(widget.community.name),
+        actions: [
+          IconButton(
+            tooltip: 'Community posts',
+            icon: const Icon(Icons.forum_outlined),
+            onPressed: () => context.push(
+              '${AppRoutes.communityFeed}?communityId=${widget.community.id}',
+            ),
+          ),
+          if (canOpenGovernance)
+            IconButton(
+              tooltip: AppLocalizations.of(context)!.communityGovernanceTitle,
+              icon: const Icon(Icons.shield_outlined),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (ctx) => CommunityGovernanceScreen(
+                      community: widget.community,
+                      learnerId: widget.learnerId,
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
       body: channelsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) =>
@@ -522,11 +710,9 @@ class _CommunityDetailScreenState
                   channel: activeChannel,
                   learnerId: widget.learnerId,
                   sessionToken: widget.sessionToken,
-                  readOnly:
-                      ref
-                          .watch(activeSocialLearnerIdentityProvider)
-                          ?.isSessionBased ??
-                      true,
+                  communityId: widget.community.id,
+                  canManage: widget.community.canManage && !isSessionBased,
+                  readOnly: isSessionBased,
                 ),
               ),
             ],
@@ -541,12 +727,16 @@ class _ChannelChatView extends ConsumerStatefulWidget {
   final CommunityChannel channel;
   final String learnerId;
   final String? sessionToken;
+  final String communityId;
+  final bool canManage;
   final bool readOnly;
 
   const _ChannelChatView({
     required this.channel,
     required this.learnerId,
     required this.sessionToken,
+    required this.communityId,
+    required this.canManage,
     required this.readOnly,
   });
 
@@ -615,6 +805,32 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
       }
     } finally {
       if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  Future<void> _moderateMessage(ChannelMessage msg, String action) async {
+    try {
+      await ref
+          .read(socialRepositoryProvider)
+          .moderateChannelMessage(
+            communityId: widget.communityId,
+            learnerId: widget.learnerId,
+            messageId: msg.id,
+            action: action,
+          );
+      ref.invalidate(
+        channelMessagesProvider((
+          channelId: widget.channel.id,
+          viewerId: widget.learnerId,
+          sessionToken: widget.sessionToken,
+        )),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context)!.requestFailed)),
+        );
+      }
     }
   }
 
@@ -709,10 +925,57 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
                                 msg.content,
                                 style: const TextStyle(fontSize: 14),
                               ),
+                              if (msg.isPinned || msg.isFlaggedForManager) ...[
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 4,
+                                  children: [
+                                    if (msg.isPinned)
+                                      Chip(
+                                        label: Text(l10n.communityPinnedLabel),
+                                        avatar: const Icon(
+                                          Icons.push_pin_outlined,
+                                          size: 14,
+                                        ),
+                                      ),
+                                    if (msg.isFlaggedForManager)
+                                      Chip(
+                                        label: Text(l10n.communityFlaggedLabel),
+                                        avatar: const Icon(
+                                          Icons.flag_outlined,
+                                          size: 14,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),
                       ),
+                      if (widget.canManage)
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert, size: 18),
+                          onSelected: (value) => _moderateMessage(msg, value),
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: msg.status == 'hidden' ? 'unhide' : 'hide',
+                              child: Text(
+                                msg.status == 'hidden'
+                                    ? l10n.communityUnhideMessageAction
+                                    : l10n.communityHideMessageAction,
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: msg.isPinned ? 'unpin' : 'pin',
+                              child: Text(
+                                msg.isPinned
+                                    ? l10n.communityUnpinMessageAction
+                                    : l10n.communityPinMessageAction,
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   );
                 },

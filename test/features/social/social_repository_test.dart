@@ -274,8 +274,29 @@ void main() {
                 .toIso8601String(),
             'status': 'active',
             'total_questions': 5,
+            'max_attempts': 2,
+            'attempts_used': 1,
           },
         ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/participate_in_challenge') {
+        recordedCalls['participate'] = body;
+        _writeJson(request, 200, {
+          'attempt_token': 'attempt-token-123',
+          'expires_at': DateTime.now()
+              .add(const Duration(hours: 2))
+              .toIso8601String(),
+          'questions': [
+            {
+              'index': 0,
+              'id': 'q1',
+              'prompt': 'What is 15 * 8?',
+              'options': ['100', '120', '140', '110'],
+            },
+          ],
+        });
         return;
       }
 
@@ -284,9 +305,12 @@ void main() {
         _writeJson(request, 200, {
           'challenge_id': body['p_challenge_id'],
           'learner_id': body['p_learner_id'],
-          'score': body['p_score'],
+          'score': 100,
           'earned_points': 50,
           'awarded_badge': 'math_champion',
+          'attempt_number': 2,
+          'scored_attempt': true,
+          'idempotent_replay': false,
         });
         return;
       }
@@ -296,14 +320,94 @@ void main() {
         _writeJson(request, 200, [
           {
             'rank': 1,
-            'learner_id': 'l-1',
+            'is_self': true,
+            'learner_id': body['p_viewer_learner_id'],
             'display_name': 'Faraja J.',
             'avatar_preset': 'owl_scholar',
             'points': 200,
             'badges_count': 2,
+            'verified_score': 180,
+            'school_name': null,
+            'country_code': 'TZ',
+          },
+          {
+            'rank': 2,
+            'is_self': false,
+            'learner_id': null,
+            'display_name': 'Baraka P.',
+            'avatar_preset': 'falcon_scout',
+            'points': 150,
+            'badges_count': 1,
+            'verified_score': 120,
+            'school_name': null,
             'country_code': 'TZ',
           },
         ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_unread_notification_count') {
+        recordedCalls['unread_count'] = body;
+        _writeJson(request, 200, 3);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_social_notification_preferences') {
+        recordedCalls['notif_prefs_get'] = body;
+        _writeJson(request, 200, {
+          'learner_id': body['p_learner_id'],
+          'reaction_received': true,
+          'comment_received': false,
+          'mention': false,
+          'challenge_available': true,
+          'badge_awarded': false,
+          'community_announcement': false,
+          'moderation_alert': true,
+          'community_governance_alert': true,
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/update_social_notification_preferences') {
+        recordedCalls['notif_prefs_update'] = body;
+        _writeJson(request, 200, {
+          'learner_id': body['p_learner_id'],
+          'reaction_received': body['p_reaction_received'] ?? false,
+          'comment_received': false,
+          'mention': false,
+          'challenge_available': false,
+          'badge_awarded': false,
+          'community_announcement': false,
+          'moderation_alert': true,
+          'community_governance_alert': true,
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_my_membership_requests') {
+        recordedCalls['my_requests'] = body;
+        _writeJson(request, 200, [
+          {
+            'id': 'mr-1',
+            'community_id': 'comm-1',
+            'community_name': 'Mathematics Club',
+            'community_tier': 'subject',
+            'status': 'pending',
+            'requested_at': DateTime.now().toIso8601String(),
+            'reviewed_at': null,
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/share_lesson_resource') {
+        recordedCalls['share_resource'] = body;
+        _writeJson(request, 200, {
+          'post_id': 'post-resource-1',
+          'lesson_id': body['p_lesson_id'],
+          'post_type': 'resource_share',
+          'created_at': DateTime.now().toIso8601String(),
+        });
         return;
       }
 
@@ -674,31 +778,130 @@ void main() {
   });
 
   test(
-    'getActiveChallenges, submitChallengeAttempt, and getLeaderboard invoke RPCs',
+    'Phase 4: server-scored challenges, attempt token, viewer leaderboard',
     () async {
-      final challenges = await repository.getActiveChallenges('learner-1');
+      final challenges = await repository.getActiveChallenges(
+        'learner-1',
+        sessionToken: 'valid-session',
+      );
       expect(challenges.length, 1);
       expect(challenges.first.title, 'Speed Math Sprint');
-      expect(recordedCalls['active_challenges']['p_learner_id'], 'learner-1');
+      expect(challenges.first.maxAttempts, 2);
+      expect(challenges.first.attemptsUsed, 1);
+      expect(challenges.first.canAttemptScored, isTrue);
+      expect(recordedCalls['active_challenges'], {
+        'p_learner_id': 'learner-1',
+        'p_session_token': 'valid-session',
+      });
+
+      final entry = await repository.participateInChallenge(
+        challengeId: 'chal-1',
+        learnerId: 'learner-1',
+        sessionToken: 'valid-session',
+      );
+      expect(entry.attemptToken, 'attempt-token-123');
+      expect(entry.questions.single.prompt, 'What is 15 * 8?');
+      expect(entry.questions.single.options, ['100', '120', '140', '110']);
+      expect(recordedCalls['participate']['p_session_token'], 'valid-session');
 
       final attempt = await repository.submitChallengeAttempt(
         challengeId: 'chal-1',
         learnerId: 'learner-1',
-        score: 100,
+        answers: const [1],
         timeSpentSeconds: 30,
+        attemptToken: entry.attemptToken,
+        idempotencyKey: 'chal-1:learner-1:test-key',
+        sessionToken: 'valid-session',
       );
       expect(attempt['earned_points'], 50);
       expect(attempt['awarded_badge'], 'math_champion');
-      expect(recordedCalls['submit_challenge']['p_score'], 100);
+      expect(attempt['score'], 100);
+      // Phase 4: the client never sends a score — server grades answers.
+      expect(recordedCalls['submit_challenge'].containsKey('p_score'), isFalse);
+      expect(recordedCalls['submit_challenge']['p_answers'], [1]);
+      expect(
+        recordedCalls['submit_challenge']['p_attempt_token'],
+        'attempt-token-123',
+      );
+      expect(
+        recordedCalls['submit_challenge']['p_idempotency_key'],
+        'chal-1:learner-1:test-key',
+      );
 
       final leaderboard = await repository.getLeaderboard(
-        scope: 'national',
+        viewerLearnerId: 'learner-1',
+        scope: 'country',
         scopeId: 'TZ',
+        sessionToken: 'valid-session',
       );
-      expect(leaderboard.length, 1);
-      expect(leaderboard.first.displayName, 'Faraja J.');
-      expect(leaderboard.first.rank, 1);
-      expect(recordedCalls['leaderboard']['p_scope'], 'national');
+      expect(leaderboard.length, 2);
+      expect(leaderboard.first.isSelf, isTrue);
+      expect(leaderboard.first.learnerId, 'learner-1');
+      expect(leaderboard.first.verifiedScore, 180);
+      expect(leaderboard.last.isSelf, isFalse);
+      expect(leaderboard.last.learnerId, '');
+      expect(leaderboard.last.schoolName, isNull);
+      expect(recordedCalls['leaderboard']['p_scope'], 'country');
+      expect(recordedCalls['leaderboard']['p_viewer_learner_id'], 'learner-1');
+      expect(recordedCalls['leaderboard']['p_session_token'], 'valid-session');
+    },
+  );
+
+  test(
+    'Phase 4: notification prefs, unread count, requests, resource share',
+    () async {
+      final prefs = await repository.getNotificationPreferences(
+        learnerId: 'learner-1',
+        sessionToken: 'valid-session',
+      );
+      expect(prefs.reactionReceived, isTrue);
+      expect(prefs.challengeAvailable, isTrue);
+      expect(prefs.moderationAlert, isTrue);
+      expect(
+        recordedCalls['notif_prefs_get']['p_session_token'],
+        'valid-session',
+      );
+
+      final updated = await repository.updateNotificationPreferences(
+        learnerId: 'learner-1',
+        reactionReceived: false,
+      );
+      expect(updated.reactionReceived, isFalse);
+      expect(updated.moderationAlert, isTrue);
+      // Parent-controlled: no session token is ever sent on update.
+      expect(
+        recordedCalls['notif_prefs_update'].containsKey('p_session_token'),
+        isFalse,
+      );
+
+      final unread = await repository.getUnreadNotificationCount(
+        learnerId: 'learner-1',
+        sessionToken: 'valid-session',
+      );
+      expect(unread, 3);
+      expect(recordedCalls['unread_count']['p_session_token'], 'valid-session');
+
+      final requests = await repository.getMyMembershipRequests(
+        learnerId: 'learner-1',
+        sessionToken: 'valid-session',
+      );
+      expect(requests.single.status, 'pending');
+      expect(requests.single.communityName, 'Mathematics Club');
+      expect(recordedCalls['my_requests']['p_session_token'], 'valid-session');
+
+      final shared = await repository.shareLessonResource(
+        learnerId: 'learner-1',
+        lessonId: 'lesson-1',
+        title: 'Fractions made easy',
+        content: 'Try this lesson for fractions practice',
+        sessionToken: 'valid-session',
+      );
+      expect(shared['post_type'], 'resource_share');
+      expect(recordedCalls['share_resource']['p_lesson_id'], 'lesson-1');
+      expect(
+        recordedCalls['share_resource']['p_session_token'],
+        'valid-session',
+      );
     },
   );
 

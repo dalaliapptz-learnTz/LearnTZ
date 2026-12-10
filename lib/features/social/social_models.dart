@@ -248,9 +248,16 @@ class SocialPost {
   final int likesCount;
   final int commentsCount;
   final int bookmarksCount;
+  final int sharesCount;
   final bool viewerHasReacted;
   final bool viewerHasSaved;
+  final bool viewerHasShared;
+  final List<String> mediaPaths;
   final DateTime createdAt;
+
+  /// Phase 4: recipient-gated shared-lesson payload (`resource_share`
+  /// posts). Null when the lesson is unavailable to the viewer.
+  final SocialSharedResource? resourceLesson;
 
   const SocialPost({
     required this.id,
@@ -268,9 +275,13 @@ class SocialPost {
     this.likesCount = 0,
     this.commentsCount = 0,
     this.bookmarksCount = 0,
+    this.sharesCount = 0,
     this.viewerHasReacted = false,
     this.viewerHasSaved = false,
+    this.viewerHasShared = false,
+    this.mediaPaths = const [],
     required this.createdAt,
+    this.resourceLesson,
   });
 
   factory SocialPost.fromJson(Map<String, dynamic> json) {
@@ -293,11 +304,23 @@ class SocialPost {
       likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
       commentsCount: (json['comments_count'] as num?)?.toInt() ?? 0,
       bookmarksCount: (json['bookmarks_count'] as num?)?.toInt() ?? 0,
+      sharesCount: (json['shares_count'] as num?)?.toInt() ?? 0,
       viewerHasReacted: json['viewer_has_reacted'] as bool? ?? false,
       viewerHasSaved: json['viewer_has_saved'] as bool? ?? false,
+      viewerHasShared: json['viewer_has_shared'] as bool? ?? false,
+      mediaPaths:
+          (json['media_paths'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
+      resourceLesson: json['resource_lesson'] is Map
+          ? SocialSharedResource.fromJson(
+              Map<String, dynamic>.from(json['resource_lesson'] as Map),
+            )
+          : null,
     );
   }
 
@@ -319,8 +342,172 @@ class SocialPost {
     'bookmarks_count': bookmarksCount,
     'viewer_has_reacted': viewerHasReacted,
     'viewer_has_saved': viewerHasSaved,
+    'shares_count': sharesCount,
+    'viewer_has_shared': viewerHasShared,
+    'media_paths': mediaPaths,
     'created_at': createdAt.toIso8601String(),
+    'resource_lesson': resourceLesson?.toJson(),
   };
+}
+
+/// Recipient-gated shared-lesson payload on a `resource_share` post
+/// (Phase 4 feed v2 `resource_lesson`). The server only includes it when
+/// the lesson is published and the viewer may access it.
+class SocialSharedResource {
+  final String lessonId;
+  final String title;
+  final String? lessonType;
+  final String? subjectId;
+  final String? subjectName;
+  final String? topicId;
+  final String? countryCode;
+  final String? route;
+
+  const SocialSharedResource({
+    required this.lessonId,
+    required this.title,
+    this.lessonType,
+    this.subjectId,
+    this.subjectName,
+    this.topicId,
+    this.countryCode,
+    this.route,
+  });
+
+  factory SocialSharedResource.fromJson(Map<String, dynamic> json) {
+    return SocialSharedResource(
+      lessonId: json['lesson_id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      lessonType: json['lesson_type'] as String?,
+      subjectId: json['subject_id'] as String?,
+      subjectName: json['subject_name'] as String?,
+      topicId: json['topic_id'] as String?,
+      countryCode: json['country_code'] as String?,
+      route: json['route'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'lesson_id': lessonId,
+    'title': title,
+    'lesson_type': lessonType,
+    'subject_id': subjectId,
+    'subject_name': subjectName,
+    'topic_id': topicId,
+    'country_code': countryCode,
+    'route': route,
+  };
+}
+
+/// Opaque keyset cursor for feed/comments pagination: `(created_at, id)`.
+class SocialFeedCursor {
+  final DateTime createdAt;
+  final String id;
+
+  const SocialFeedCursor({required this.createdAt, required this.id});
+
+  String encode() =>
+      base64Url.encode(utf8.encode('${createdAt.toIso8601String()}|$id'));
+
+  static SocialFeedCursor? decode(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final text = utf8.decode(base64Url.decode(raw));
+      final parts = text.split('|');
+      if (parts.length != 2) return null;
+      final ts = DateTime.tryParse(parts[0]);
+      if (ts == null || parts[1].isEmpty) return null;
+      return SocialFeedCursor(createdAt: ts, id: parts[1]);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SocialFeedCursor &&
+      other.createdAt == createdAt &&
+      other.id == id;
+
+  @override
+  int get hashCode => Object.hash(createdAt, id);
+}
+
+/// One cursor page of the social feed (Phase 3 `get_social_feed_v2`).
+class SocialFeedPage {
+  final List<SocialPost> posts;
+  final bool hasMore;
+  final SocialFeedCursor? nextCursor;
+
+  const SocialFeedPage({
+    required this.posts,
+    required this.hasMore,
+    this.nextCursor,
+  });
+
+  factory SocialFeedPage.fromJson(Map<String, dynamic> json) {
+    final postsRaw = json['posts'] as List<dynamic>? ?? const [];
+    final cursorTs = json['next_cursor_created_at'] as String?;
+    final cursorId = json['next_cursor_id'] as String?;
+    SocialFeedCursor? cursor;
+    if (cursorTs != null && cursorId != null) {
+      final ts = DateTime.tryParse(cursorTs);
+      if (ts != null) cursor = SocialFeedCursor(createdAt: ts, id: cursorId);
+    }
+    return SocialFeedPage(
+      posts: postsRaw
+          .map((e) => SocialPost.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      hasMore: json['has_more'] as bool? ?? false,
+      nextCursor: cursor,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'posts': posts.map((p) => p.toJson()).toList(),
+    'has_more': hasMore,
+    'next_cursor_created_at': nextCursor?.createdAt.toIso8601String(),
+    'next_cursor_id': nextCursor?.id,
+  };
+}
+
+/// Server rate limit hit (SQLSTATE P0429). [retryAfter] is the remaining
+/// fixed-window duration estimated client-side when the server omits it.
+class SocialRateLimitedException implements Exception {
+  final String action;
+  final Duration? retryAfter;
+
+  const SocialRateLimitedException(this.action, {this.retryAfter});
+
+  @override
+  String toString() =>
+      'Rate limited ($action)${retryAfter == null ? '' : ' — retry in ${retryAfter!.inSeconds}s'}';
+}
+
+/// Minimal blocked/muted learner summary for settings lists.
+class RelationshipSummary {
+  final String learnerId;
+  final String displayName;
+  final DateTime? createdAt;
+
+  const RelationshipSummary({
+    required this.learnerId,
+    required this.displayName,
+    this.createdAt,
+  });
+
+  factory RelationshipSummary.fromJson(
+    Map<String, dynamic> json, {
+    required String idKey,
+  }) {
+    return RelationshipSummary(
+      learnerId: json[idKey] as String? ?? '',
+      displayName: json['display_name'] as String? ?? 'Learner',
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
+    );
+  }
 }
 
 /// Comment on an educational post.
@@ -393,6 +580,12 @@ class Community {
   final String? learnerRole;
   final bool isMember;
   final bool isPending;
+  // Phase 2 governance fields (server-derived; absent on older payloads).
+  final String visibility; // 'public' | 'private' | 'invite_only'
+  final int ruleCount;
+  final bool canManage;
+  final bool isBanned;
+  final int pendingRequestCount;
 
   const Community({
     required this.id,
@@ -412,6 +605,11 @@ class Community {
     this.learnerRole,
     this.isMember = false,
     this.isPending = false,
+    this.visibility = 'public',
+    this.ruleCount = 0,
+    this.canManage = false,
+    this.isBanned = false,
+    this.pendingRequestCount = 0,
   });
 
   factory Community.fromJson(Map<String, dynamic> json) {
@@ -433,6 +631,12 @@ class Community {
       learnerRole: json['learner_role'] as String?,
       isMember: json['is_member'] as bool? ?? (json['learner_role'] != null),
       isPending: json['is_pending'] as bool? ?? false,
+      visibility: json['visibility'] as String? ?? 'public',
+      ruleCount: (json['rule_count'] as num?)?.toInt() ?? 0,
+      canManage: json['can_manage'] as bool? ?? false,
+      isBanned: json['is_banned'] as bool? ?? false,
+      pendingRequestCount:
+          (json['pending_request_count'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -454,6 +658,66 @@ class Community {
     'learner_role': learnerRole,
     'is_member': isMember,
     'is_pending': isPending,
+    'visibility': visibility,
+    'rule_count': ruleCount,
+    'can_manage': canManage,
+    'is_banned': isBanned,
+    'pending_request_count': pendingRequestCount,
+  };
+}
+
+/// Moderator-managed community rule (Phase 2).
+class CommunityRule {
+  final String id;
+  final String communityId;
+  final String ruleKey;
+  final String title;
+  final String? description;
+  final int sortOrder;
+  final bool isActive;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const CommunityRule({
+    required this.id,
+    required this.communityId,
+    required this.ruleKey,
+    required this.title,
+    this.description,
+    this.sortOrder = 0,
+    this.isActive = true,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory CommunityRule.fromJson(Map<String, dynamic> json) {
+    return CommunityRule(
+      id: json['id'] as String? ?? '',
+      communityId: json['community_id'] as String? ?? '',
+      ruleKey: json['rule_key'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      description: json['description'] as String?,
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      isActive: json['is_active'] as bool? ?? true,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'community_id': communityId,
+    'rule_key': ruleKey,
+    'title': title,
+    'description': description,
+    'sort_order': sortOrder,
+    'is_active': isActive,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
   };
 }
 
@@ -502,6 +766,10 @@ class ChannelMessage {
   final bool authorProfileVisible;
   final String content;
   final DateTime createdAt;
+  // Phase 2 moderation fields (server-derived; absent on older payloads).
+  final String status; // 'published' | 'flagged' | 'hidden'
+  final bool isPinned;
+  final bool isFlaggedForManager;
 
   const ChannelMessage({
     required this.id,
@@ -512,6 +780,9 @@ class ChannelMessage {
     required this.authorProfileVisible,
     required this.content,
     required this.createdAt,
+    this.status = 'published',
+    this.isPinned = false,
+    this.isFlaggedForManager = false,
   });
 
   factory ChannelMessage.fromJson(Map<String, dynamic> json) {
@@ -527,6 +798,9 @@ class ChannelMessage {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
+      status: json['status'] as String? ?? 'published',
+      isPinned: json['is_pinned'] as bool? ?? false,
+      isFlaggedForManager: json['is_flagged_for_manager'] as bool? ?? false,
     );
   }
 
@@ -538,6 +812,237 @@ class ChannelMessage {
     'author_avatar_preset': authorAvatarPreset,
     'author_profile_visible': authorProfileVisible,
     'content': content,
+    'created_at': createdAt.toIso8601String(),
+    'status': status,
+    'is_pinned': isPinned,
+    'is_flagged_for_manager': isFlaggedForManager,
+  };
+}
+
+/// Community member roster row (Phase 2). `role` is only populated for
+/// managers; ordinary members see privacy-filtered profiles.
+class CommunityMember {
+  final String learnerId;
+  final String? displayName;
+  final String? avatarPreset;
+  final bool profileVisible;
+  final String? role; // 'member' | 'prefect' | 'moderator' | 'teacher_admin'
+  final DateTime joinedAt;
+  final String countryCode;
+  final String? gradeId;
+  final bool isBanned;
+
+  const CommunityMember({
+    required this.learnerId,
+    this.displayName,
+    this.avatarPreset,
+    this.profileVisible = false,
+    this.role,
+    required this.joinedAt,
+    required this.countryCode,
+    this.gradeId,
+    this.isBanned = false,
+  });
+
+  factory CommunityMember.fromJson(Map<String, dynamic> json) {
+    return CommunityMember(
+      learnerId: json['learner_id'] as String? ?? '',
+      displayName: json['display_name'] as String?,
+      avatarPreset: json['avatar_preset'] as String?,
+      profileVisible: json['profile_visible'] as bool? ?? false,
+      role: json['role'] as String?,
+      joinedAt: json['joined_at'] != null
+          ? DateTime.tryParse(json['joined_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      countryCode: json['country_code'] as String? ?? 'TZ',
+      gradeId: json['grade_id'] as String?,
+      isBanned: json['is_banned'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'learner_id': learnerId,
+    'display_name': displayName,
+    'avatar_preset': avatarPreset,
+    'profile_visible': profileVisible,
+    'role': role,
+    'joined_at': joinedAt.toIso8601String(),
+    'country_code': countryCode,
+    'grade_id': gradeId,
+    'is_banned': isBanned,
+  };
+}
+
+/// Pending membership request queue row (Phase 2, managers only).
+class MembershipRequestItem {
+  final String id;
+  final String communityId;
+  final String learnerId;
+  final String? learnerDisplayName;
+  final String? learnerAvatarPreset;
+  final String countryCode;
+  final String? gradeId;
+  final String status; // 'pending' | 'approved' | 'rejected'
+  final String requestedByUserId;
+  final DateTime requestedAt;
+  final String? reviewedByUserId;
+  final DateTime? reviewedAt;
+  final bool learnerIsBanned;
+
+  const MembershipRequestItem({
+    required this.id,
+    required this.communityId,
+    required this.learnerId,
+    this.learnerDisplayName,
+    this.learnerAvatarPreset,
+    required this.countryCode,
+    this.gradeId,
+    required this.status,
+    required this.requestedByUserId,
+    required this.requestedAt,
+    this.reviewedByUserId,
+    this.reviewedAt,
+    this.learnerIsBanned = false,
+  });
+
+  factory MembershipRequestItem.fromJson(Map<String, dynamic> json) {
+    return MembershipRequestItem(
+      id: json['id'] as String? ?? '',
+      communityId: json['community_id'] as String? ?? '',
+      learnerId: json['learner_id'] as String? ?? '',
+      learnerDisplayName: json['learner_display_name'] as String?,
+      learnerAvatarPreset: json['learner_avatar_preset'] as String?,
+      countryCode: json['country_code'] as String? ?? 'TZ',
+      gradeId: json['grade_id'] as String?,
+      status: json['status'] as String? ?? 'pending',
+      requestedByUserId: json['requested_by_user_id'] as String? ?? '',
+      requestedAt: json['requested_at'] != null
+          ? DateTime.tryParse(json['requested_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      reviewedByUserId: json['reviewed_by_user_id'] as String?,
+      reviewedAt: json['reviewed_at'] != null
+          ? DateTime.tryParse(json['reviewed_at'].toString())
+          : null,
+      learnerIsBanned: json['learner_is_banned'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'community_id': communityId,
+    'learner_id': learnerId,
+    'learner_display_name': learnerDisplayName,
+    'learner_avatar_preset': learnerAvatarPreset,
+    'country_code': countryCode,
+    'grade_id': gradeId,
+    'status': status,
+    'requested_by_user_id': requestedByUserId,
+    'requested_at': requestedAt.toIso8601String(),
+    'reviewed_by_user_id': reviewedByUserId,
+    'reviewed_at': reviewedAt?.toIso8601String(),
+    'learner_is_banned': learnerIsBanned,
+  };
+}
+
+/// Governance obligation counters for a community (Phase 2, managers only).
+class GovernanceObligations {
+  final String communityId;
+  final int openRequests;
+  final int flaggedMessages;
+  final int activeBans;
+  final int ruleCount;
+
+  const GovernanceObligations({
+    required this.communityId,
+    this.openRequests = 0,
+    this.flaggedMessages = 0,
+    this.activeBans = 0,
+    this.ruleCount = 0,
+  });
+
+  factory GovernanceObligations.fromJson(Map<String, dynamic> json) {
+    return GovernanceObligations(
+      communityId: json['community_id'] as String? ?? '',
+      openRequests: (json['open_requests'] as num?)?.toInt() ?? 0,
+      flaggedMessages: (json['flagged_messages'] as num?)?.toInt() ?? 0,
+      activeBans: (json['active_bans'] as num?)?.toInt() ?? 0,
+      ruleCount: (json['rule_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'community_id': communityId,
+    'open_requests': openRequests,
+    'flagged_messages': flaggedMessages,
+    'active_bans': activeBans,
+    'rule_count': ruleCount,
+  };
+}
+
+/// Governance audit-log row (Phase 2, managers only).
+class GovernanceAuditEntry {
+  final String id;
+  final String communityId;
+  final String actorUserId;
+  final String? actorLearnerId;
+  final String action;
+  final String? targetLearnerId;
+  final String? targetMessageId;
+  final String? previousRole;
+  final String? newRole;
+  final String? reason;
+  final Map<String, dynamic> details;
+  final DateTime createdAt;
+
+  const GovernanceAuditEntry({
+    required this.id,
+    required this.communityId,
+    required this.actorUserId,
+    this.actorLearnerId,
+    required this.action,
+    this.targetLearnerId,
+    this.targetMessageId,
+    this.previousRole,
+    this.newRole,
+    this.reason,
+    this.details = const {},
+    required this.createdAt,
+  });
+
+  factory GovernanceAuditEntry.fromJson(Map<String, dynamic> json) {
+    final rawDetails = json['details'];
+    return GovernanceAuditEntry(
+      id: json['id'] as String? ?? '',
+      communityId: json['community_id'] as String? ?? '',
+      actorUserId: json['actor_user_id'] as String? ?? '',
+      actorLearnerId: json['actor_learner_id'] as String?,
+      action: json['action'] as String? ?? '',
+      targetLearnerId: json['target_learner_id'] as String?,
+      targetMessageId: json['target_message_id'] as String?,
+      previousRole: json['previous_role'] as String?,
+      newRole: json['new_role'] as String?,
+      reason: json['reason'] as String?,
+      details: rawDetails is Map
+          ? Map<String, dynamic>.from(rawDetails)
+          : const {},
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'community_id': communityId,
+    'actor_user_id': actorUserId,
+    'actor_learner_id': actorLearnerId,
+    'action': action,
+    'target_learner_id': targetLearnerId,
+    'target_message_id': targetMessageId,
+    'previous_role': previousRole,
+    'new_role': newRole,
+    'reason': reason,
+    'details': details,
     'created_at': createdAt.toIso8601String(),
   };
 }
@@ -561,6 +1066,12 @@ class AcademicChallenge {
   final int? learnerScore;
   final DateTime? completedAt;
 
+  /// Phase 4: maximum scored attempts (server-enforced, 1–20).
+  final int maxAttempts;
+
+  /// Phase 4: submissions already recorded for this learner.
+  final int attemptsUsed;
+
   const AcademicChallenge({
     required this.id,
     required this.title,
@@ -577,7 +1088,12 @@ class AcademicChallenge {
     this.attemptStatus,
     this.learnerScore,
     this.completedAt,
+    this.maxAttempts = 1,
+    this.attemptsUsed = 0,
   });
+
+  /// True when another scored attempt is still available.
+  bool get canAttemptScored => attemptsUsed < maxAttempts;
 
   factory AcademicChallenge.fromJson(Map<String, dynamic> json) {
     return AcademicChallenge(
@@ -603,6 +1119,8 @@ class AcademicChallenge {
       completedAt: json['completed_at'] != null
           ? DateTime.tryParse(json['completed_at'].toString())
           : null,
+      maxAttempts: (json['max_attempts'] as num?)?.toInt() ?? 1,
+      attemptsUsed: (json['attempts_used'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -622,10 +1140,52 @@ class AcademicChallenge {
     'attempt_status': attemptStatus,
     'learner_score': learnerScore,
     'completed_at': completedAt?.toIso8601String(),
+    'max_attempts': maxAttempts,
+    'attempts_used': attemptsUsed,
   };
 }
 
-/// Educational leaderboard entry.
+/// One server-issued challenge question (Phase 4 `participate_in_challenge`).
+///
+/// Deliberately has NO answer field: the server strips `correct_index`
+/// before returning questions; grading is server-side on submit.
+class ChallengeQuestion {
+  final int index;
+  final String? id;
+  final String prompt;
+  final List<String> options;
+
+  const ChallengeQuestion({
+    required this.index,
+    this.id,
+    required this.prompt,
+    required this.options,
+  });
+
+  factory ChallengeQuestion.fromJson(Map<String, dynamic> json) {
+    final rawOptions = json['options'] as List<dynamic>? ?? const [];
+    return ChallengeQuestion(
+      index: (json['index'] as num?)?.toInt() ?? 0,
+      id: json['id'] as String?,
+      prompt: json['prompt'] as String? ?? '',
+      options: rawOptions.map((e) => e.toString()).toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'index': index,
+    'id': id,
+    'prompt': prompt,
+    'options': options,
+  };
+}
+
+/// Educational leaderboard entry (Phase 4 viewer-scoped shape).
+///
+/// The server only includes `learner_id` on the viewer's own row and always
+/// nulls `school_name`; all other rows are pseudonymous. [isSelf] marks the
+/// viewer's own row. [verifiedScore] is the server-trusted score (challenge
+/// scope leads with it).
 class LeaderboardEntry {
   final int rank;
   final String learnerId;
@@ -637,6 +1197,12 @@ class LeaderboardEntry {
   final String? schoolName;
   final String countryCode;
 
+  /// Phase 4: true only on the viewer's own row.
+  final bool isSelf;
+
+  /// Phase 4: server-verified score (scored submissions only).
+  final int verifiedScore;
+
   const LeaderboardEntry({
     required this.rank,
     required this.learnerId,
@@ -647,6 +1213,8 @@ class LeaderboardEntry {
     this.gradeName,
     this.schoolName,
     required this.countryCode,
+    this.isSelf = false,
+    this.verifiedScore = 0,
   });
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> json) {
@@ -660,6 +1228,8 @@ class LeaderboardEntry {
       gradeName: json['grade_name'] as String?,
       schoolName: json['school_name'] as String?,
       countryCode: json['country_code'] as String? ?? 'TZ',
+      isSelf: json['is_self'] as bool? ?? false,
+      verifiedScore: (json['verified_score'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -673,6 +1243,8 @@ class LeaderboardEntry {
     'grade_name': gradeName,
     'school_name': schoolName,
     'country_code': countryCode,
+    'is_self': isSelf,
+    'verified_score': verifiedScore,
   };
 }
 
@@ -835,6 +1407,140 @@ class SocialNotification {
   };
 }
 
+/// Per-learner notification preferences (Phase 4).
+///
+/// Mirrors `public.social_notification_preferences`. Missing row defaults:
+/// safety types ON (`moderation_alert`, `community_governance_alert`), all
+/// social types OFF. Updates are parent-controlled (server rejects learner
+/// session tokens).
+class SocialNotificationPreferences {
+  final String learnerId;
+  final bool reactionReceived;
+  final bool commentReceived;
+  final bool mention;
+  final bool challengeAvailable;
+  final bool badgeAwarded;
+  final bool communityAnnouncement;
+  final bool moderationAlert;
+  final bool communityGovernanceAlert;
+
+  const SocialNotificationPreferences({
+    required this.learnerId,
+    this.reactionReceived = false,
+    this.commentReceived = false,
+    this.mention = false,
+    this.challengeAvailable = false,
+    this.badgeAwarded = false,
+    this.communityAnnouncement = false,
+    this.moderationAlert = true,
+    this.communityGovernanceAlert = true,
+  });
+
+  /// Defaults applied when the learner has no preferences row yet.
+  factory SocialNotificationPreferences.defaults(String learnerId) =>
+      SocialNotificationPreferences(learnerId: learnerId);
+
+  factory SocialNotificationPreferences.fromJson(Map<String, dynamic> json) {
+    return SocialNotificationPreferences(
+      learnerId: json['learner_id'] as String? ?? '',
+      reactionReceived: json['reaction_received'] as bool? ?? false,
+      commentReceived: json['comment_received'] as bool? ?? false,
+      mention: json['mention'] as bool? ?? false,
+      challengeAvailable: json['challenge_available'] as bool? ?? false,
+      badgeAwarded: json['badge_awarded'] as bool? ?? false,
+      communityAnnouncement: json['community_announcement'] as bool? ?? false,
+      moderationAlert: json['moderation_alert'] as bool? ?? true,
+      communityGovernanceAlert:
+          json['community_governance_alert'] as bool? ?? true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'learner_id': learnerId,
+    'reaction_received': reactionReceived,
+    'comment_received': commentReceived,
+    'mention': mention,
+    'challenge_available': challengeAvailable,
+    'badge_awarded': badgeAwarded,
+    'community_announcement': communityAnnouncement,
+    'moderation_alert': moderationAlert,
+    'community_governance_alert': communityGovernanceAlert,
+  };
+
+  SocialNotificationPreferences copyWith({
+    bool? reactionReceived,
+    bool? commentReceived,
+    bool? mention,
+    bool? challengeAvailable,
+    bool? badgeAwarded,
+    bool? communityAnnouncement,
+    bool? moderationAlert,
+    bool? communityGovernanceAlert,
+  }) {
+    return SocialNotificationPreferences(
+      learnerId: learnerId,
+      reactionReceived: reactionReceived ?? this.reactionReceived,
+      commentReceived: commentReceived ?? this.commentReceived,
+      mention: mention ?? this.mention,
+      challengeAvailable: challengeAvailable ?? this.challengeAvailable,
+      badgeAwarded: badgeAwarded ?? this.badgeAwarded,
+      communityAnnouncement:
+          communityAnnouncement ?? this.communityAnnouncement,
+      moderationAlert: moderationAlert ?? this.moderationAlert,
+      communityGovernanceAlert:
+          communityGovernanceAlert ?? this.communityGovernanceAlert,
+    );
+  }
+}
+
+/// The learner's own community membership-request status (Phase 4
+/// `get_my_membership_requests`; own rows only, never other learners').
+class MyMembershipRequest {
+  final String id;
+  final String communityId;
+  final String communityName;
+  final String communityTier;
+  final String status; // 'pending' | 'approved' | 'rejected'
+  final DateTime? requestedAt;
+  final DateTime? reviewedAt;
+
+  const MyMembershipRequest({
+    required this.id,
+    required this.communityId,
+    required this.communityName,
+    required this.communityTier,
+    required this.status,
+    this.requestedAt,
+    this.reviewedAt,
+  });
+
+  factory MyMembershipRequest.fromJson(Map<String, dynamic> json) {
+    return MyMembershipRequest(
+      id: json['id'] as String? ?? '',
+      communityId: json['community_id'] as String? ?? '',
+      communityName: json['community_name'] as String? ?? '',
+      communityTier: json['community_tier'] as String? ?? '',
+      status: json['status'] as String? ?? 'pending',
+      requestedAt: json['requested_at'] != null
+          ? DateTime.tryParse(json['requested_at'].toString())
+          : null,
+      reviewedAt: json['reviewed_at'] != null
+          ? DateTime.tryParse(json['reviewed_at'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'community_id': communityId,
+    'community_name': communityName,
+    'community_tier': communityTier,
+    'status': status,
+    'requested_at': requestedAt?.toIso8601String(),
+    'reviewed_at': reviewedAt?.toIso8601String(),
+  };
+}
+
 /// Learner-controlled discovery preferences (Phase 1; Phase 1.1 defaults OFF).
 ///
 /// Mirrors `public.social_discovery_preferences` and the JSON returned by
@@ -871,8 +1577,10 @@ class SocialDiscoveryPreferences {
       // Missing fields default OFF (Phase 1.1) — never discoverable by default.
       showMeInDiscovery: json['show_me_in_discovery'] as bool? ?? false,
       allowRecommendations: json['allow_recommendations'] as bool? ?? false,
-      allowDistrictDiscovery: json['allow_district_discovery'] as bool? ?? false,
-      allowRegionalDiscovery: json['allow_regional_discovery'] as bool? ?? false,
+      allowDistrictDiscovery:
+          json['allow_district_discovery'] as bool? ?? false,
+      allowRegionalDiscovery:
+          json['allow_regional_discovery'] as bool? ?? false,
       maxRecommendations: (json['max_recommendations'] as num?)?.toInt() ?? 20,
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'].toString())
@@ -1302,7 +2010,10 @@ String normalizePhoneForHashing(String rawPhone, {required String dialCode}) {
 /// SHA-256 hex digest of a normalized phone number (digits only).
 /// Only this digest ever leaves the device — never the raw number, never a
 /// contact name, and no address-book access is requested anywhere.
-String hashPhoneForContactMatching(String rawPhone, {required String dialCode}) {
+String hashPhoneForContactMatching(
+  String rawPhone, {
+  required String dialCode,
+}) {
   final normalized = normalizePhoneForHashing(rawPhone, dialCode: dialCode);
   return sha256.convert(utf8.encode(normalized)).toString();
 }
@@ -1329,9 +2040,8 @@ class ContactMatchingConsent {
 
   factory ContactMatchingConsent.fromJson(Map<String, dynamic> json) {
     return ContactMatchingConsent(
-      status:
-          (json['consent_status'] ?? json['status'] ?? 'not_given')
-              .toString(),
+      status: (json['consent_status'] ?? json['status'] ?? 'not_given')
+          .toString(),
       consentVersion: json['consent_version'] as String? ?? '1.0',
       consentedAt: json['consented_at'] != null
           ? DateTime.tryParse(json['consented_at'].toString())
@@ -1385,4 +2095,3 @@ class ContactMatchSuggestion {
     'created_at': createdAt?.toIso8601String(),
   };
 }
-

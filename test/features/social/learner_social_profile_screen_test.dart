@@ -19,6 +19,16 @@ class _NoSessionNotifier extends LearnerSessionNotifier {
   AsyncValue<LearnerSession?> build() => const AsyncValue.data(null);
 }
 
+/// Phase 3: static feed notifier for widget tests (no network).
+class _StaticFeedNotifier extends SocialFeedNotifier {
+  _StaticFeedNotifier(super.arg, this._posts);
+
+  final List<SocialPost> _posts;
+
+  @override
+  Future<SocialFeedState> build() async => SocialFeedState(posts: _posts);
+}
+
 class _ProfileRepository extends SocialRepository {
   _ProfileRepository(this.client) : super(supabase: client);
 
@@ -193,12 +203,27 @@ void main() {
               isSessionBased: true,
             )),
             activeLearnerSessionProvider.overrideWith(_NoSessionNotifier.new),
-            socialFeedProvider((
+            // Phase 3: feed screen reads the cursor notifier provider.
+            socialFeedV2Provider((
               viewerId: 'learner-1',
+              scope: 'for_you',
               postType: null,
               subjectId: null,
+              communityId: null,
               sessionToken: 'valid-session',
-            )).overrideWith((ref) async => [post]),
+            )).overrideWith(
+              () => _StaticFeedNotifier(
+                (
+                  viewerId: 'learner-1',
+                  scope: 'for_you',
+                  postType: null,
+                  subjectId: null,
+                  communityId: null,
+                  sessionToken: 'valid-session',
+                ),
+                [post],
+              ),
+            ),
             postCommentsProvider((
               postId: 'post-1',
               viewerId: 'learner-1',

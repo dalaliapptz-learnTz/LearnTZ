@@ -1,12 +1,20 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../learning/learning_models.dart';
+import '../../learning/learning_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import 'moderation_report_dialog.dart';
 
 class CommunityFeedScreen extends ConsumerStatefulWidget {
-  const CommunityFeedScreen({super.key});
+  final String? communityId;
+
+  const CommunityFeedScreen({super.key, this.communityId});
 
   @override
   ConsumerState<CommunityFeedScreen> createState() =>
@@ -16,6 +24,56 @@ class CommunityFeedScreen extends ConsumerStatefulWidget {
 class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
   String? _selectedPostType;
   String? _selectedSubjectId;
+  String _selectedScope = 'for_you';
+  final _scrollController = ScrollController();
+
+  static const _scopes = [
+    ('for_you', 'For You'),
+    ('following', 'Following'),
+    ('community', 'My Communities'),
+    ('school', 'School'),
+    ('country', 'Country'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    if (widget.communityId != null) _selectedScope = 'community';
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 400) {
+      _loadMore();
+    }
+  }
+
+  SocialFeedArgs _argsFor(SocialLearnerIdentity identity) => (
+    viewerId: identity.learnerId,
+    scope: widget.communityId != null ? 'community' : _selectedScope,
+    postType: _selectedPostType,
+    subjectId: _selectedSubjectId,
+    communityId: widget.communityId,
+    sessionToken: identity.sessionToken,
+  );
+
+  void _loadMore() {
+    final identity = ref.read(activeSocialLearnerIdentityProvider);
+    if (identity == null) return;
+    ref.read(socialFeedV2Provider(_argsFor(identity)).notifier).loadMore();
+  }
+
+  void _refreshFeed(SocialLearnerIdentity identity) {
+    ref.read(socialFeedV2Provider(_argsFor(identity)).notifier).refresh();
+  }
 
   static const _filterTypes = [
     (null, 'All'),
@@ -35,20 +93,12 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
     if (activeLearner == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Community Feed')),
-        body: Center(
-          child: Text(l10n.socialNoActiveLearner),
-        ),
+        body: Center(child: Text(l10n.socialNoActiveLearner)),
       );
     }
 
-    final feedAsync = ref.watch(
-      socialFeedProvider((
-        viewerId: activeLearner.learnerId,
-        postType: _selectedPostType,
-        subjectId: _selectedSubjectId,
-        sessionToken: activeLearner.sessionToken,
-      )),
-    );
+    final feedArgs = _argsFor(activeLearner);
+    final feedAsync = ref.watch(socialFeedV2Provider(feedArgs));
 
     return Scaffold(
       appBar: AppBar(
@@ -57,14 +107,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
           IconButton(
             tooltip: 'Refresh Feed',
             icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(
-              socialFeedProvider((
-                viewerId: activeLearner.learnerId,
-                postType: _selectedPostType,
-                subjectId: _selectedSubjectId,
-                sessionToken: activeLearner.sessionToken,
-              )),
-            ),
+            onPressed: () => _refreshFeed(activeLearner),
           ),
         ],
       ),
@@ -81,9 +124,28 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
           if (activeLearner.isSessionBased)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(
-                l10n.socialFeedReadOnly,
-                textAlign: TextAlign.center,
+              child: Text(l10n.socialFeedReadOnly, textAlign: TextAlign.center),
+            ),
+          // Scope Chips (Phase 3 server-side sections)
+          if (widget.communityId == null)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(
+                children: _scopes.map((entry) {
+                  final isSelected = _selectedScope == entry.$1;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(entry.$2),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        if (!selected) return;
+                        setState(() => _selectedScope = entry.$1);
+                      },
+                    ),
+                  );
+                }).toList(),
               ),
             ),
           // Filter Chips
@@ -120,27 +182,26 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.error_outline,
-                          size: 48, color: Colors.red),
+                      const Icon(
+                        Icons.error_outline,
+                        size: 48,
+                        color: Colors.red,
+                      ),
                       const SizedBox(height: 12),
                       Text('Error loading posts: $err'),
                       const SizedBox(height: 12),
                       ElevatedButton(
-                        onPressed: () => ref.invalidate(
-                          socialFeedProvider((
-                            viewerId: activeLearner.learnerId,
-                            postType: _selectedPostType,
-                            subjectId: _selectedSubjectId,
-                            sessionToken: activeLearner.sessionToken,
-                          )),
-                        ),
+                        onPressed: () => ref
+                            .read(socialFeedV2Provider(feedArgs).notifier)
+                            .refetch(),
                         child: const Text('Retry'),
                       ),
                     ],
                   ),
                 ),
               ),
-              data: (posts) {
+              data: (feedState) {
+                final posts = feedState.posts;
                 if (posts.isEmpty) {
                   return Center(
                     child: Padding(
@@ -148,8 +209,11 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.forum_outlined,
-                              size: 56, color: Colors.grey.shade400),
+                          Icon(
+                            Icons.forum_outlined,
+                            size: 56,
+                            color: Colors.grey.shade400,
+                          ),
                           const SizedBox(height: 16),
                           Text(
                             'No educational posts in this category yet.',
@@ -159,8 +223,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                           Text(
                             'Be the first to ask an academic question or share a study tip!',
                             textAlign: TextAlign.center,
-                            style:
-                                TextStyle(color: Colors.grey.shade600),
+                            style: TextStyle(color: Colors.grey.shade600),
                           ),
                         ],
                       ),
@@ -168,30 +231,47 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                   );
                 }
 
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: posts.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 16),
-                  itemBuilder: (context, index) {
-                    final post = posts[index];
-                    return _PostCard(
-                      post: post,
-                      viewerLearnerId: activeLearner.learnerId,
-                      sessionToken: activeLearner.sessionToken,
-                      isReadOnly: activeLearner.isSessionBased,
-                      onReactionChanged: () {
-                        ref.invalidate(
-                          socialFeedProvider((
-                            viewerId: activeLearner.learnerId,
-                            postType: _selectedPostType,
-                            subjectId: _selectedSubjectId,
-                            sessionToken: activeLearner.sessionToken,
-                          )),
+                final notifier = ref.read(
+                  socialFeedV2Provider(feedArgs).notifier,
+                );
+                return RefreshIndicator(
+                  onRefresh: notifier.refresh,
+                  child: ListView.separated(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(16),
+                    itemCount:
+                        posts.length +
+                        (feedState.hasMore || feedState.isLoadingMore ? 1 : 0) +
+                        (feedState.loadMoreError != null ? 1 : 0),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 16),
+                    itemBuilder: (context, index) {
+                      if (index == posts.length &&
+                          feedState.loadMoreError != null) {
+                        return OutlinedButton.icon(
+                          icon: const Icon(Icons.refresh),
+                          label: Text('Could not load more — retry'),
+                          onPressed: notifier.loadMore,
                         );
-                      },
-                    );
-                  },
+                      }
+                      if (index == posts.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+                      final post = posts[index];
+                      return _PostCard(
+                        post: post,
+                        viewerLearnerId: activeLearner.learnerId,
+                        sessionToken: activeLearner.sessionToken,
+                        isReadOnly: activeLearner.isSessionBased,
+                        onReactionChanged: notifier.refresh,
+                        onAuthorBlockedOrMuted: () =>
+                            notifier.removeAuthorPosts(post.authorLearnerId),
+                      );
+                    },
+                  ),
                 );
               },
             ),
@@ -210,15 +290,17 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
       ),
       builder: (ctx) => _CreatePostSheet(
         authorLearnerId: learnerId,
+        sessionToken: ref
+            .read(activeSocialLearnerIdentityProvider)
+            ?.sessionToken,
+        communityId: widget.communityId,
         onCreated: () {
-          ref.invalidate(
-            socialFeedProvider((
-              viewerId: learnerId,
-              postType: _selectedPostType,
-              subjectId: _selectedSubjectId,
-              sessionToken: null,
-            )),
-          );
+          final identity = ref.read(activeSocialLearnerIdentityProvider);
+          if (identity != null) {
+            ref
+                .read(socialFeedV2Provider(_argsFor(identity)).notifier)
+                .refresh();
+          }
         },
       ),
     );
@@ -231,6 +313,7 @@ class _PostCard extends ConsumerWidget {
   final String? sessionToken;
   final bool isReadOnly;
   final VoidCallback onReactionChanged;
+  final VoidCallback? onAuthorBlockedOrMuted;
 
   const _PostCard({
     required this.post,
@@ -238,6 +321,7 @@ class _PostCard extends ConsumerWidget {
     required this.sessionToken,
     required this.isReadOnly,
     required this.onReactionChanged,
+    this.onAuthorBlockedOrMuted,
   });
 
   String _formatPostType(String type) {
@@ -306,50 +390,52 @@ class _PostCard extends ConsumerWidget {
             else
               Row(
                 children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: avatar.primaryColor,
-                  child: Icon(avatar.icon, size: 20, color: Colors.white),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        post.authorDisplayName,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        avatar.name,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey.shade600,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: avatar.primaryColor,
+                    child: Icon(avatar.icon, size: 20, color: Colors.white),
                   ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: typeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    _formatPostType(post.postType),
-                    style: TextStyle(
-                      color: typeColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          post.authorDisplayName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          avatar.name,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.grey.shade600,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: typeColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      _formatPostType(post.postType),
+                      style: TextStyle(
+                        color: typeColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 12),
 
             // Title & Content
@@ -374,6 +460,18 @@ class _PostCard extends ConsumerWidget {
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
               ),
+            ],
+            // Approved media (signed URLs; pending/removed never included)
+            for (final path in post.mediaPaths) ...[
+              const SizedBox(height: 10),
+              _PostMediaImage(storagePath: path),
+            ],
+            // Phase 4: recipient-gated shared lesson. Server only includes
+            // it while the lesson is published and this viewer can access
+            // it; otherwise the post simply has no lesson card.
+            if (post.resourceLesson != null) ...[
+              const SizedBox(height: 10),
+              _SharedLessonCard(resource: post.resourceLesson!),
             ],
             const SizedBox(height: 12),
             const Divider(height: 1),
@@ -407,8 +505,7 @@ class _PostCard extends ConsumerWidget {
                           ? Icons.thumb_up_alt
                           : Icons.thumb_up_alt_outlined,
                       size: 18,
-                      color:
-                          post.viewerHasReacted ? theme.primaryColor : null,
+                      color: post.viewerHasReacted ? theme.primaryColor : null,
                     ),
                     label: Text('${post.likesCount}'),
                   ),
@@ -423,13 +520,42 @@ class _PostCard extends ConsumerWidget {
 
                 if (!isReadOnly) ...[
                   IconButton(
+                    tooltip: 'Share with classmates',
+                    icon: Icon(
+                      post.viewerHasShared ? Icons.share : Icons.share_outlined,
+                      color: post.viewerHasShared ? theme.primaryColor : null,
+                    ),
+                    onPressed: () async {
+                      try {
+                        await ref
+                            .read(socialRepositoryProvider)
+                            .sharePost(
+                              postId: post.id,
+                              learnerId: viewerLearnerId,
+                            );
+                        onReactionChanged();
+                      } on SocialRateLimitedException catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Sharing paused: $e')),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Share error: $e')),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  IconButton(
                     tooltip: 'Save for revision',
                     icon: Icon(
                       post.viewerHasSaved
                           ? Icons.bookmark
                           : Icons.bookmark_border,
-                      color:
-                          post.viewerHasSaved ? Colors.amber.shade800 : null,
+                      color: post.viewerHasSaved ? Colors.amber.shade800 : null,
                     ),
                     onPressed: () async {
                       try {
@@ -461,8 +587,25 @@ class _PostCard extends ConsumerWidget {
                             targetType: 'post',
                             targetId: post.id,
                             targetTitle: post.title,
-                            ),
+                          ),
                         );
+                      } else if (val == 'mute') {
+                        await ref
+                            .read(socialRepositoryProvider)
+                            .muteLearner(
+                              muterLearnerId: viewerLearnerId,
+                              mutedLearnerId: post.authorLearnerId,
+                            );
+                        onAuthorBlockedOrMuted?.call();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Muted. Their posts are hidden from your feed.',
+                              ),
+                            ),
+                          );
+                        }
                       } else if (val == 'block') {
                         final confirmed = await showDialog<bool>(
                           context: context,
@@ -491,7 +634,7 @@ class _PostCard extends ConsumerWidget {
                                 blockerLearnerId: viewerLearnerId,
                                 blockedLearnerId: post.authorLearnerId,
                               );
-                          onReactionChanged();
+                          onAuthorBlockedOrMuted?.call();
                         }
                       }
                     },
@@ -499,6 +642,10 @@ class _PostCard extends ConsumerWidget {
                       PopupMenuItem(
                         value: 'report',
                         child: Text('Report Inappropriate Content'),
+                      ),
+                      PopupMenuItem(
+                        value: 'mute',
+                        child: Text('Mute Contributor'),
                       ),
                       PopupMenuItem(
                         value: 'block',
@@ -533,12 +680,107 @@ class _PostCard extends ConsumerWidget {
   }
 }
 
+/// Phase 4 shared-lesson card: opens the lesson reader in-app. The card
+/// only exists when the server confirmed this viewer can access the
+/// (still-published) lesson; tapping never bypasses lesson access checks.
+class _SharedLessonCard extends StatelessWidget {
+  final SocialSharedResource resource;
+
+  const _SharedLessonCard({required this.resource});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push(AppRoutes.lessonReader(resource.lessonId)),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(Icons.menu_book_outlined, color: theme.colorScheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      resource.title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (resource.subjectName != null) resource.subjectName!,
+                        'Tap to open lesson',
+                      ].join(' · '),
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.grey),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Renders an approved social-media object via a short-lived signed URL.
+class _PostMediaImage extends StatelessWidget {
+  final String storagePath;
+
+  const _PostMediaImage({required this.storagePath});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: Supabase.instance.client.storage
+          .from('social-media')
+          .createSignedUrl(storagePath, 60),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const SizedBox(
+            height: 120,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            snapshot.data!,
+            height: 200,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _CreatePostSheet extends ConsumerStatefulWidget {
   final String authorLearnerId;
+  final String? sessionToken;
+  final String? communityId;
   final VoidCallback onCreated;
 
   const _CreatePostSheet({
     required this.authorLearnerId,
+    this.sessionToken,
+    this.communityId,
     required this.onCreated,
   });
 
@@ -553,6 +795,40 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
   String _postType = 'question';
   String? _selectedSubjectId;
   bool _isSubmitting = false;
+  XFile? _pickedImage;
+  String? _mediaError;
+
+  /// Phase 4: lesson chosen for a `resource_share` post (from the learner's
+  /// own accessible catalog). Null for other post types.
+  LearningLesson? _selectedLesson;
+
+  static const _maxImageBytes = 10 * 1024 * 1024;
+  static const _allowedMimes = {
+    'image/png': 'image/png',
+    'image/jpeg': 'image/jpeg',
+    'image/jpg': 'image/jpeg',
+    'image/webp': 'image/webp',
+  };
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final file = await picker.pickImage(source: ImageSource.gallery);
+    if (file == null) return;
+    final mime = _allowedMimes[file.mimeType ?? file.path.split('.').last];
+    final bytes = await file.readAsBytes();
+    setState(() {
+      if (mime == null) {
+        _mediaError = 'Please choose a PNG, JPG or WebP image.';
+        _pickedImage = null;
+      } else if (bytes.length > _maxImageBytes) {
+        _mediaError = 'Image is too large (max 10 MB).';
+        _pickedImage = null;
+      } else {
+        _mediaError = null;
+        _pickedImage = file;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -575,13 +851,67 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
 
     setState(() => _isSubmitting = true);
     try {
-      await ref.read(socialRepositoryProvider).createPost(
-            authorLearnerId: widget.authorLearnerId,
-            postType: _postType,
-            title: _titleController.text.trim(),
-            content: _contentController.text.trim(),
-            subjectId: _selectedSubjectId,
+      final repo = ref.read(socialRepositoryProvider);
+      // Phase 4: resource shares go through share_lesson_resource, which
+      // re-validates that the lesson is published and accessible to the
+      // sharer server-side (the picker only offers accessible lessons).
+      if (_postType == 'resource_share') {
+        final lesson = _selectedLesson;
+        if (lesson == null) {
+          throw StateError('Please choose a lesson to share.');
+        }
+        await repo.shareLessonResource(
+          learnerId: widget.authorLearnerId,
+          lessonId: lesson.id,
+          title: _titleController.text.trim(),
+          content: _contentController.text.trim(),
+          communityId: widget.communityId,
+          sessionToken: widget.sessionToken,
+        );
+        if (mounted) {
+          widget.onCreated();
+          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Lesson shared with the community! (+10 pts)'),
+              backgroundColor: Colors.green,
+            ),
           );
+        }
+        return;
+      }
+      final created = await repo.createPost(
+        authorLearnerId: widget.authorLearnerId,
+        postType: _postType,
+        title: _titleController.text.trim(),
+        content: _contentController.text.trim(),
+        subjectId: _selectedSubjectId,
+        communityId: widget.communityId,
+      );
+      // Media attaches only after server approval (verifier sniffs bytes).
+      if (_pickedImage != null) {
+        final mime = _allowedMimes[_pickedImage!.mimeType ?? ''] ?? 'image/png';
+        final bytes = await _pickedImage!.readAsBytes();
+        final result = await repo.uploadAndVerifySocialMedia(
+          learnerId: widget.authorLearnerId,
+          bytes: bytes,
+          declaredMime: mime,
+        );
+        if (result['status'] == 'approved') {
+          final mediaId = result['media_id'] as String?;
+          if (mediaId != null) {
+            await repo.attachMediaToPost(
+              postId: created.id,
+              learnerId: widget.authorLearnerId,
+              mediaId: mediaId,
+            );
+          }
+        } else {
+          throw StateError(
+            'Image rejected by safety check: ${result['reason'] ?? 'unknown'}',
+          );
+        }
+      }
 
       if (mounted) {
         widget.onCreated();
@@ -678,6 +1008,18 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
               const SizedBox(height: 14),
 
               // Subject selector (optional)
+              // Phase 4: lesson picker for resource shares, sourced from
+              // the learner's server-filtered accessible catalog.
+              if (_postType == 'resource_share') ...[
+                const SizedBox(height: 14),
+                _LessonPickerField(
+                  selectedLesson: _selectedLesson,
+                  onChanged: (lesson) =>
+                      setState(() => _selectedLesson = lesson),
+                ),
+              ],
+
+              // Subject selector (optional)
               DropdownButtonFormField<String>(
                 initialValue: _selectedSubjectId,
                 decoration: const InputDecoration(
@@ -693,41 +1035,25 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
                     value: 'Mathematics',
                     child: Text('Mathematics'),
                   ),
-                  DropdownMenuItem(
-                    value: 'Science',
-                    child: Text('Science'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Physics',
-                    child: Text('Physics'),
-                  ),
+                  DropdownMenuItem(value: 'Science', child: Text('Science')),
+                  DropdownMenuItem(value: 'Physics', child: Text('Physics')),
                   DropdownMenuItem(
                     value: 'Chemistry',
                     child: Text('Chemistry'),
                   ),
-                  DropdownMenuItem(
-                    value: 'Biology',
-                    child: Text('Biology'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'English',
-                    child: Text('English'),
-                  ),
+                  DropdownMenuItem(value: 'Biology', child: Text('Biology')),
+                  DropdownMenuItem(value: 'English', child: Text('English')),
                   DropdownMenuItem(
                     value: 'Kiswahili',
                     child: Text('Kiswahili'),
                   ),
-                  DropdownMenuItem(
-                    value: 'History',
-                    child: Text('History'),
-                  ),
+                  DropdownMenuItem(value: 'History', child: Text('History')),
                   DropdownMenuItem(
                     value: 'Geography',
                     child: Text('Geography'),
                   ),
                 ],
-                onChanged: (val) =>
-                    setState(() => _selectedSubjectId = val),
+                onChanged: (val) => setState(() => _selectedSubjectId = val),
               ),
               const SizedBox(height: 14),
 
@@ -737,7 +1063,8 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
                 maxLength: 140,
                 decoration: const InputDecoration(
                   labelText: 'Title / Subject of Discussion',
-                  hintText: 'e.g. How does photosynthesis work in cold climates?',
+                  hintText:
+                      'e.g. How does photosynthesis work in cold climates?',
                   border: OutlineInputBorder(),
                 ),
                 validator: (val) {
@@ -759,7 +1086,8 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
                 maxLines: 4,
                 decoration: const InputDecoration(
                   labelText: 'Explanation / Question Details',
-                  hintText: 'Describe clearly so peers and educators can help or learn.',
+                  hintText:
+                      'Describe clearly so peers and educators can help or learn.',
                   border: OutlineInputBorder(),
                 ),
                 validator: (val) {
@@ -772,6 +1100,34 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
                   return null;
                 },
               ),
+              const SizedBox(height: 14),
+
+              // Optional approved image (server-verified before publish)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.image_outlined),
+                label: Text(
+                  _pickedImage == null
+                      ? 'Add image (optional)'
+                      : 'Image selected — tap to change',
+                ),
+                onPressed: _isSubmitting ? null : _pickImage,
+              ),
+              if (_pickedImage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Image will be safety-checked before anyone can see it.',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  ),
+                ),
+              if (_mediaError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _mediaError!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                ),
               const SizedBox(height: 16),
 
               ElevatedButton(
@@ -788,13 +1144,87 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
                     : const Text(
                         'Publish to Community',
                         style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lesson picker for resource-share posts (Phase 4). Lists only lessons
+/// from the learner's accessible catalog; the server re-validates on share.
+class _LessonPickerField extends ConsumerWidget {
+  final LearningLesson? selectedLesson;
+  final ValueChanged<LearningLesson?> onChanged;
+
+  const _LessonPickerField({
+    required this.selectedLesson,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalogAsync = ref.watch(activeLearnerLearningCatalogProvider);
+    return catalogAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: LinearProgressIndicator(),
+      ),
+      error: (err, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          'Could not load your lessons: $err',
+          style: TextStyle(color: Colors.red.shade700, fontSize: 13),
+        ),
+      ),
+      data: (catalog) {
+        final lessons = <LearningLesson>[
+          if (catalog != null)
+            for (final topicLessons in catalog.lessonsByTopic.values)
+              ...topicLessons,
+        ];
+        if (lessons.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('No lessons available to share yet.'),
+          );
+        }
+        return DropdownButtonFormField<String>(
+          initialValue: selectedLesson?.id,
+          decoration: const InputDecoration(
+            labelText: 'Lesson to Share',
+            border: OutlineInputBorder(),
+          ),
+          items: lessons
+              .map(
+                (lesson) => DropdownMenuItem(
+                  value: lesson.id,
+                  child: Text(
+                    lesson.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (lessonId) {
+            LearningLesson? picked;
+            for (final lesson in lessons) {
+              if (lesson.id == lessonId) {
+                picked = lesson;
+                break;
+              }
+            }
+            onChanged(picked);
+          },
+        );
+      },
     );
   }
 }
@@ -853,24 +1283,28 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
 
     setState(() => _isPosting = true);
     try {
-      await ref.read(socialRepositoryProvider).addComment(
+      await ref
+          .read(socialRepositoryProvider)
+          .addComment(
             postId: widget.postId,
             authorLearnerId: widget.viewerLearnerId,
             content: text,
           );
 
       _commentController.clear();
-      ref.invalidate(postCommentsProvider((
-        postId: widget.postId,
-        viewerId: widget.viewerLearnerId,
-        sessionToken: widget.sessionToken,
-      )));
+      ref.invalidate(
+        postCommentsProvider((
+          postId: widget.postId,
+          viewerId: widget.viewerLearnerId,
+          sessionToken: widget.sessionToken,
+        )),
+      );
       widget.onCommentAdded();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Comment failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Comment failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _isPosting = false);
@@ -880,11 +1314,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final commentsAsync = ref.watch(postCommentsProvider((
-      postId: widget.postId,
-      viewerId: widget.viewerLearnerId,
-      sessionToken: widget.sessionToken,
-    )));
+    final commentsAsync = ref.watch(
+      postCommentsProvider((
+        postId: widget.postId,
+        viewerId: widget.viewerLearnerId,
+        sessionToken: widget.sessionToken,
+      )),
+    );
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.7,
@@ -916,8 +1352,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           // Comments List
           Expanded(
             child: commentsAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, stack) => Center(child: Text('Error: $err')),
               data: (comments) {
                 if (comments.isEmpty) {
@@ -932,16 +1367,18 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                       const Divider(height: 12),
                   itemBuilder: (context, index) {
                     final comment = comments[index];
-                    final avatar =
-                        getAvatarPreset(comment.authorAvatarPreset);
+                    final avatar = getAvatarPreset(comment.authorAvatarPreset);
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         CircleAvatar(
                           radius: 16,
                           backgroundColor: avatar.primaryColor,
-                          child: Icon(avatar.icon,
-                              size: 16, color: Colors.white),
+                          child: Icon(
+                            avatar.icon,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -991,8 +1428,10 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                       hintText: 'Write a helpful academic answer or tip...',
                       counterText: '',
                       border: OutlineInputBorder(),
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
                   ),
                 ),

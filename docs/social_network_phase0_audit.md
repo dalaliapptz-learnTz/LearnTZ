@@ -2,6 +2,10 @@
 
 **Date:** 9 December 2026  
 **Status:** Design specification — implementation requires separate authorization.
+Phases 1–4 are implemented locally (see §7): server-authoritative challenge
+scoring, private viewer-scoped leaderboards, independent-learner session
+protection, moderation enforcement gaps closed, notification
+preferences/dedupe, and educational-resource sharing. Nothing deployed.
 
 > **Scope:** Inventory of all database objects, RPCs, RLS policies, and Flutter client surface
 > currently in the LearnTZ codebase. PRD Parts A–D compliance mapping and gap analysis.
@@ -316,3 +320,53 @@ location surface, plugin, permission, or code was added.
   picker seeds from it once per learner without clobbering in-progress edits.
   pgTAP Phase 1.1 suite extended to 76 assertions; widget test proves district
   + region preload.
+
+## 6. Phase 3 Implementation (2026-12-10)
+
+Phase 3 (feed architecture & safety) is implemented locally per
+`docs/social_network_phase3_audit.md` → `docs/social_network_phase3_implementation.md`.
+Migration `20261214000000_phase3_feed_architecture_safety.sql`: cursor feed
+v2 with scopes (replacing offset — gap #13 now ✅), hardened visibility
+(author status/suspension/bans/mutes), block/mute RPCs + lists, internal
+shares, report dedupe, scoped moderation v2 with restrictions/appeals/
+audit log, private `social-media` bucket with Edge-Function magic-byte
+verification, rate limits wired into all feed mutations (`P0429`), grant
+tightening. Flutter: cursor notifier + scroll pagination, scope chips,
+share/mute actions, signed-URL media, per-learner feed cache with
+revocation-on-refresh (#14 partially ✅: cache-only revalidation; queued
+
+## 7. Phase 4 Implementation (2026-12-10)
+
+Phase 4 (challenge integrity, leaderboard privacy, session protection,
+moderation enforcement, notification preferences/dedupe, resource sharing)
+is implemented locally per `docs/social_network_phase4_audit.md` →
+`docs/social_network_phase4_implementation.md`. Migration
+`20261215000000_phase4_challenge_leaderboard_safety.sql`: server-scored
+challenges (attempt tokens, idempotent submissions, `max_attempts` cap,
+answers never returned), viewer-scoped private leaderboards (own-row-only
+ids, no school names, country/region/district/school/class/subject/challenge
+scopes), `is_phase4_learner_actor` session gating with suspension session
+revocation, channel-message moderation routing fix (W10), preference-gated
+deduped notifications (safety types default ON), `share_lesson_resource`
+with recipient-gated feed payload. Flutter updated atomically (no client
+score, server questions, prefs UI, resource picker/card, hub tier chips +
+membership-request status + feed navigation). Evidence: pgTAP 61 files /
+1449 tests PASS, fresh-reset 4-suite re-run 148/148, Flutter 388/388 PASS,
+Deno media 7/7. Not deployed.
+
+**Addendum — answer-key lockdown (2026-12-10, migration
+`20261216000000_phase4_challenge_answer_lockdown.sql`).** Closes the
+Phase 4 residual: `authenticated` could read
+`academic_challenges.questions_payload` (incl. `correct_index`) directly via
+the `USING (true)` RLS policy + table SELECT grant. Answers now live only in
+the zero-grant server-only table `academic_challenge_questions`
+(backfilled, then the column dropped); the four challenge RPCs keep
+identical signatures/behavior (tokens, idempotency, caps, scoring, audit)
+and grade exclusively from the protected table; direct writes to
+`academic_challenges` revoked (RPC-only creation, preserved admin policy).
+pgTAP Phase 4 suite extended to 75 assertions covering direct denial,
+leakage, cross-country retrieval, grading, and key immutability. See
+implementation doc §4. Not deployed.
+
+mutations deferred). Evidence: pgTAP 60 files/1388 tests PASS, Deno 7/7,
+new Dart suite 11/11. Not deployed.

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../learners/learner_providers.dart';
+import '../social_models.dart';
 import '../social_providers.dart';
 
 class NotificationsCenterScreen extends ConsumerStatefulWidget {
@@ -52,9 +53,12 @@ class _NotificationsCenterScreenState
 
   @override
   Widget build(BuildContext context) {
+    final identity = ref.watch(activeSocialLearnerIdentityProvider);
     final activeLearner = ref.watch(activeLearnerProvider);
+    final learnerId = identity?.learnerId ?? activeLearner?.id;
+    final sessionToken = identity?.sessionToken;
 
-    if (activeLearner == null) {
+    if (learnerId == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Notifications')),
         body: const Center(
@@ -65,39 +69,81 @@ class _NotificationsCenterScreenState
 
     final notifsAsync = ref.watch(
       learnerNotificationsProvider((
-        learnerId: activeLearner.id,
+        learnerId: learnerId,
         unreadOnly: _unreadOnly,
+        sessionToken: sessionToken,
+      )),
+    );
+    final unreadCountAsync = ref.watch(
+      unreadNotificationCountProvider((
+        learnerId: learnerId,
+        sessionToken: sessionToken,
       )),
     );
 
+    void invalidateNotifications() {
+      ref.invalidate(
+        learnerNotificationsProvider((
+          learnerId: learnerId,
+          unreadOnly: _unreadOnly,
+          sessionToken: sessionToken,
+        )),
+      );
+      ref.invalidate(
+        unreadNotificationCountProvider((
+          learnerId: learnerId,
+          sessionToken: sessionToken,
+        )),
+      );
+    }
+
+    final isParentManaged = !(identity?.isSessionBased ?? false);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Learning & Social Notifications'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Flexible(child: Text('Notifications')),
+            const SizedBox(width: 8),
+            unreadCountAsync.when(
+              data: (count) => count > 0
+                  ? Badge(label: Text('$count'))
+                  : const SizedBox.shrink(),
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+            ),
+          ],
+        ),
         actions: [
+          if (isParentManaged)
+            IconButton(
+              tooltip: 'Notification preferences',
+              icon: const Icon(Icons.tune),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (ctx) =>
+                    _NotificationPreferencesSheet(learnerId: learnerId),
+              ),
+            ),
           IconButton(
             tooltip: 'Mark all as read',
             icon: const Icon(Icons.done_all),
             onPressed: () async {
               await ref
                   .read(socialRepositoryProvider)
-                  .markNotificationsRead(learnerId: activeLearner.id);
-              ref.invalidate(
-                learnerNotificationsProvider((
-                  learnerId: activeLearner.id,
-                  unreadOnly: _unreadOnly,
-                )),
-              );
+                  .markNotificationsRead(
+                    learnerId: learnerId,
+                    sessionToken: sessionToken,
+                  );
+              invalidateNotifications();
             },
           ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(
-              learnerNotificationsProvider((
-                learnerId: activeLearner.id,
-                unreadOnly: _unreadOnly,
-              )),
-            ),
+            onPressed: invalidateNotifications,
           ),
         ],
       ),
@@ -112,9 +158,26 @@ class _NotificationsCenterScreenState
                   selected: _unreadOnly,
                   onSelected: (val) => setState(() => _unreadOnly = val),
                 ),
+                const Spacer(),
+                unreadCountAsync.when(
+                  data: (count) => Text(
+                    '$count unread',
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
+                ),
               ],
             ),
           ),
+          if (!isParentManaged)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Notification settings are managed by your parent/guardian.',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+              ),
+            ),
           const Divider(height: 1),
           Expanded(
             child: notifsAsync.when(
@@ -200,15 +263,11 @@ class _NotificationsCenterScreenState
                             await ref
                                 .read(socialRepositoryProvider)
                                 .markNotificationsRead(
-                                  learnerId: activeLearner.id,
+                                  learnerId: learnerId,
                                   notificationIds: [notif.id],
+                                  sessionToken: sessionToken,
                                 );
-                            ref.invalidate(
-                              learnerNotificationsProvider((
-                                learnerId: activeLearner.id,
-                                unreadOnly: _unreadOnly,
-                              )),
-                            );
+                            invalidateNotifications();
                           }
                           if (notif.targetRoute != null && context.mounted) {
                             context.push(notif.targetRoute!);
@@ -223,6 +282,172 @@ class _NotificationsCenterScreenState
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Parent-managed notification preferences (Phase 4). Session-based
+/// learners never see this surface; the server also rejects preference
+/// updates from learner session tokens. Safety alerts default ON.
+class _NotificationPreferencesSheet extends ConsumerWidget {
+  final String learnerId;
+
+  const _NotificationPreferencesSheet({required this.learnerId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefsAsync = ref.watch(
+      socialNotificationPreferencesProvider((
+        learnerId: learnerId,
+        sessionToken: null,
+      )),
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(
+        top: 20,
+        left: 20,
+        right: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: prefsAsync.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (err, _) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Could not load notification settings: $err'),
+        ),
+        data: (prefs) => SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Notification Preferences',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Parent/guardian controlled. Safety alerts stay on by '
+                'default; everything else starts off until you enable it.',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              _PrefTile(
+                title: 'Reactions to my posts',
+                subtitle: 'When a classmate reacts to a post',
+                value: prefs.reactionReceived,
+                onChanged: (v) => _update(ref, prefs, reactionReceived: v),
+              ),
+              _PrefTile(
+                title: 'Comments on my posts',
+                subtitle: 'New replies in discussions you joined',
+                value: prefs.commentReceived,
+                onChanged: (v) => _update(ref, prefs, commentReceived: v),
+              ),
+              _PrefTile(
+                title: 'Mentions',
+                subtitle: 'When a classmate mentions you',
+                value: prefs.mention,
+                onChanged: (v) => _update(ref, prefs, mention: v),
+              ),
+              _PrefTile(
+                title: 'New challenges',
+                subtitle: 'When a new academic challenge opens',
+                value: prefs.challengeAvailable,
+                onChanged: (v) => _update(ref, prefs, challengeAvailable: v),
+              ),
+              _PrefTile(
+                title: 'Badges earned',
+                subtitle: 'When your learner earns a badge',
+                value: prefs.badgeAwarded,
+                onChanged: (v) => _update(ref, prefs, badgeAwarded: v),
+              ),
+              _PrefTile(
+                title: 'Community announcements',
+                subtitle: 'News from communities your learner joined',
+                value: prefs.communityAnnouncement,
+                onChanged: (v) => _update(ref, prefs, communityAnnouncement: v),
+              ),
+              _PrefTile(
+                title: 'Moderation alerts',
+                subtitle: 'Safety outcomes affecting your learner',
+                value: prefs.moderationAlert,
+                onChanged: (v) => _update(ref, prefs, moderationAlert: v),
+              ),
+              _PrefTile(
+                title: 'Community governance alerts',
+                subtitle: 'Membership and role changes',
+                value: prefs.communityGovernanceAlert,
+                onChanged: (v) =>
+                    _update(ref, prefs, communityGovernanceAlert: v),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _update(
+    WidgetRef ref,
+    SocialNotificationPreferences prefs, {
+    bool? reactionReceived,
+    bool? commentReceived,
+    bool? mention,
+    bool? challengeAvailable,
+    bool? badgeAwarded,
+    bool? communityAnnouncement,
+    bool? moderationAlert,
+    bool? communityGovernanceAlert,
+  }) async {
+    await ref
+        .read(socialRepositoryProvider)
+        .updateNotificationPreferences(
+          learnerId: prefs.learnerId,
+          reactionReceived: reactionReceived,
+          commentReceived: commentReceived,
+          mention: mention,
+          challengeAvailable: challengeAvailable,
+          badgeAwarded: badgeAwarded,
+          communityAnnouncement: communityAnnouncement,
+          moderationAlert: moderationAlert,
+          communityGovernanceAlert: communityGovernanceAlert,
+        );
+    ref.invalidate(
+      socialNotificationPreferencesProvider((
+        learnerId: prefs.learnerId,
+        sessionToken: null,
+      )),
+    );
+  }
+}
+
+class _PrefTile extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _PrefTile({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      subtitle: Text(subtitle),
+      value: value,
+      onChanged: onChanged,
     );
   }
 }

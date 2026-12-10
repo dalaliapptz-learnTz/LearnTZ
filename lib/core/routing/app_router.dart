@@ -221,9 +221,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (isChildMode && !isSignedIn) {
+        // Phase 4: session learners may use own-data social surfaces
+        // (feed, challenges, own notifications) — the RPCs authorize the
+        // session server-side; parent-only surfaces stay blocked below.
         if (isSocialRoute &&
             path != AppRoutes.socialProfile &&
-            path != AppRoutes.communityFeed) {
+            path != AppRoutes.communityFeed &&
+            path != AppRoutes.challenges &&
+            path != AppRoutes.notifications) {
           return AppRoutes.learnerDashboard;
         }
         final isParentAdminRoute =
@@ -629,7 +634,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.communityFeed,
-            builder: (context, state) => const CommunityFeedScreen(),
+            builder: (context, state) => CommunityFeedScreen(
+              communityId: state.uri.queryParameters['communityId'],
+            ),
           ),
           GoRoute(
             path: AppRoutes.communities,

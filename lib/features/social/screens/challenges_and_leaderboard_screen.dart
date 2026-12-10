@@ -31,9 +31,12 @@ class _ChallengesAndLeaderboardScreenState
 
   @override
   Widget build(BuildContext context) {
+    final identity = ref.watch(activeSocialLearnerIdentityProvider);
     final activeLearner = ref.watch(activeLearnerProvider);
+    final learnerId = identity?.learnerId ?? activeLearner?.id;
+    final sessionToken = identity?.sessionToken;
 
-    if (activeLearner == null) {
+    if (learnerId == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Challenges & Leaderboards')),
         body: const Center(
@@ -41,6 +44,16 @@ class _ChallengesAndLeaderboardScreenState
         ),
       );
     }
+
+    LeaderboardArgs leaderboardArgs(String scope, String? scopeId) => (
+      viewerLearnerId: learnerId,
+      scope: scope,
+      scopeId: scopeId,
+      limit: 25,
+      sessionToken: sessionToken,
+      subjectId: null,
+      challengeId: null,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -57,12 +70,17 @@ class _ChallengesAndLeaderboardScreenState
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              ref.invalidate(activeChallengesProvider(activeLearner.id));
-              ref.invalidate(communityLeaderboardProvider((
-                scope: 'national',
-                scopeId: activeLearner.countryCode,
-                limit: 25,
-              )));
+              ref.invalidate(
+                activeChallengesProvider((
+                  learnerId: learnerId,
+                  sessionToken: sessionToken,
+                )),
+              );
+              ref.invalidate(
+                communityLeaderboardProvider(
+                  leaderboardArgs('country', activeLearner?.countryCode),
+                ),
+              );
             },
           ),
         ],
@@ -70,11 +88,13 @@ class _ChallengesAndLeaderboardScreenState
       body: TabBarView(
         controller: _tabController,
         children: [
-          _ChallengesTab(learnerId: activeLearner.id),
+          _ChallengesTab(learnerId: learnerId, sessionToken: sessionToken),
           _LeaderboardTab(
-            countryCode: activeLearner.countryCode,
-            schoolId: activeLearner.schoolId,
-            gradeId: activeLearner.gradeId,
+            viewerLearnerId: learnerId,
+            sessionToken: sessionToken,
+            countryCode: activeLearner?.countryCode,
+            schoolId: activeLearner?.schoolId,
+            gradeId: activeLearner?.gradeId,
           ),
         ],
       ),
@@ -84,8 +104,9 @@ class _ChallengesAndLeaderboardScreenState
 
 class _ChallengesTab extends ConsumerWidget {
   final String learnerId;
+  final String? sessionToken;
 
-  const _ChallengesTab({required this.learnerId});
+  const _ChallengesTab({required this.learnerId, this.sessionToken});
 
   String _formatType(String type) {
     switch (type) {
@@ -104,7 +125,12 @@ class _ChallengesTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final challengesAsync = ref.watch(activeChallengesProvider(learnerId));
+    final challengesAsync = ref.watch(
+      activeChallengesProvider((
+        learnerId: learnerId,
+        sessionToken: sessionToken,
+      )),
+    );
 
     return challengesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -112,7 +138,9 @@ class _ChallengesTab extends ConsumerWidget {
       data: (challenges) {
         if (challenges.isEmpty) {
           return const Center(
-            child: Text('No active competitions at the moment. Check back soon!'),
+            child: Text(
+              'No active competitions at the moment. Check back soon!',
+            ),
           );
         }
 
@@ -127,7 +155,8 @@ class _ChallengesTab extends ConsumerWidget {
             return Card(
               elevation: 2,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
@@ -137,7 +166,9 @@ class _ChallengesTab extends ConsumerWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.amber.shade100,
                             borderRadius: BorderRadius.circular(8),
@@ -154,13 +185,18 @@ class _ChallengesTab extends ConsumerWidget {
                         const Spacer(),
                         Row(
                           children: [
-                            const Icon(Icons.star_rounded,
-                                color: Colors.amber, size: 20),
+                            const Icon(
+                              Icons.star_rounded,
+                              color: Colors.amber,
+                              size: 20,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               '+${challenge.rewardPoints} pts',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 13),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -170,20 +206,26 @@ class _ChallengesTab extends ConsumerWidget {
                     Text(
                       challenge.title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       challenge.description,
-                      style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 14,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Row(
                       children: [
                         if (hasCompleted) ...[
-                          Icon(Icons.check_circle,
-                              color: Colors.green.shade600, size: 20),
+                          Icon(
+                            Icons.check_circle,
+                            color: Colors.green.shade600,
+                            size: 20,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             'Completed (Score: ${challenge.learnerScore}%)',
@@ -193,19 +235,31 @@ class _ChallengesTab extends ConsumerWidget {
                             ),
                           ),
                         ] else ...[
-                          Icon(Icons.timer_outlined,
-                              color: Colors.grey.shade600, size: 18),
+                          Icon(
+                            Icons.timer_outlined,
+                            color: Colors.grey.shade600,
+                            size: 18,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '${challenge.totalQuestions} questions',
                             style: TextStyle(
-                                color: Colors.grey.shade600, fontSize: 13),
+                              color: Colors.grey.shade600,
+                              fontSize: 13,
+                            ),
                           ),
                         ],
                         const Spacer(),
                         FilledButton(
-                          onPressed: () => _startChallenge(context, ref, challenge),
-                          child: Text(hasCompleted ? 'Try Again' : 'Enter Challenge'),
+                          onPressed: () =>
+                              _startChallenge(context, ref, challenge),
+                          child: Text(
+                            !challenge.canAttemptScored
+                                ? 'Practice Again'
+                                : hasCompleted
+                                ? 'Try Again'
+                                : 'Enter Challenge',
+                          ),
                         ),
                       ],
                     ),
@@ -229,12 +283,18 @@ class _ChallengesTab extends ConsumerWidget {
       builder: (ctx) => _ChallengeRunnerDialog(
         challenge: challenge,
         learnerId: learnerId,
+        sessionToken: sessionToken,
         onCompleted: () {
-          ref.invalidate(activeChallengesProvider(learnerId));
+          ref.invalidate(
+            activeChallengesProvider((
+              learnerId: learnerId,
+              sessionToken: sessionToken,
+            )),
+          );
           ref.invalidate(
             learnerSocialProfileProvider((
               learnerId: learnerId,
-              sessionToken: null,
+              sessionToken: sessionToken,
             )),
           );
         },
@@ -243,61 +303,76 @@ class _ChallengesTab extends ConsumerWidget {
   }
 }
 
-class _ChallengeRunnerDialog extends StatefulWidget {
+/// Phase 4 runner: questions and grading are server-authoritative. The
+/// server issues questions without answers plus a single-use attempt token;
+/// the client submits chosen option indexes with a stable idempotency key
+/// (generated once per attempt, reused on retry) and displays the server
+/// score. No client-side scoring or answer keys anywhere.
+class _ChallengeRunnerDialog extends ConsumerStatefulWidget {
   final AcademicChallenge challenge;
   final String learnerId;
+  final String? sessionToken;
   final VoidCallback onCompleted;
 
   const _ChallengeRunnerDialog({
     required this.challenge,
     required this.learnerId,
+    this.sessionToken,
     required this.onCompleted,
   });
 
   @override
-  State<_ChallengeRunnerDialog> createState() => _ChallengeRunnerDialogState();
+  ConsumerState<_ChallengeRunnerDialog> createState() =>
+      _ChallengeRunnerDialogState();
 }
 
-class _ChallengeRunnerDialogState extends State<_ChallengeRunnerDialog> {
+class _ChallengeRunnerDialogState
+    extends ConsumerState<_ChallengeRunnerDialog> {
+  List<ChallengeQuestion> _questions = const [];
+  String? _attemptToken;
+  String? _startError;
+  bool _isLoading = true;
   int _currentQuestionIndex = 0;
   final List<int> _selectedAnswers = [];
   late DateTime _startTime;
   bool _isSubmitting = false;
 
-  // Sample mental math rapid questions
-  final List<({String question, List<String> options, int correctIndex})>
-      _questions = [
-    (
-      question: 'What is 15 * 8?',
-      options: ['100', '120', '140', '110'],
-      correctIndex: 1
-    ),
-    (
-      question: 'What is 144 / 12?',
-      options: ['10', '11', '12', '14'],
-      correctIndex: 2
-    ),
-    (
-      question: 'What is 45 + 55?',
-      options: ['90', '95', '100', '105'],
-      correctIndex: 2
-    ),
-    (
-      question: 'What is 7 * 9?',
-      options: ['56', '63', '64', '72'],
-      correctIndex: 1
-    ),
-    (
-      question: 'What is the square root of 81?',
-      options: ['7', '8', '9', '10'],
-      correctIndex: 2
-    ),
-  ];
+  /// Stable per-attempt idempotency key (regenerated only on a fresh entry).
+  late final String _idempotencyKey =
+      '${widget.challenge.id}:${widget.learnerId}:${DateTime.now().microsecondsSinceEpoch}';
 
   @override
   void initState() {
     super.initState();
     _startTime = DateTime.now();
+    _loadQuestions();
+  }
+
+  Future<void> _loadQuestions() async {
+    try {
+      final result = await ref
+          .read(socialRepositoryProvider)
+          .participateInChallenge(
+            challengeId: widget.challenge.id,
+            learnerId: widget.learnerId,
+            sessionToken: widget.sessionToken,
+          );
+      if (!mounted) return;
+      setState(() {
+        _attemptToken = result.attemptToken;
+        _questions = result.questions;
+        _isLoading = false;
+        if (_questions.isEmpty) {
+          _startError = 'No questions are available for this challenge yet.';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _startError = 'Could not start this challenge. Please try again.';
+      });
+    }
   }
 
   Future<void> _handleAnswer(int optionIndex) async {
@@ -305,94 +380,128 @@ class _ChallengeRunnerDialogState extends State<_ChallengeRunnerDialog> {
 
     if (_currentQuestionIndex + 1 < _questions.length) {
       setState(() => _currentQuestionIndex++);
-    } else {
-      // Calculate score
-      setState(() => _isSubmitting = true);
-      int correctCount = 0;
-      for (int i = 0; i < _questions.length; i++) {
-        if (_selectedAnswers[i] == _questions[i].correctIndex) {
-          correctCount++;
-        }
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final timeSpent = DateTime.now().difference(_startTime).inSeconds;
+    final repo = ref.read(socialRepositoryProvider);
+
+    try {
+      final result = await repo.submitChallengeAttempt(
+        challengeId: widget.challenge.id,
+        learnerId: widget.learnerId,
+        answers: List<int>.from(_selectedAnswers),
+        timeSpentSeconds: timeSpent,
+        attemptToken: _attemptToken ?? '',
+        idempotencyKey: _idempotencyKey,
+        sessionToken: widget.sessionToken,
+      );
+
+      if (mounted) {
+        Navigator.pop(context);
+        widget.onCompleted();
+        _showResultDialog(result);
       }
-      final scorePercent = ((correctCount / _questions.length) * 100).round();
-      final timeSpent = DateTime.now().difference(_startTime).inSeconds;
-
-      final container = ProviderScope.containerOf(context, listen: false);
-      final repo = container.read(socialRepositoryProvider);
-
-      try {
-        final result = await repo.submitChallengeAttempt(
-          challengeId: widget.challenge.id,
-          learnerId: widget.learnerId,
-          score: scorePercent,
-          timeSpentSeconds: timeSpent,
-          answers: _selectedAnswers,
-        );
-
-        if (mounted) {
-          Navigator.pop(context);
-          widget.onCompleted();
-
-          final earnedPoints = result['earned_points'] ?? 0;
-          final awardedBadge = result['awarded_badge'];
-
-          showDialog(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('🎉 Challenge Completed!'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Your Score: $scorePercent%',
-                      style: const TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text('Points Earned: +$earnedPoints pts'),
-                  if (awardedBadge != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.amber.shade300),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.military_tech, color: Colors.amber),
-                          const SizedBox(width: 8),
-                          Text('Badge Awarded: $awardedBadge',
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Great!'),
-                ),
-              ],
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to submit: $e')),
-          );
-        }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to submit: $e')));
       }
     }
   }
 
+  void _showResultDialog(Map<String, dynamic> result) {
+    final serverScore = (result['score'] as num?)?.toInt() ?? 0;
+    final earnedPoints = result['earned_points'] ?? 0;
+    final awardedBadge = result['awarded_badge'];
+    final scoredAttempt = result['scored_attempt'] as bool? ?? true;
+    final replayed = result['idempotent_replay'] as bool? ?? false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('🎉 Challenge Completed!'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Your Score: $serverScore%',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            if (scoredAttempt)
+              Text('Points Earned: +$earnedPoints pts')
+            else
+              const Text(
+                'Practice attempt — scored attempts are complete, '
+                'so no points were awarded.',
+              ),
+            if (replayed) const Text('This submission was already recorded.'),
+            if (awardedBadge != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber.shade300),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.military_tech, color: Colors.amber),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Badge Awarded: $awardedBadge',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Great!'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Loading challenge questions...'),
+          ],
+        ),
+      );
+    }
+
+    if (_startError != null || _questions.isEmpty) {
+      return AlertDialog(
+        title: Text(widget.challenge.title),
+        content: Text(_startError ?? 'No questions available.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      );
+    }
+
     if (_isSubmitting) {
       return const AlertDialog(
         content: Column(
@@ -426,7 +535,7 @@ class _ChallengeRunnerDialogState extends State<_ChallengeRunnerDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              currentQ.question,
+              currentQ.prompt,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
@@ -460,12 +569,16 @@ class _ChallengeRunnerDialogState extends State<_ChallengeRunnerDialog> {
 }
 
 class _LeaderboardTab extends ConsumerStatefulWidget {
-  final String countryCode;
+  final String viewerLearnerId;
+  final String? sessionToken;
+  final String? countryCode;
   final String? schoolId;
   final String? gradeId;
 
   const _LeaderboardTab({
-    required this.countryCode,
+    required this.viewerLearnerId,
+    this.sessionToken,
+    this.countryCode,
     this.schoolId,
     this.gradeId,
   });
@@ -475,48 +588,60 @@ class _LeaderboardTab extends ConsumerStatefulWidget {
 }
 
 class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
-  String _selectedScope = 'national';
+  String _selectedScope = 'country';
 
   @override
   Widget build(BuildContext context) {
-    final scopeId = _selectedScope == 'national'
-        ? widget.countryCode
-        : (_selectedScope == 'school'
-            ? (widget.schoolId ?? widget.countryCode)
-            : (widget.gradeId ?? widget.countryCode));
+    final scopeId = switch (_selectedScope) {
+      'country' => widget.countryCode,
+      'school' => widget.schoolId,
+      'class' => widget.gradeId,
+      _ => null,
+    };
+    final isChallengeScope = _selectedScope == 'challenge';
 
-    final leaderboardAsync = ref.watch(communityLeaderboardProvider((
-      scope: _selectedScope,
-      scopeId: scopeId,
-      limit: 25,
-    )));
+    final leaderboardAsync = ref.watch(
+      communityLeaderboardProvider((
+        viewerLearnerId: widget.viewerLearnerId,
+        scope: _selectedScope,
+        scopeId: scopeId,
+        limit: 25,
+        sessionToken: widget.sessionToken,
+        subjectId: null,
+        challengeId: null,
+      )),
+    );
 
     return Column(
       children: [
         // Scope Selector
         Padding(
           padding: const EdgeInsets.all(16),
-          child: SegmentedButton<String>(
-            segments: [
-              ButtonSegment(
-                value: 'national',
-                label: Text('${widget.countryCode} National 🇹🇿'),
-              ),
-              if (widget.schoolId != null)
-                const ButtonSegment(
-                  value: 'school',
-                  label: Text('School 🏫'),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<String>(
+              segments: [
+                ButtonSegment(
+                  value: 'country',
+                  label: Text(
+                    widget.countryCode == null
+                        ? 'Country 🌍'
+                        : '${widget.countryCode} Country 🌍',
+                  ),
                 ),
-              if (widget.gradeId != null)
-                const ButtonSegment(
-                  value: 'class',
-                  label: Text('Class 📚'),
-                ),
-            ],
-            selected: {_selectedScope},
-            onSelectionChanged: (val) {
-              setState(() => _selectedScope = val.first);
-            },
+                if (widget.schoolId != null)
+                  const ButtonSegment(
+                    value: 'school',
+                    label: Text('School 🏫'),
+                  ),
+                if (widget.gradeId != null)
+                  const ButtonSegment(value: 'class', label: Text('Class 📚')),
+              ],
+              selected: {_selectedScope},
+              onSelectionChanged: (val) {
+                setState(() => _selectedScope = val.first);
+              },
+            ),
           ),
         ),
         const Divider(height: 1),
@@ -542,6 +667,7 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
                   final entry = entries[index];
                   final avatar = getAvatarPreset(entry.avatarPreset);
                   final isTop3 = entry.rank <= 3;
+                  final isSelf = entry.isSelf;
 
                   Color rankColor = Colors.grey.shade700;
                   if (entry.rank == 1) rankColor = Colors.amber.shade700;
@@ -549,16 +675,21 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
                   if (entry.rank == 3) rankColor = Colors.brown;
 
                   return Card(
-                    elevation: isTop3 ? 2 : 1,
+                    elevation: isTop3 || isSelf ? 2 : 1,
+                    color: isSelf ? Colors.blue.shade50 : null,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: isTop3
+                      side: isSelf
+                          ? BorderSide(color: Colors.blue.shade300)
+                          : isTop3
                           ? BorderSide(color: rankColor.withValues(alpha: 0.5))
                           : BorderSide.none,
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       child: Row(
                         children: [
                           Container(
@@ -577,8 +708,11 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
                           CircleAvatar(
                             radius: 20,
                             backgroundColor: avatar.primaryColor,
-                            child: Icon(avatar.icon,
-                                size: 20, color: Colors.white),
+                            child: Icon(
+                              avatar.icon,
+                              size: 20,
+                              color: Colors.white,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -586,15 +720,19 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  entry.displayName,
+                                  isSelf
+                                      ? '${entry.displayName} (You)'
+                                      : entry.displayName,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 15,
                                   ),
                                 ),
-                                if (entry.schoolName != null)
+                                // Phase 4: server never sends school names;
+                                // grade name shown only when present.
+                                if (entry.gradeName != null)
                                   Text(
-                                    entry.schoolName!,
+                                    entry.gradeName!,
                                     style: TextStyle(
                                       color: Colors.grey.shade600,
                                       fontSize: 12,
@@ -608,11 +746,16 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.star_rounded,
-                                      color: Colors.amber, size: 18),
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    color: Colors.amber,
+                                    size: 18,
+                                  ),
                                   const SizedBox(width: 2),
                                   Text(
-                                    '${entry.points} pts',
+                                    isChallengeScope
+                                        ? '${entry.verifiedScore} pts'
+                                        : '${entry.points} pts',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
@@ -623,8 +766,11 @@ class _LeaderboardTabState extends ConsumerState<_LeaderboardTab> {
                               if (entry.badgesCount > 0)
                                 Row(
                                   children: [
-                                    const Icon(Icons.military_tech,
-                                        color: Colors.indigo, size: 14),
+                                    const Icon(
+                                      Icons.military_tech,
+                                      color: Colors.indigo,
+                                      size: 14,
+                                    ),
                                     const SizedBox(width: 2),
                                     Text(
                                       '${entry.badgesCount} badges',

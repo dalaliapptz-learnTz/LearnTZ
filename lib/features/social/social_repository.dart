@@ -1,11 +1,45 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'social_models.dart';
 
 class SocialRepository {
-  final SupabaseClient _supabase;
+  final SupabaseClient? _supabaseOrNull;
 
-  SocialRepository({SupabaseClient? supabase})
-    : _supabase = supabase ?? Supabase.instance.client;
+  /// Live client (must be initialized via Supabase.initialize first).
+  SupabaseClient get _supabase => _supabaseOrNull ?? Supabase.instance.client;
+
+  SocialRepository({SupabaseClient? supabase}) : _supabaseOrNull = supabase;
+
+  /// Test double constructor: subclasses override RPC methods and never
+  /// touch the client.
+  SocialRepository.uninitialized() : _supabaseOrNull = null;
+
+  /// Rate-limit-aware RPC wrapper: maps SQLSTATE P0429 (and legacy
+  /// `42501` + "Rate limit exceeded" messages) to
+  /// [SocialRateLimitedException] without leaking server internals.
+  Future<dynamic> _guardedRpc(
+    String name, {
+    Map<String, dynamic> params = const {},
+    required String action,
+  }) async {
+    try {
+      return await _supabase.rpc(name, params: params);
+    } on PostgrestException catch (e) {
+      final code = e.code ?? '';
+      final message = e.message;
+      if (code == 'P0429' || message.startsWith('Rate limit exceeded')) {
+        final retry = int.tryParse(
+          RegExp(r'retry_after=(\d+)').firstMatch(message)?.group(1) ?? '',
+        );
+        throw SocialRateLimitedException(
+          action,
+          retryAfter: retry == null ? null : Duration(seconds: retry),
+        );
+      }
+      rethrow;
+    }
+  }
 
   /// Retrieves or auto-provisions the learner's social profile.
   Future<LearnerSocialProfile> getOrCreateProfile(
@@ -124,6 +158,264 @@ class SocialRepository {
     throw StateError('Invalid response when fetching social feed: $response');
   }
 
+  /// Phase 3 cursor feed: [scope] ∈ for_you|following|community|school|country.
+  Future<SocialFeedPage> getSocialFeedPage({
+    required String viewerLearnerId,
+    String scope = 'for_you',
+    String? postType,
+    String? subjectId,
+    String? communityId,
+    SocialFeedCursor? cursor,
+    int limit = 20,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_social_feed_v2',
+      params: {
+        'p_viewer_learner_id': viewerLearnerId,
+        'p_scope': scope,
+        'p_post_type': ?postType,
+        'p_subject_id': ?subjectId,
+        'p_community_id': ?communityId,
+        'p_cursor_created_at': ?cursor?.createdAt.toUtc().toIso8601String(),
+        'p_cursor_id': ?cursor?.id,
+        'p_limit': limit,
+        'p_session_token': sessionToken,
+      },
+    );
+    if (response is Map<String, dynamic>) {
+      return SocialFeedPage.fromJson(response);
+    }
+    if (response is Map) {
+      return SocialFeedPage.fromJson(Map<String, dynamic>.from(response));
+    }
+    throw StateError('Invalid response when fetching feed page: $response');
+  }
+
+  /// Unblocks a learner previously blocked by [blockerLearnerId].
+  Future<bool> unblockLearner({
+    required String blockerLearnerId,
+    required String blockedLearnerId,
+  }) async {
+    final response = await _supabase.rpc(
+      'unblock_learner',
+      params: {
+        'p_blocker_learner_id': blockerLearnerId,
+        'p_blocked_learner_id': blockedLearnerId,
+      },
+    );
+    return response as bool? ?? false;
+  }
+
+  /// Lists learners blocked by [learnerId] (blocker-owned view).
+  Future<List<RelationshipSummary>> getBlockedLearners(String learnerId) async {
+    final response = await _supabase.rpc(
+      'get_blocked_learners',
+      params: {'p_learner_id': learnerId},
+    );
+    if (response is List) {
+      return response
+          .map(
+            (e) => RelationshipSummary.fromJson(
+              Map<String, dynamic>.from(e as Map),
+              idKey: 'blocked_learner_id',
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Mutes a learner (viewer-local filter; author is not notified).
+  Future<bool> muteLearner({
+    required String muterLearnerId,
+    required String mutedLearnerId,
+    String? reason,
+  }) async {
+    final response = await _supabase.rpc(
+      'mute_learner',
+      params: {
+        'p_muter_learner_id': muterLearnerId,
+        'p_muted_learner_id': mutedLearnerId,
+        'p_reason': ?reason,
+      },
+    );
+    return response as bool? ?? false;
+  }
+
+  Future<bool> unmuteLearner({
+    required String muterLearnerId,
+    required String mutedLearnerId,
+  }) async {
+    final response = await _supabase.rpc(
+      'unmute_learner',
+      params: {
+        'p_muter_learner_id': muterLearnerId,
+        'p_muted_learner_id': mutedLearnerId,
+      },
+    );
+    return response as bool? ?? false;
+  }
+
+  Future<List<RelationshipSummary>> getMutedLearners(String learnerId) async {
+    final response = await _supabase.rpc(
+      'get_muted_learners',
+      params: {'p_learner_id': learnerId},
+    );
+    if (response is List) {
+      return response
+          .map(
+            (e) => RelationshipSummary.fromJson(
+              Map<String, dynamic>.from(e as Map),
+              idKey: 'muted_learner_id',
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<bool> muteCommunity({
+    required String learnerId,
+    required String communityId,
+  }) async {
+    final response = await _supabase.rpc(
+      'mute_community',
+      params: {'p_learner_id': learnerId, 'p_community_id': communityId},
+    );
+    return response as bool? ?? false;
+  }
+
+  Future<bool> unmuteCommunity({
+    required String learnerId,
+    required String communityId,
+  }) async {
+    final response = await _supabase.rpc(
+      'unmute_community',
+      params: {'p_learner_id': learnerId, 'p_community_id': communityId},
+    );
+    return response as bool? ?? false;
+  }
+
+  /// Toggles an internal share of a visible post.
+  Future<Map<String, dynamic>> sharePost({
+    required String postId,
+    required String learnerId,
+  }) async {
+    final response = await _guardedRpc(
+      'share_post',
+      params: {'p_post_id': postId, 'p_learner_id': learnerId},
+      action: 'post_share',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'shared', 'post_id': postId};
+  }
+
+  /// Submits a moderation appeal for a resolved-with-action report.
+  Future<Map<String, dynamic>> submitModerationAppeal({
+    required String reportId,
+    required String learnerId,
+    required String grounds,
+  }) async {
+    final response = await _supabase.rpc(
+      'submit_moderation_appeal',
+      params: {
+        'p_report_id': reportId,
+        'p_learner_id': learnerId,
+        'p_grounds': grounds,
+      },
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'report_id': reportId};
+  }
+
+  /// Phase 3 scoped moderation review (staff or in-scope community manager).
+  Future<Map<String, dynamic>> reviewModerationReportV2({
+    required String reportId,
+    required String action,
+    String? notes,
+    int? expiresDays,
+  }) async {
+    final response = await _supabase.rpc(
+      'review_moderation_report_v2',
+      params: {
+        'p_report_id': reportId,
+        'p_action': action,
+        'p_notes': ?notes,
+        'p_expires_days': ?expiresDays,
+      },
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action_taken': action};
+  }
+
+  /// Prepares a media upload: returns the server-minted storage path.
+  Future<Map<String, dynamic>> prepareSocialMediaUpload({
+    required String learnerId,
+    required String declaredMime,
+  }) async {
+    final response = await _guardedRpc(
+      'prepare_social_media_upload',
+      params: {'p_learner_id': learnerId, 'p_declared_mime': declaredMime},
+      action: 'media_prepare',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid prepare media response: $response');
+  }
+
+  /// Uploads bytes to the prepared path, then asks the edge verifier to
+  /// sniff/approve. Returns the verifier status map.
+  Future<Map<String, dynamic>> uploadAndVerifySocialMedia({
+    required String learnerId,
+    required List<int> bytes,
+    required String declaredMime,
+  }) async {
+    final prepared = await prepareSocialMediaUpload(
+      learnerId: learnerId,
+      declaredMime: declaredMime,
+    );
+    final path = prepared['storage_path'] as String?;
+    if (path == null) {
+      throw StateError('Media preparation did not return a storage path');
+    }
+    await _supabase.storage
+        .from('social-media')
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: const FileOptions(upsert: false),
+        );
+    final verified = await _supabase.functions.invoke(
+      'verify-social-media',
+      body: {'storage_path': path, 'declared_mime': declaredMime},
+    );
+    final data = verified.data;
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw StateError('Invalid media verification response: $data');
+  }
+
+  /// Attaches an approved media item to the author's own post.
+  Future<bool> attachMediaToPost({
+    required String postId,
+    required String learnerId,
+    required String mediaId,
+  }) async {
+    final response = await _supabase.rpc(
+      'attach_media_to_post',
+      params: {
+        'p_post_id': postId,
+        'p_learner_id': learnerId,
+        'p_media_id': mediaId,
+      },
+    );
+    return response as bool? ?? false;
+  }
+
   /// Creates a structured educational post (question, concept explanation, tip).
   Future<SocialPost> createPost({
     required String authorLearnerId,
@@ -133,8 +425,9 @@ class SocialRepository {
     String? subjectId,
     String? topicId,
     List<String> tags = const [],
+    String? communityId,
   }) async {
-    final response = await _supabase.rpc(
+    final response = await _guardedRpc(
       'create_social_post',
       params: {
         'p_author_learner_id': authorLearnerId,
@@ -144,7 +437,9 @@ class SocialRepository {
         'p_subject_id': ?subjectId,
         'p_topic_id': ?topicId,
         'p_tags': tags,
+        'p_community_id': ?communityId,
       },
+      action: 'post_create',
     );
 
     if (response is Map<String, dynamic>) {
@@ -428,11 +723,321 @@ class SocialRepository {
     );
   }
 
-  /// Fetches active academic challenges and competitions for a learner.
-  Future<List<AcademicChallenge>> getActiveChallenges(String learnerId) async {
+  // --------------------------------------------------------------------------
+  // Phase 2: Community governance and safety
+  // --------------------------------------------------------------------------
+
+  /// Fetches active community rules (Phase 2).
+  Future<List<CommunityRule>> getCommunityRules({
+    required String communityId,
+    required String learnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_community_rules',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) =>
+                CommunityRule.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Creates or updates a community rule (managers only, Phase 2).
+  Future<CommunityRule> upsertCommunityRule({
+    required String communityId,
+    required String learnerId,
+    required String ruleKey,
+    required String title,
+    String? description,
+    int sortOrder = 0,
+  }) async {
+    final response = await _supabase.rpc(
+      'upsert_community_rule',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_rule_key': ruleKey,
+        'p_title': title,
+        'p_description': ?description,
+        'p_sort_order': sortOrder,
+      },
+    );
+
+    if (response is Map<String, dynamic>) {
+      return CommunityRule.fromJson(response);
+    } else if (response is Map) {
+      return CommunityRule.fromJson(Map<String, dynamic>.from(response));
+    }
+    throw StateError('Invalid response when saving community rule: $response');
+  }
+
+  /// Deletes a community rule (managers only, Phase 2).
+  Future<bool> deleteCommunityRule({
+    required String communityId,
+    required String learnerId,
+    required String ruleKey,
+  }) async {
+    final response = await _supabase.rpc(
+      'delete_community_rule',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_rule_key': ruleKey,
+      },
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// Fetches the pending membership request queue (managers only, Phase 2).
+  Future<List<MembershipRequestItem>> getCommunityMembershipRequests({
+    required String communityId,
+    required String learnerId,
+    String status = 'pending',
+    int limit = 50,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_community_membership_requests',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_status': status,
+        'p_limit': limit,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) => MembershipRequestItem.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Approves or rejects a membership request (managers only, Phase 2).
+  Future<bool> reviewCommunityMembershipRequest({
+    required String requestId,
+    required String decision, // 'approve' | 'reject'
+  }) async {
+    final response = await _supabase.rpc(
+      'review_community_membership_request',
+      params: {'p_request_id': requestId, 'p_decision': decision},
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// Fetches the community member roster (Phase 2).
+  Future<List<CommunityMember>> getCommunityMembers({
+    required String communityId,
+    required String learnerId,
+    String? sessionToken,
+    int limit = 500,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_community_members',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+        'p_limit': limit,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) => CommunityMember.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Removes a member (managers only, Phase 2; audited server-side).
+  Future<bool> removeCommunityMember({
+    required String communityId,
+    required String learnerId,
+  }) async {
+    final response = await _supabase.rpc(
+      'remove_community_member',
+      params: {'p_community_id': communityId, 'p_learner_id': learnerId},
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// Bans a member (managers only, Phase 2; audited server-side).
+  Future<bool> banCommunityMember({
+    required String communityId,
+    required String learnerId,
+    String? reason,
+    DateTime? expiresAt,
+  }) async {
+    final response = await _supabase.rpc(
+      'ban_community_member',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_reason': ?reason,
+        'p_expires_at': ?expiresAt?.toIso8601String(),
+      },
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// Lifts a community ban (managers only, Phase 2; audited server-side).
+  Future<bool> unbanCommunityMember({
+    required String communityId,
+    required String learnerId,
+  }) async {
+    final response = await _supabase.rpc(
+      'unban_community_member',
+      params: {'p_community_id': communityId, 'p_learner_id': learnerId},
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// Changes community visibility (managers only, Phase 2).
+  Future<bool> setCommunityVisibility({
+    required String communityId,
+    required String learnerId,
+    required String visibility,
+  }) async {
+    final response = await _supabase.rpc(
+      'set_community_visibility',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_visibility': visibility,
+      },
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// Moderates a channel message (managers only, Phase 2).
+  Future<bool> moderateChannelMessage({
+    required String communityId,
+    required String learnerId,
+    required String messageId,
+    required String action, // 'hide' | 'unhide' | 'pin' | 'unpin'
+    String? reason,
+  }) async {
+    final response = await _supabase.rpc(
+      'moderate_channel_message',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_message_id': messageId,
+        'p_action': action,
+        'p_reason': ?reason,
+      },
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// Fetches governance obligation counters (managers only, Phase 2).
+  Future<GovernanceObligations> getCommunityGovernanceObligations({
+    required String communityId,
+    required String learnerId,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_community_governance_obligations',
+      params: {'p_community_id': communityId, 'p_learner_id': learnerId},
+    );
+
+    if (response is Map<String, dynamic>) {
+      return GovernanceObligations.fromJson(response);
+    } else if (response is Map) {
+      return GovernanceObligations.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    return GovernanceObligations(communityId: communityId);
+  }
+
+  /// Fetches the governance audit log (managers only, Phase 2).
+  Future<List<GovernanceAuditEntry>> getCommunityGovernanceAuditLog({
+    required String communityId,
+    required String learnerId,
+    int limit = 100,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_community_governance_audit_log',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_limit': limit,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) => GovernanceAuditEntry.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Assigns a member role (country admins only, Phase 2; audited server-side).
+  Future<bool> setCommunityMemberRole({
+    required String communityId,
+    required String learnerId,
+    required String role,
+  }) async {
+    final response = await _supabase.rpc(
+      'set_community_member_role',
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        'p_role': role,
+      },
+    );
+
+    return response as bool? ?? false;
+  }
+
+  /// --------------------------------------------------------------------------
+  /// Phase 4: server-authoritative challenges, private leaderboards,
+  /// notification preferences/dedupe, membership-request status, and
+  /// educational-resource sharing. All authorization is server-side; the
+  /// client only passes identity (parent auth or own learner session token).
+  /// --------------------------------------------------------------------------
+
+  /// Fetches active academic challenges eligible for a learner (Phase 4:
+  /// auth-checked, window/eligibility-filtered server-side).
+  Future<List<AcademicChallenge>> getActiveChallenges(
+    String learnerId, {
+    String? sessionToken,
+  }) async {
     final response = await _supabase.rpc(
       'get_active_challenges',
-      params: {'p_learner_id': learnerId},
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
     );
 
     if (response is List) {
@@ -447,54 +1052,103 @@ class SocialRepository {
     return const [];
   }
 
-  /// Enters a challenge attempt.
-  Future<Map<String, dynamic>> participateInChallenge({
+  /// Enters a challenge attempt (Phase 4): returns server questions WITHOUT
+  /// answers plus a single-use attempt token for submit.
+  Future<({String attemptToken, List<ChallengeQuestion> questions})>
+  participateInChallenge({
     required String challengeId,
     required String learnerId,
+    String? sessionToken,
   }) async {
-    final response = await _supabase.rpc(
+    final response = await _guardedRpc(
       'participate_in_challenge',
-      params: {'p_challenge_id': challengeId, 'p_learner_id': learnerId},
+      params: {
+        'p_challenge_id': challengeId,
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+      },
+      action: 'challenge_start',
     );
-
-    if (response is Map<String, dynamic>) return response;
-    if (response is Map) return Map<String, dynamic>.from(response);
-    return {'status': 'in_progress'};
+    final map = response is Map<String, dynamic>
+        ? response
+        : response is Map
+        ? Map<String, dynamic>.from(response)
+        : const <String, dynamic>{};
+    final rawQuestions = map['questions'] as List<dynamic>? ?? const [];
+    return (
+      attemptToken: map['attempt_token'] as String? ?? '',
+      questions: rawQuestions
+          .map(
+            (item) => ChallengeQuestion.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(),
+    );
   }
 
-  /// Submits completed challenge attempt, awarding points and badges.
+  /// Submits a completed attempt for SERVER scoring (Phase 4). The client
+  /// sends only chosen option indexes, the attempt token, and a stable
+  /// idempotency key; the server grades, caps scored attempts at
+  /// `max_attempts`, dedupes replays, awards points/badges, and audits.
+  /// Returns the server result map (`score`, `earned_points`,
+  /// `awarded_badge`, `attempt_number`, `scored_attempt`,
+  /// `idempotent_replay`).
   Future<Map<String, dynamic>> submitChallengeAttempt({
     required String challengeId,
     required String learnerId,
-    required int score,
+    required List<int> answers,
     required int timeSpentSeconds,
-    List<dynamic> answers = const [],
+    required String attemptToken,
+    required String idempotencyKey,
+    String? sessionToken,
   }) async {
-    final response = await _supabase.rpc(
+    final response = await _guardedRpc(
       'submit_challenge_attempt',
       params: {
         'p_challenge_id': challengeId,
         'p_learner_id': learnerId,
-        'p_score': score,
-        'p_time_spent_seconds': timeSpentSeconds,
         'p_answers': answers,
+        'p_time_spent_seconds': timeSpentSeconds,
+        'p_attempt_token': attemptToken,
+        'p_idempotency_key': idempotencyKey,
+        'p_session_token': sessionToken,
       },
+      action: 'challenge_submit',
     );
 
     if (response is Map<String, dynamic>) return response;
     if (response is Map) return Map<String, dynamic>.from(response);
-    return {'score': score};
+    return {'score': 0, 'earned_points': 0};
   }
 
-  /// Fetches educational leaderboard (ranked pseudonyms, points, badges).
+  /// Fetches a viewer-scoped leaderboard (Phase 4).
+  ///
+  /// [scope] ∈ country|region|district|school|class|subject|challenge.
+  /// The server authorizes the viewer, excludes private/opted-out,
+  /// suspended and blocked learners, and never exposes other learners' ids
+  /// or school names. [subjectId]/[challengeId] apply to subject/challenge
+  /// scopes only.
   Future<List<LeaderboardEntry>> getLeaderboard({
-    String scope = 'national',
-    String scopeId = 'TZ',
+    required String viewerLearnerId,
+    String scope = 'country',
+    String? scopeId,
     int limit = 25,
+    String? sessionToken,
+    String? subjectId,
+    String? challengeId,
   }) async {
     final response = await _supabase.rpc(
       'get_community_leaderboard',
-      params: {'p_scope': scope, 'p_scope_id': scopeId, 'p_limit': limit},
+      params: {
+        'p_scope': scope,
+        'p_scope_id': ?scopeId,
+        'p_limit': limit,
+        'p_viewer_learner_id': viewerLearnerId,
+        'p_session_token': sessionToken,
+        'p_subject_id': ?subjectId,
+        'p_challenge_id': ?challengeId,
+      },
     );
 
     if (response is List) {
@@ -576,11 +1230,13 @@ class SocialRepository {
     return {'action_taken': action};
   }
 
-  /// Fetches social notifications for a learner.
+  /// Fetches social notifications for a learner (Phase 4: own session token
+  /// or authorized parent; blocked-actor notifications filtered server-side).
   Future<List<SocialNotification>> getNotifications({
     required String learnerId,
     bool unreadOnly = false,
     int limit = 25,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'get_learner_social_notifications',
@@ -588,6 +1244,7 @@ class SocialRepository {
         'p_learner_id': learnerId,
         'p_unread_only': unreadOnly,
         'p_limit': limit,
+        'p_session_token': sessionToken,
       },
     );
 
@@ -603,20 +1260,156 @@ class SocialRepository {
     return const [];
   }
 
-  /// Marks notifications as read.
+  /// Marks notifications as read (Phase 4: session-aware).
   Future<int> markNotificationsRead({
     required String learnerId,
     List<String>? notificationIds,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'mark_notifications_read',
       params: {
         'p_learner_id': learnerId,
         'p_notification_ids': ?notificationIds,
+        'p_session_token': sessionToken,
       },
     );
 
     return (response as num?)?.toInt() ?? 0;
+  }
+
+  /// Unread notification count (Phase 4: session-aware, block-filtered).
+  Future<int> getUnreadNotificationCount({
+    required String learnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_unread_notification_count',
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+    );
+
+    return (response as num?)?.toInt() ?? 0;
+  }
+
+  /// Fetches notification preferences (Phase 4). Missing row returns server
+  /// defaults: social types OFF, safety types ON.
+  Future<SocialNotificationPreferences> getNotificationPreferences({
+    required String learnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_social_notification_preferences',
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+    );
+
+    if (response is Map<String, dynamic>) {
+      return SocialNotificationPreferences.fromJson(response);
+    } else if (response is Map) {
+      return SocialNotificationPreferences.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    return SocialNotificationPreferences.defaults(learnerId);
+  }
+
+  /// Updates notification preferences (Phase 4).
+  ///
+  /// Parent-controlled by construction: this method deliberately has NO
+  /// session-token parameter. The RPC rejects learner session tokens and
+  /// only accepts an authorized parent/guardian (or super-admin). Null
+  /// fields keep their current server values.
+  Future<SocialNotificationPreferences> updateNotificationPreferences({
+    required String learnerId,
+    bool? reactionReceived,
+    bool? commentReceived,
+    bool? mention,
+    bool? challengeAvailable,
+    bool? badgeAwarded,
+    bool? communityAnnouncement,
+    bool? moderationAlert,
+    bool? communityGovernanceAlert,
+  }) async {
+    final response = await _supabase.rpc(
+      'update_social_notification_preferences',
+      params: {
+        'p_learner_id': learnerId,
+        'p_reaction_received': ?reactionReceived,
+        'p_comment_received': ?commentReceived,
+        'p_mention': ?mention,
+        'p_challenge_available': ?challengeAvailable,
+        'p_badge_awarded': ?badgeAwarded,
+        'p_community_announcement': ?communityAnnouncement,
+        'p_moderation_alert': ?moderationAlert,
+        'p_community_governance_alert': ?communityGovernanceAlert,
+      },
+    );
+
+    if (response is Map<String, dynamic>) {
+      return SocialNotificationPreferences.fromJson(response);
+    } else if (response is Map) {
+      return SocialNotificationPreferences.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    throw StateError('Invalid response when updating notification preferences');
+  }
+
+  /// The learner's own community membership-request statuses (Phase 4).
+  Future<List<MyMembershipRequest>> getMyMembershipRequests({
+    required String learnerId,
+    String? sessionToken,
+    int limit = 25,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_my_membership_requests',
+      params: {
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+        'p_limit': limit,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) => MyMembershipRequest.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Shares a published lesson the learner can access as a
+  /// `resource_share` post (Phase 4). The server re-validates lesson
+  /// publication + sharer access and rate-limits; recipients only see the
+  /// lesson card while they can access it too. Returns the server result
+  /// map (`post_id`, `lesson_id`, `post_type`, `created_at`).
+  Future<Map<String, dynamic>> shareLessonResource({
+    required String learnerId,
+    required String lessonId,
+    required String title,
+    required String content,
+    String? communityId,
+    String? sessionToken,
+  }) async {
+    final response = await _guardedRpc(
+      'share_lesson_resource',
+      params: {
+        'p_learner_id': learnerId,
+        'p_lesson_id': lessonId,
+        'p_title': title,
+        'p_content': content,
+        'p_community_id': ?communityId,
+        'p_session_token': sessionToken,
+      },
+      action: 'resource_share',
+    );
+
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'post_type': 'resource_share', 'lesson_id': lessonId};
   }
 
   // --------------------------------------------------------------------------
@@ -893,8 +1686,9 @@ class SocialRepository {
     if (response is List) {
       return response
           .map(
-            (item) =>
-                AdministrativeArea.fromJson(Map<String, dynamic>.from(item as Map)),
+            (item) => AdministrativeArea.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
           )
           .toList();
     }
