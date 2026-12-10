@@ -28,6 +28,81 @@ class _FakeSupabaseServer {
   }
 
   Future<void> close() => _server.close(force: true);
+
+  test('discovery preferences use parent-controlled settings RPCs', () async {
+    final current = await repository.getDiscoveryPreferences(
+      learnerId: 'learner-1',
+      sessionToken: 'learner-session',
+    );
+    expect(current.discoveryEnabled, isTrue);
+    expect(current.allowConnectionRequests, isTrue);
+    expect(recordedCalls['discovery_preferences']['p_session_token'],
+        'learner-session');
+
+    final updated = await repository.setDiscoveryPreferences(
+      learnerId: 'learner-1',
+      discoveryEnabled: true,
+      allowSameSchoolSuggestions: false,
+      allowSubjectSuggestions: true,
+      allowConnectionRequests: true,
+    );
+    expect(updated.allowSameSchoolSuggestions, isFalse);
+    expect(recordedCalls['set_discovery_preferences']
+        ['p_allow_same_school_suggestions'], isFalse);
+  });
+
+  test('people suggestions and connection requests use validated RPC payloads',
+      () async {
+    final suggestions = await repository.getPeopleYouMayKnow(
+      learnerId: 'learner-1',
+      sessionToken: 'learner-session',
+    );
+    expect(suggestions.single.displayName, 'Neema K.');
+    expect(suggestions.single.reason, 'same_school');
+    expect(recordedCalls['people_you_may_know']['p_session_token'],
+        'learner-session');
+
+    final result = await repository.requestConnection(
+      requesterLearnerId: 'learner-1',
+      targetLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(result['status'], 'pending');
+    expect(recordedCalls['request_connection']['p_target_learner_id'],
+        'learner-2');
+
+    final incoming = await repository.getConnectionRequests(
+      learnerId: 'learner-1',
+      direction: 'incoming',
+      sessionToken: 'learner-session',
+    );
+    expect(incoming.single.displayName, 'Neema K.');
+    expect(recordedCalls['connection_requests']['p_direction'], 'incoming');
+
+    final approved = await repository.approveConnection(
+      targetLearnerId: 'learner-1',
+      requesterLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(approved['action'], 'approved');
+    expect(recordedCalls['approve_connection']['p_requester_learner_id'],
+        'learner-2');
+
+    final rejected = await repository.rejectConnection(
+      targetLearnerId: 'learner-1',
+      requesterLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(rejected['action'], 'rejected');
+
+    final cancelled = await repository.cancelConnectionRequest(
+      requesterLearnerId: 'learner-1',
+      targetLearnerId: 'learner-2',
+      sessionToken: 'learner-session',
+    );
+    expect(cancelled, isTrue);
+  });
+
 }
 
 void _writeJson(HttpRequest request, int statusCode, Object body) {
@@ -340,6 +415,84 @@ void main() {
       if (path == '/rest/v1/rpc/mark_notifications_read') {
         recordedCalls['mark_read'] = body;
         _writeJson(request, 200, 1);
+        return;
+      }
+
+
+      if (path == '/rest/v1/rpc/get_social_discovery_preferences') {
+        recordedCalls['discovery_preferences'] = body;
+        _writeJson(request, 200, {
+          'learner_id': body['p_learner_id'],
+          'discovery_enabled': true,
+          'allow_same_school_suggestions': true,
+          'allow_subject_suggestions': false,
+          'allow_connection_requests': true,
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/set_social_discovery_preferences') {
+        recordedCalls['set_discovery_preferences'] = body;
+        _writeJson(request, 200, {
+          'learner_id': body['p_learner_id'],
+          'discovery_enabled': body['p_discovery_enabled'],
+          'allow_same_school_suggestions': body['p_allow_same_school_suggestions'],
+          'allow_subject_suggestions': body['p_allow_subject_suggestions'],
+          'allow_connection_requests': body['p_allow_connection_requests'],
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_people_you_may_know') {
+        recordedCalls['people_you_may_know'] = body;
+        _writeJson(request, 200, [
+          {
+            'learner_id': 'learner-2',
+            'display_name': 'Neema K.',
+            'avatar_preset': 'lion_reader',
+            'reason': 'same_school',
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/request_social_connection') {
+        recordedCalls['request_connection'] = body;
+        _writeJson(request, 200, {'action': 'requested', 'status': 'pending'});
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_social_connection_requests') {
+        recordedCalls['connection_requests'] = body;
+        _writeJson(request, 200, [
+          {
+            'requester_learner_id': 'learner-2',
+            'target_learner_id': body['p_direction'] == 'incoming'
+                ? body['p_learner_id']
+                : 'learner-2',
+            'display_name': 'Neema K.',
+            'avatar_preset': 'lion_reader',
+            'created_at': DateTime.now().toIso8601String(),
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/approve_social_connection') {
+        recordedCalls['approve_connection'] = body;
+        _writeJson(request, 200, {'action': 'approved', 'status': 'active'});
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/reject_social_connection') {
+        recordedCalls['reject_connection'] = body;
+        _writeJson(request, 200, {'action': 'rejected', 'status': 'rejected'});
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/cancel_social_connection_request') {
+        recordedCalls['cancel_connection'] = body;
+        _writeJson(request, 200, true);
         return;
       }
 
