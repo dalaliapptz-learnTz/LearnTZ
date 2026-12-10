@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'social_models.dart';
+import 'social_discovery_models.dart';
 
 class SocialRepository {
   final SupabaseClient _supabase;
@@ -239,7 +240,7 @@ class SocialRepository {
     return response as bool? ?? false;
   }
 
-  /// Follows or unfollows a learner.
+  /// Legacy-compatible follow action. New requests remain pending until approved.
   Future<Map<String, dynamic>> toggleFollow({
     required String followerLearnerId,
     required String targetLearnerId,
@@ -251,10 +252,169 @@ class SocialRepository {
         'p_target_learner_id': targetLearnerId,
       },
     );
-
     if (response is Map<String, dynamic>) return response;
     if (response is Map) return Map<String, dynamic>.from(response);
-    return {'is_following': false};
+    return {'action': 'unchanged'};
+  }
+
+  Future<SocialDiscoveryPreferences> getDiscoveryPreferences({
+    required String learnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_social_discovery_preferences',
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+    );
+    if (response is Map) {
+      return SocialDiscoveryPreferences.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    throw StateError('Invalid discovery preferences response: $response');
+  }
+
+  /// This operation is parent/admin-only in the database.
+  Future<SocialDiscoveryPreferences> setDiscoveryPreferences({
+    required String learnerId,
+    required bool discoveryEnabled,
+    bool allowSameSchoolSuggestions = true,
+    bool allowSubjectSuggestions = true,
+    bool allowConnectionRequests = false,
+  }) async {
+    final response = await _supabase.rpc(
+      'set_social_discovery_preferences',
+      params: {
+        'p_learner_id': learnerId,
+        'p_discovery_enabled': discoveryEnabled,
+        'p_allow_same_school_suggestions': allowSameSchoolSuggestions,
+        'p_allow_subject_suggestions': allowSubjectSuggestions,
+        'p_allow_connection_requests': allowConnectionRequests,
+      },
+    );
+    if (response is Map) {
+      return SocialDiscoveryPreferences.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    throw StateError('Invalid updated discovery preferences: $response');
+  }
+
+  Future<List<SocialConnectionSuggestion>> getPeopleYouMayKnow({
+    required String learnerId,
+    String? sessionToken,
+    int limit = 10,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_people_you_may_know',
+      params: {
+        'p_viewer_learner_id': learnerId,
+        'p_session_token': sessionToken,
+        'p_limit': limit,
+      },
+    );
+    if (response is List) {
+      return response
+          .map((item) => SocialConnectionSuggestion.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ))
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> requestConnection({
+    required String requesterLearnerId,
+    required String targetLearnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'request_social_connection',
+      params: {
+        'p_requester_learner_id': requesterLearnerId,
+        'p_target_learner_id': targetLearnerId,
+        'p_session_token': sessionToken,
+      },
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid connection request response: $response');
+  }
+
+  Future<List<SocialConnectionRequest>> getConnectionRequests({
+    required String learnerId,
+    String direction = 'incoming',
+    String? sessionToken,
+    int limit = 20,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_social_connection_requests',
+      params: {
+        'p_learner_id': learnerId,
+        'p_direction': direction,
+        'p_session_token': sessionToken,
+        'p_limit': limit,
+      },
+    );
+    if (response is List) {
+      return response
+          .map((item) => SocialConnectionRequest.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ))
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> approveConnection({
+    required String targetLearnerId,
+    required String requesterLearnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'approve_social_connection',
+      params: {
+        'p_target_learner_id': targetLearnerId,
+        'p_requester_learner_id': requesterLearnerId,
+        'p_session_token': sessionToken,
+      },
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid connection approval response: $response');
+  }
+
+  Future<Map<String, dynamic>> rejectConnection({
+    required String targetLearnerId,
+    required String requesterLearnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'reject_social_connection',
+      params: {
+        'p_target_learner_id': targetLearnerId,
+        'p_requester_learner_id': requesterLearnerId,
+        'p_session_token': sessionToken,
+      },
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid connection rejection response: $response');
+  }
+
+  Future<bool> cancelConnectionRequest({
+    required String requesterLearnerId,
+    required String targetLearnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'cancel_social_connection_request',
+      params: {
+        'p_requester_learner_id': requesterLearnerId,
+        'p_target_learner_id': targetLearnerId,
+        'p_session_token': sessionToken,
+      },
+    );
+    return response as bool? ?? false;
   }
 
   /// Blocks a learner to exclude their posts and comments.
