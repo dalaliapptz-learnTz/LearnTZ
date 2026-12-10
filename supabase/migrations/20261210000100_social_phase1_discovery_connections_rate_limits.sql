@@ -225,7 +225,9 @@ begin
   from public.social_discovery_preferences
   where learner_id = p_viewer_learner_id;
 
-  if not found or not v_preferences.discovery_enabled then
+  if not found
+     or not v_preferences.discovery_enabled
+     or not v_preferences.allow_connection_requests then
     return '[]'::jsonb;
   end if;
 
@@ -271,8 +273,10 @@ begin
       join public.social_discovery_preferences candidate_preferences
         on candidate_preferences.learner_id = learner.id
        and candidate_preferences.discovery_enabled
+       and candidate_preferences.allow_connection_requests
       where learner.id <> p_viewer_learner_id
         and learner.status = 'active'
+        and profile.allow_follower_requests
         and learner.country_code = v_viewer.country_code
         and (
           (
