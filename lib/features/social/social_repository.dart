@@ -618,4 +618,225 @@ class SocialRepository {
 
     return (response as num?)?.toInt() ?? 0;
   }
+
+  // --------------------------------------------------------------------------
+  // Phase 1: Discovery & connection lifecycle
+  // --------------------------------------------------------------------------
+
+  /// Fetches discovery preferences, applying server defaults when no row exists.
+  Future<SocialDiscoveryPreferences> getDiscoveryPreferences(
+    String learnerId, {
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_social_discovery_preferences',
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+    );
+
+    if (response is Map<String, dynamic>) {
+      return SocialDiscoveryPreferences.fromJson(response);
+    } else if (response is Map) {
+      return SocialDiscoveryPreferences.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    return SocialDiscoveryPreferences.defaults(learnerId);
+  }
+
+  /// Updates discovery preferences (null fields keep their current values).
+  Future<SocialDiscoveryPreferences> updateDiscoveryPreferences({
+    required String learnerId,
+    bool? showMeInDiscovery,
+    bool? allowRecommendations,
+    int? maxRecommendations,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'update_social_discovery_preferences',
+      params: {
+        'p_learner_id': learnerId,
+        'p_show_me_in_discovery': ?showMeInDiscovery,
+        'p_allow_recommendations': ?allowRecommendations,
+        'p_max_recommendations': ?maxRecommendations,
+        'p_session_token': sessionToken,
+      },
+    );
+
+    if (response is Map<String, dynamic>) {
+      return SocialDiscoveryPreferences.fromJson(response);
+    } else if (response is Map) {
+      return SocialDiscoveryPreferences.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    throw StateError('Invalid response when updating discovery preferences');
+  }
+
+  /// Fetches "people you may know" recommendations for a viewer learner.
+  Future<List<SuggestedLearner>> getPeopleYouMayKnow({
+    required String viewerLearnerId,
+    String? sessionToken,
+    int limit = 20,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_people_you_may_know',
+      params: {
+        'p_viewer_learner_id': viewerLearnerId,
+        'p_session_token': sessionToken,
+        'p_limit': limit,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) => SuggestedLearner.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Sends a pending connection request to another learner.
+  Future<SocialConnectionRequest> requestConnection({
+    required String requesterLearnerId,
+    required String targetLearnerId,
+    String? message,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'request_social_connection',
+      params: {
+        'p_requester_learner_id': requesterLearnerId,
+        'p_target_learner_id': targetLearnerId,
+        'p_message': ?message,
+        'p_session_token': sessionToken,
+      },
+    );
+
+    if (response is Map<String, dynamic>) {
+      return SocialConnectionRequest.fromJson(response);
+    } else if (response is Map) {
+      return SocialConnectionRequest.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    throw StateError('Invalid response when requesting connection');
+  }
+
+  /// Approves a pending request (creates mutual active follows server-side).
+  Future<Map<String, dynamic>> approveConnection({
+    required String targetLearnerId,
+    required String requestId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'approve_social_connection',
+      params: {
+        'p_target_learner_id': targetLearnerId,
+        'p_request_id': requestId,
+        'p_session_token': sessionToken,
+      },
+    );
+
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'approved', 'connection': 'active'};
+  }
+
+  /// Rejects a pending request.
+  Future<Map<String, dynamic>> rejectConnection({
+    required String targetLearnerId,
+    required String requestId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'reject_social_connection',
+      params: {
+        'p_target_learner_id': targetLearnerId,
+        'p_request_id': requestId,
+        'p_session_token': sessionToken,
+      },
+    );
+
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'rejected'};
+  }
+
+  /// Cancels a sent pending request.
+  Future<Map<String, dynamic>> cancelConnection({
+    required String requesterLearnerId,
+    required String requestId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'cancel_social_connection',
+      params: {
+        'p_requester_learner_id': requesterLearnerId,
+        'p_request_id': requestId,
+        'p_session_token': sessionToken,
+      },
+    );
+
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'cancelled'};
+  }
+
+  /// Fetches pending requests received by a learner.
+  Future<List<SocialConnectionRequest>> getPendingConnectionRequests({
+    required String learnerId,
+    String? sessionToken,
+    int limit = 20,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_pending_connection_requests',
+      params: {
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+        'p_limit': limit,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) => SocialConnectionRequest.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Fetches requests sent by a learner (any status).
+  Future<List<SocialConnectionRequest>> getSentConnectionRequests({
+    required String learnerId,
+    String? sessionToken,
+    int limit = 20,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_sent_connection_requests',
+      params: {
+        'p_learner_id': learnerId,
+        'p_session_token': sessionToken,
+        'p_limit': limit,
+      },
+    );
+
+    if (response is List) {
+      return response
+          .map(
+            (item) => SocialConnectionRequest.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
 }

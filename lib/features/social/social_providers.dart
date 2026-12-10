@@ -181,3 +181,56 @@ final moderationQueueProvider =
       final repo = ref.watch(socialRepositoryProvider);
       return repo.getModerationQueue(status: status);
     });
+
+// ----------------------------------------------------------------------------
+// Phase 1: Discovery & connection lifecycle
+// ----------------------------------------------------------------------------
+
+final socialDiscoveryPreferencesProvider =
+    FutureProvider.family<
+      SocialDiscoveryPreferences,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getDiscoveryPreferences(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final peopleYouMayKnowProvider =
+    FutureProvider.family<
+      List<SuggestedLearner>,
+      ({String viewerId, String? sessionToken, int limit})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getPeopleYouMayKnow(
+        viewerLearnerId: args.viewerId,
+        sessionToken: args.sessionToken,
+        limit: args.limit,
+      );
+    });
+
+final pendingConnectionRequestsProvider =
+    FutureProvider.family<
+      List<SocialConnectionRequest>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getPendingConnectionRequests(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final sentConnectionRequestsProvider =
+    FutureProvider.family<
+      List<SocialConnectionRequest>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getSentConnectionRequests(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });

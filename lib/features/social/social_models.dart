@@ -831,3 +831,263 @@ class SocialNotification {
     'created_at': createdAt.toIso8601String(),
   };
 }
+
+/// Learner-controlled discovery preferences (Phase 1).
+///
+/// Mirrors `public.social_discovery_preferences` and the JSON returned by
+/// `get_social_discovery_preferences` / `update_social_discovery_preferences`.
+/// A missing row means the defaults (`true` / `true` / `20`) apply.
+class SocialDiscoveryPreferences {
+  final String learnerId;
+  final bool showMeInDiscovery;
+  final bool allowRecommendations;
+  final int maxRecommendations;
+  final DateTime? updatedAt;
+
+  const SocialDiscoveryPreferences({
+    required this.learnerId,
+    this.showMeInDiscovery = true,
+    this.allowRecommendations = true,
+    this.maxRecommendations = 20,
+    this.updatedAt,
+  });
+
+  /// Defaults applied when the learner has no preferences row yet.
+  factory SocialDiscoveryPreferences.defaults(String learnerId) =>
+      SocialDiscoveryPreferences(learnerId: learnerId);
+
+  factory SocialDiscoveryPreferences.fromJson(Map<String, dynamic> json) {
+    return SocialDiscoveryPreferences(
+      learnerId: json['learner_id'] as String? ?? '',
+      showMeInDiscovery: json['show_me_in_discovery'] as bool? ?? true,
+      allowRecommendations: json['allow_recommendations'] as bool? ?? true,
+      maxRecommendations: (json['max_recommendations'] as num?)?.toInt() ?? 20,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'learner_id': learnerId,
+    'show_me_in_discovery': showMeInDiscovery,
+    'allow_recommendations': allowRecommendations,
+    'max_recommendations': maxRecommendations,
+    'updated_at': updatedAt?.toIso8601String(),
+  };
+
+  SocialDiscoveryPreferences copyWith({
+    String? learnerId,
+    bool? showMeInDiscovery,
+    bool? allowRecommendations,
+    int? maxRecommendations,
+    DateTime? updatedAt,
+  }) {
+    return SocialDiscoveryPreferences(
+      learnerId: learnerId ?? this.learnerId,
+      showMeInDiscovery: showMeInDiscovery ?? this.showMeInDiscovery,
+      allowRecommendations: allowRecommendations ?? this.allowRecommendations,
+      maxRecommendations: maxRecommendations ?? this.maxRecommendations,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}
+
+/// Shared signals explaining why two learners were recommended (Phase 1).
+class DiscoverySignals {
+  final int sharedCommunities;
+  final bool sharedGrade;
+  final bool sharedCountry;
+  final bool sharedSchool;
+  final int sharedInterests;
+
+  const DiscoverySignals({
+    this.sharedCommunities = 0,
+    this.sharedGrade = false,
+    this.sharedCountry = false,
+    this.sharedSchool = false,
+    this.sharedInterests = 0,
+  });
+
+  factory DiscoverySignals.fromJson(Map<String, dynamic> json) {
+    return DiscoverySignals(
+      sharedCommunities: (json['shared_communities'] as num?)?.toInt() ?? 0,
+      sharedGrade: json['shared_grade'] as bool? ?? false,
+      sharedCountry: json['shared_country'] as bool? ?? false,
+      sharedSchool: json['shared_school'] as bool? ?? false,
+      sharedInterests: (json['shared_interests'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'shared_communities': sharedCommunities,
+    'shared_grade': sharedGrade,
+    'shared_country': sharedCountry,
+    'shared_school': sharedSchool,
+    'shared_interests': sharedInterests,
+  };
+
+  /// Human-readable reasons, e.g. "Same class • Same school".
+  List<String> get reasonLabels {
+    final reasons = <String>[];
+    if (sharedCommunities > 0) {
+      reasons.add(
+        sharedCommunities == 1
+            ? 'Shared community'
+            : '$sharedCommunities shared communities',
+      );
+    }
+    if (sharedSchool) reasons.add('Same school');
+    if (sharedGrade) reasons.add('Same class');
+    if (sharedCountry) reasons.add('Same country');
+    if (sharedInterests > 0) {
+      reasons.add(
+        sharedInterests == 1
+            ? 'Shared interest'
+            : '$sharedInterests shared interests',
+      );
+    }
+    return reasons;
+  }
+}
+
+/// A learner recommended by `get_people_you_may_know` (Phase 1).
+class SuggestedLearner {
+  final String learnerId;
+  final String displayName;
+  final String avatarPreset;
+  final String countryCode;
+  final String? gradeName;
+  final int score;
+  final DiscoverySignals signals;
+
+  const SuggestedLearner({
+    required this.learnerId,
+    required this.displayName,
+    required this.avatarPreset,
+    required this.countryCode,
+    this.gradeName,
+    this.score = 0,
+    this.signals = const DiscoverySignals(),
+  });
+
+  factory SuggestedLearner.fromJson(Map<String, dynamic> json) {
+    final rawSignals = json['signals'];
+    return SuggestedLearner(
+      learnerId: json['learner_id'] as String? ?? '',
+      displayName: json['display_name'] as String? ?? 'Learner',
+      avatarPreset: json['avatar_preset'] as String? ?? 'owl_scholar',
+      countryCode: json['country_code'] as String? ?? 'TZ',
+      gradeName: json['grade_name'] as String?,
+      score: (json['score'] as num?)?.toInt() ?? 0,
+      signals: rawSignals is Map
+          ? DiscoverySignals.fromJson(Map<String, dynamic>.from(rawSignals))
+          : const DiscoverySignals(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'learner_id': learnerId,
+    'display_name': displayName,
+    'avatar_preset': avatarPreset,
+    'country_code': countryCode,
+    'grade_name': gradeName,
+    'score': score,
+    'signals': signals.toJson(),
+  };
+}
+
+/// Connection-request lifecycle row (Phase 1).
+///
+/// Used for pending received requests, sent requests, and the immediate
+/// result of `request_social_connection`. Status values mirror the
+/// `social_connection_requests.status` check constraint.
+class SocialConnectionRequest {
+  static const statusPending = 'pending';
+  static const statusActive = 'active';
+  static const statusRejected = 'rejected';
+  static const statusBlocked = 'blocked';
+
+  final String id;
+  final String? requesterLearnerId;
+  final String? targetLearnerId;
+  final String status;
+  final String? message;
+
+  // Display fields for the other party (populated by list RPCs).
+  final String? otherLearnerId;
+  final String? otherDisplayName;
+  final String? otherAvatarPreset;
+  final String? otherCountryCode;
+  final String? otherGradeName;
+
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  const SocialConnectionRequest({
+    required this.id,
+    this.requesterLearnerId,
+    this.targetLearnerId,
+    this.status = statusPending,
+    this.message,
+    this.otherLearnerId,
+    this.otherDisplayName,
+    this.otherAvatarPreset,
+    this.otherCountryCode,
+    this.otherGradeName,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  bool get isPending => status == statusPending;
+  bool get isActive => status == statusActive;
+
+  /// Parses both `get_pending_connection_requests` rows (`requester_*`
+  /// fields) and `get_sent_connection_requests` rows (`target_*` fields),
+  /// plus the `request_social_connection` result.
+  factory SocialConnectionRequest.fromJson(Map<String, dynamic> json) {
+    final otherId =
+        (json['requester_learner_id'] ?? json['target_learner_id']) as String?;
+    return SocialConnectionRequest(
+      id: json['id'] as String? ?? '',
+      requesterLearnerId: json['requester_learner_id'] as String?,
+      targetLearnerId: json['target_learner_id'] as String?,
+      status: json['status'] as String? ?? statusPending,
+      message: json['message'] as String?,
+      otherLearnerId: otherId,
+      otherDisplayName:
+          (json['requester_display_name'] ?? json['target_display_name'])
+              as String?,
+      otherAvatarPreset:
+          (json['requester_avatar_preset'] ?? json['target_avatar_preset'])
+              as String?,
+      otherCountryCode:
+          (json['requester_country_code'] ?? json['target_country_code'])
+              as String?,
+      otherGradeName:
+          (json['requester_grade_name'] ?? json['target_grade_name'])
+              as String?,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'requester_learner_id': requesterLearnerId,
+    'target_learner_id': targetLearnerId,
+    'status': status,
+    'message': message,
+    'other_learner_id': otherLearnerId,
+    'other_display_name': otherDisplayName,
+    'other_avatar_preset': otherAvatarPreset,
+    'other_country_code': otherCountryCode,
+    'other_grade_name': otherGradeName,
+    'created_at': createdAt?.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
+}

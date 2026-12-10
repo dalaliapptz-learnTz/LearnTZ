@@ -343,6 +343,122 @@ void main() {
         return;
       }
 
+      if (path == '/rest/v1/rpc/get_social_discovery_preferences') {
+        recordedCalls['get_discovery_prefs'] = body;
+        _writeJson(request, 200, {
+          'learner_id': body['p_learner_id'],
+          'show_me_in_discovery': true,
+          'allow_recommendations': false,
+          'max_recommendations': 15,
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/update_social_discovery_preferences') {
+        recordedCalls['update_discovery_prefs'] = body;
+        _writeJson(request, 200, {
+          'learner_id': body['p_learner_id'],
+          'show_me_in_discovery': body['p_show_me_in_discovery'] ?? true,
+          'allow_recommendations': body['p_allow_recommendations'] ?? true,
+          'max_recommendations': body['p_max_recommendations'] ?? 20,
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_people_you_may_know') {
+        recordedCalls['people_you_may_know'] = body;
+        _writeJson(request, 200, [
+          {
+            'learner_id': 'learner-9',
+            'display_name': 'Zawadi K.',
+            'avatar_preset': 'falcon_scout',
+            'country_code': 'TZ',
+            'grade_name': 'Standard 4',
+            'score': 8,
+            'signals': {
+              'shared_communities': 1,
+              'shared_grade': true,
+              'shared_country': true,
+              'shared_school': false,
+              'shared_interests': 2,
+            },
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/request_social_connection') {
+        recordedCalls['request_connection'] = body;
+        _writeJson(request, 200, {
+          'id': 'req-1',
+          'requester_learner_id': body['p_requester_learner_id'],
+          'target_learner_id': body['p_target_learner_id'],
+          'status': 'pending',
+          'message': body['p_message'],
+          'created_at': DateTime.now().toIso8601String(),
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/approve_social_connection') {
+        recordedCalls['approve_connection'] = body;
+        _writeJson(request, 200, {
+          'action': 'approved',
+          'connection': 'active',
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/reject_social_connection') {
+        recordedCalls['reject_connection'] = body;
+        _writeJson(request, 200, {'action': 'rejected'});
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/cancel_social_connection') {
+        recordedCalls['cancel_connection'] = body;
+        _writeJson(request, 200, {'action': 'cancelled'});
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_pending_connection_requests') {
+        recordedCalls['pending_requests'] = body;
+        _writeJson(request, 200, [
+          {
+            'id': 'req-1',
+            'requester_learner_id': 'learner-2',
+            'requester_display_name': 'Baraka P.',
+            'requester_avatar_preset': 'owl_scholar',
+            'requester_country_code': 'TZ',
+            'requester_grade_name': 'Standard 4',
+            'message': 'Hi!',
+            'created_at': DateTime.now().toIso8601String(),
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_sent_connection_requests') {
+        recordedCalls['sent_requests'] = body;
+        _writeJson(request, 200, [
+          {
+            'id': 'req-2',
+            'target_learner_id': body['p_learner_id'] == 'learner-1'
+                ? 'learner-3'
+                : 'learner-4',
+            'status': 'pending',
+            'target_display_name': 'Neema M.',
+            'target_avatar_preset': 'lion_reader',
+            'target_country_code': 'TZ',
+            'target_grade_name': 'Standard 5',
+            'created_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+        ]);
+        return;
+      }
+
       _writeJson(request, 404, {'message': 'Not found: $path'});
     });
 

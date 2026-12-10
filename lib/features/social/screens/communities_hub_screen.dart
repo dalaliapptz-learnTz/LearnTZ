@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
@@ -52,6 +54,11 @@ class _CommunitiesHubScreenState extends ConsumerState<CommunitiesHubScreen>
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'People you may know',
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            onPressed: () => context.push(AppRoutes.peopleYouMayKnow),
+          ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
