@@ -52,7 +52,7 @@ Added:
 - Repository methods for preference read/update, discovery, connection requests, approvals, rejections and cancellations.
 - Riverpod providers for preferences, suggestions and incoming/outgoing requests.
 - `SocialDiscoveryScreen` with guardian-controlled settings, suggestions and request management.
-- `/social/discover` route and a feed entry point.
+- `/social/discover` route registration. The in-app navigation entry point is intentionally deferred until it can be wired through the established AppNavigator rather than introducing a feature-level GoRouter push.
 - Child-session routing allowance for the discovery screen; privacy settings remain read-only in child session mode.
 
 ### Tests
@@ -76,7 +76,7 @@ Before merge:
 4. Run `flutter analyze`.
 5. Run `flutter test test/features/social/social_repository_test.dart`.
 6. Run social widget tests and verify the new discovery screen in parent-managed and independent learner modes.
-7. Review route/back behavior against the current navigation architecture.
+7. Wire the discovery route into the established AppNavigator and verify push/pop behavior; this branch deliberately does not add a feature-local navigation push.
 8. Compare live schema only in a read-only operation before any deployment.
 
 ## Known follow-up items
