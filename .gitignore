@@ -52,6 +52,7 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+config/staging.json
 
 .vscode/
 devtools_options.yaml

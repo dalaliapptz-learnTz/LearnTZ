@@ -113,7 +113,10 @@ class _OnboardingRegisterScreenState
 
     try {
       // 1. Check duplicate phone number
-      final isTaken = await repository.checkPhoneRegistered(formattedPhone);
+      final isTaken = await repository.checkPhoneRegistered(
+        formattedPhone,
+        countryCode: countryCode,
+      );
       if (isTaken) {
         setState(() {
           _isSubmitting = false;
