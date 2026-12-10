@@ -224,6 +224,40 @@ void main() {
       ),
       isFalse,
     );
+    // Phase 1.1: omitted district/regional flags are NOT sent (null keeps
+    // the current server value — OFF on first insert).
+    expect(
+      recordedCalls['update_discovery_prefs'].containsKey(
+        'p_allow_district_discovery',
+      ),
+      isFalse,
+    );
+    expect(
+      recordedCalls['update_discovery_prefs'].containsKey(
+        'p_allow_regional_discovery',
+      ),
+      isFalse,
+    );
+  });
+
+  test('updateDiscoveryPreferences forwards district/regional opt-ins', () async {
+    final prefs = await repository.updateDiscoveryPreferences(
+      learnerId: 'learner-1',
+      showMeInDiscovery: true,
+      allowDistrictDiscovery: true,
+      allowRegionalDiscovery: false,
+      sessionToken: 'valid-session',
+    );
+
+    expect(prefs.showMeInDiscovery, isTrue);
+    expect(
+      recordedCalls['update_discovery_prefs']['p_allow_district_discovery'],
+      isTrue,
+    );
+    expect(
+      recordedCalls['update_discovery_prefs']['p_allow_regional_discovery'],
+      isFalse,
+    );
   });
 
   test('getPeopleYouMayKnow parses suggestions with signals', () async {

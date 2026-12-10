@@ -22,7 +22,8 @@ select has_function('public', 'cancel_social_connection',
 select has_function('public', 'get_social_discovery_preferences',
   array['uuid', 'text'], 'get_social_discovery_preferences exists');
 select has_function('public', 'update_social_discovery_preferences',
-  array['uuid', 'boolean', 'boolean', 'integer', 'text'], 'update_social_discovery_preferences exists');
+  array['uuid', 'boolean', 'boolean', 'integer', 'boolean', 'boolean', 'text'],
+  'update_social_discovery_preferences exists (7-arg Phase 1.1 signature)');
 select has_function('public', 'get_pending_connection_requests',
   array['uuid', 'text', 'integer'], 'get_pending_connection_requests exists');
 select has_function('public', 'get_sent_connection_requests',

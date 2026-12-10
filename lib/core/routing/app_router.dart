@@ -64,6 +64,7 @@ import '../../features/progression/screens/parent_progression_notifications_scre
 import '../../features/social/screens/community_feed_screen.dart';
 import '../../features/social/screens/communities_hub_screen.dart';
 import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
+import '../../features/social/screens/contact_matching_screen.dart';
 import '../../features/social/screens/learner_social_profile_screen.dart';
 import '../../features/social/screens/people_you_may_know_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
@@ -143,6 +144,7 @@ abstract final class AppRoutes {
   static const communityFeed = '/social/feed';
   static const notifications = '/social/notifications';
   static const peopleYouMayKnow = '/social/people';
+  static const contactMatching = '/social/contact-matching';
   static const socialProfile = '/social/profile';
   static String socialProfileFor(String learnerId) =>
       '/social/profile?learnerId=$learnerId';
@@ -640,6 +642,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.peopleYouMayKnow,
             builder: (context, state) => const PeopleYouMayKnowScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.contactMatching,
+            builder: (context, state) => const ContactMatchingScreen(),
           ),
           GoRoute(
             path: AppRoutes.notifications,

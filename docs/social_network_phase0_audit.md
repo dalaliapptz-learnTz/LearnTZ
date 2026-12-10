@@ -242,3 +242,70 @@ Revised count: **14 ✅, 3 ⚠️ partial (#8 teacher/school profiles, #12 safet
 2. Apply the migration to production via `supabase db push --remote` only after (1) and a `--dry-run` review.
 3. Country progression policies remain disabled until calendars/grade mappings are verified (unchanged from prior phases).
 4. Phases 2–6 remain open (community rules/moderators, feed partitioning, leaderboards, server-side challenge validation, cursor pagination, offline revalidation).
+
+---
+
+## 6. Phase 1.1 Privacy & Country Readiness (2026-12-10)
+
+Follow‑up to §5, implemented locally on top of commit `b080ed9` (migration
+`20261211000000_phase1_1_privacy_country_readiness.sql`). Full implementation
+notes: `docs/social_network_phase1_implementation.md` §2. Not pushed; not
+applied to hosted Supabase.
+
+### 6.1 Task A — DB‑driven administrative geography
+
+- `administrative_area_levels` seeded for TZ/KE/UG/RW/BI/SS (3 levels each,
+  configurable per country; Flutter renders generically — no hardcoded
+  hierarchies client‑side).
+- `administrative_areas` trigger enforces root/child parent rules, same‑country
+  parents, configured parent level, and exact depth steps (all 23514).
+- `learner_administrative_assignments` set only by authorized parents/
+  guardians or super‑admin; learner session tokens rejected after
+  `can_access_social_learner` validation (42501).
+- `schools.administrative_area_id` optional, same‑country trigger.
+- Ancestor helper unions explicit assignments, school area, and ancestors —
+  never device/GPS derived.
+
+### 6.2 Task B — district/regional discovery defaults OFF
+
+- Existing preference rows flipped OFF; column defaults now `false`;
+  `allow_district_discovery` / `allow_regional_discovery` added (default false).
+- `get_social_discovery_preferences`: missing row ⇒ all OFF.
+- `update_social_discovery_preferences`: 7‑arg signature (Phase 1 5‑arg dropped;
+  null = keep current / OFF on insert).
+- `get_people_you_may_know`: missing viewer prefs or
+  `allow_recommendations=false` ⇒ `[]`; candidates inner‑joined on
+  `show_me_in_discovery=true`; district (depth≥1, +2) and region (depth 0, +1)
+  signals require **both‑party** opt‑in and return display names only
+  (`signals.shared_district` / `signals.shared_region`).
+
+### 6.3 Task C — parent‑only hashed contact matching
+
+- Consent table (`not_given`/`granted`/`withdrawn`); withdrawal deletes
+  uploaded hashes and suggestions in both directions.
+- `parent_phone_hashes` built server‑side from `parent_accounts.phone_number`
+  by trigger (`normalize_and_hash_phone`, digits‑only SHA‑256); table has **no
+  grants** to any API role.
+- `sync_contact_hashes` requires consent, accepts only `^[0-9a-f]{64}$`
+  (raw numbers ⇒ 22023); suggestions (`get_contact_match_suggestions`) expose
+  only matched parent id + country + match type + timestamp.
+- Manual entry only in Flutter — no address‑book access/permission/plugin.
+
+### 6.4 Task D — no‑GPS verification
+
+pgTAP asserts no latitude/longitude/GPS/geohash/coordinate columns in the
+geography/social schema; Android manifest declares only `INTERNET`; no iOS
+location surface, plugin, permission, or code was added.
+
+### 6.5 Validation & release‑readiness delta
+
+- `supabase db reset`: clean (local only).
+- pgTAP: `phase1_1_privacy_country_readiness` 68/68; Phase 1 suite updated for
+  the 7‑arg signature; identity suite passes. Full‑suite totals in the delivery
+  summary.
+- Dart: 72 social tests pass (incl. new Phase 1.1 model/repository suites);
+  `flutter analyze` clean apart from 3 pre‑existing info lints.
+- Criteria #5/#6 (no phone/location exposure; no contact harvesting for child
+  discovery) now have explicit test coverage for the new surfaces — matching is
+  parent‑to‑parent, hashed, consent‑revocable, and learner accounts never
+  participate.

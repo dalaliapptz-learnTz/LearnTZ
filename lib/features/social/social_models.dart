@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Pre-approved avatar presets for child safety (no real photos permitted).
@@ -832,22 +835,28 @@ class SocialNotification {
   };
 }
 
-/// Learner-controlled discovery preferences (Phase 1).
+/// Learner-controlled discovery preferences (Phase 1; Phase 1.1 defaults OFF).
 ///
 /// Mirrors `public.social_discovery_preferences` and the JSON returned by
 /// `get_social_discovery_preferences` / `update_social_discovery_preferences`.
-/// A missing row means the defaults (`true` / `true` / `20`) apply.
+/// A missing preferences row means discovery is OFF for that learner: all
+/// booleans default to `false` and the learner is never discoverable until a
+/// parent/guardian explicitly opts in.
 class SocialDiscoveryPreferences {
   final String learnerId;
   final bool showMeInDiscovery;
   final bool allowRecommendations;
+  final bool allowDistrictDiscovery;
+  final bool allowRegionalDiscovery;
   final int maxRecommendations;
   final DateTime? updatedAt;
 
   const SocialDiscoveryPreferences({
     required this.learnerId,
-    this.showMeInDiscovery = true,
-    this.allowRecommendations = true,
+    this.showMeInDiscovery = false,
+    this.allowRecommendations = false,
+    this.allowDistrictDiscovery = false,
+    this.allowRegionalDiscovery = false,
     this.maxRecommendations = 20,
     this.updatedAt,
   });
@@ -859,8 +868,11 @@ class SocialDiscoveryPreferences {
   factory SocialDiscoveryPreferences.fromJson(Map<String, dynamic> json) {
     return SocialDiscoveryPreferences(
       learnerId: json['learner_id'] as String? ?? '',
-      showMeInDiscovery: json['show_me_in_discovery'] as bool? ?? true,
-      allowRecommendations: json['allow_recommendations'] as bool? ?? true,
+      // Missing fields default OFF (Phase 1.1) — never discoverable by default.
+      showMeInDiscovery: json['show_me_in_discovery'] as bool? ?? false,
+      allowRecommendations: json['allow_recommendations'] as bool? ?? false,
+      allowDistrictDiscovery: json['allow_district_discovery'] as bool? ?? false,
+      allowRegionalDiscovery: json['allow_regional_discovery'] as bool? ?? false,
       maxRecommendations: (json['max_recommendations'] as num?)?.toInt() ?? 20,
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'].toString())
@@ -872,6 +884,8 @@ class SocialDiscoveryPreferences {
     'learner_id': learnerId,
     'show_me_in_discovery': showMeInDiscovery,
     'allow_recommendations': allowRecommendations,
+    'allow_district_discovery': allowDistrictDiscovery,
+    'allow_regional_discovery': allowRegionalDiscovery,
     'max_recommendations': maxRecommendations,
     'updated_at': updatedAt?.toIso8601String(),
   };
@@ -880,6 +894,8 @@ class SocialDiscoveryPreferences {
     String? learnerId,
     bool? showMeInDiscovery,
     bool? allowRecommendations,
+    bool? allowDistrictDiscovery,
+    bool? allowRegionalDiscovery,
     int? maxRecommendations,
     DateTime? updatedAt,
   }) {
@@ -887,13 +903,18 @@ class SocialDiscoveryPreferences {
       learnerId: learnerId ?? this.learnerId,
       showMeInDiscovery: showMeInDiscovery ?? this.showMeInDiscovery,
       allowRecommendations: allowRecommendations ?? this.allowRecommendations,
+      allowDistrictDiscovery:
+          allowDistrictDiscovery ?? this.allowDistrictDiscovery,
+      allowRegionalDiscovery:
+          allowRegionalDiscovery ?? this.allowRegionalDiscovery,
       maxRecommendations: maxRecommendations ?? this.maxRecommendations,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 }
 
-/// Shared signals explaining why two learners were recommended (Phase 1).
+/// Shared signals explaining why two learners were recommended (Phase 1;
+/// Phase 1.1 adds consented administrative-area matches).
 class DiscoverySignals {
   final int sharedCommunities;
   final bool sharedGrade;
@@ -901,12 +922,23 @@ class DiscoverySignals {
   final bool sharedSchool;
   final int sharedInterests;
 
+  /// Display name of the shared district-level (depth >= 1) administrative
+  /// area when BOTH parties opted into district discovery; otherwise null.
+  /// This is a parent-configured area name only — never a precise address.
+  final String? sharedDistrict;
+
+  /// Display name of the shared regional (root-level) administrative area
+  /// when BOTH parties opted into regional discovery; otherwise null.
+  final String? sharedRegion;
+
   const DiscoverySignals({
     this.sharedCommunities = 0,
     this.sharedGrade = false,
     this.sharedCountry = false,
     this.sharedSchool = false,
     this.sharedInterests = 0,
+    this.sharedDistrict,
+    this.sharedRegion,
   });
 
   factory DiscoverySignals.fromJson(Map<String, dynamic> json) {
@@ -916,6 +948,8 @@ class DiscoverySignals {
       sharedCountry: json['shared_country'] as bool? ?? false,
       sharedSchool: json['shared_school'] as bool? ?? false,
       sharedInterests: (json['shared_interests'] as num?)?.toInt() ?? 0,
+      sharedDistrict: json['shared_district'] as String?,
+      sharedRegion: json['shared_region'] as String?,
     );
   }
 
@@ -925,6 +959,8 @@ class DiscoverySignals {
     'shared_country': sharedCountry,
     'shared_school': sharedSchool,
     'shared_interests': sharedInterests,
+    'shared_district': sharedDistrict,
+    'shared_region': sharedRegion,
   };
 
   /// Human-readable reasons, e.g. "Same class • Same school".
@@ -939,6 +975,12 @@ class DiscoverySignals {
     }
     if (sharedSchool) reasons.add('Same school');
     if (sharedGrade) reasons.add('Same class');
+    if (sharedDistrict != null && sharedDistrict!.isNotEmpty) {
+      reasons.add('Same district: $sharedDistrict');
+    }
+    if (sharedRegion != null && sharedRegion!.isNotEmpty) {
+      reasons.add('Same region: $sharedRegion');
+    }
     if (sharedCountry) reasons.add('Same country');
     if (sharedInterests > 0) {
       reasons.add(
@@ -1091,3 +1133,201 @@ class SocialConnectionRequest {
     'updated_at': updatedAt?.toIso8601String(),
   };
 }
+// ---------------------------------------------------------------------------
+// Phase 1.1: configurable administrative geography (never any GPS data).
+// ---------------------------------------------------------------------------
+
+/// Mirrors `get_administrative_area_levels` rows exactly. Levels are
+/// DB-configured per country — the client renders whatever the server
+/// returns and never hardcodes a country's hierarchy.
+class AdministrativeAreaLevel {
+  final String countryCode;
+  final String levelCode;
+  final String displayName;
+  final String? parentLevelCode;
+  final int depth;
+  final bool isDiscoveryLevel;
+  final bool isEnabled;
+
+  const AdministrativeAreaLevel({
+    required this.countryCode,
+    required this.levelCode,
+    required this.displayName,
+    this.parentLevelCode,
+    this.depth = 0,
+    this.isDiscoveryLevel = false,
+    this.isEnabled = true,
+  });
+
+  factory AdministrativeAreaLevel.fromJson(Map<String, dynamic> json) {
+    return AdministrativeAreaLevel(
+      countryCode: json['country_code'] as String? ?? '',
+      levelCode: json['level_code'] as String? ?? '',
+      displayName: json['display_name'] as String? ?? '',
+      parentLevelCode: json['parent_level_code'] as String?,
+      depth: (json['depth'] as num?)?.toInt() ?? 0,
+      isDiscoveryLevel: json['is_discovery_level'] as bool? ?? false,
+      isEnabled: json['is_enabled'] as bool? ?? true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'country_code': countryCode,
+    'level_code': levelCode,
+    'display_name': displayName,
+    'parent_level_code': parentLevelCode,
+    'depth': depth,
+    'is_discovery_level': isDiscoveryLevel,
+    'is_enabled': isEnabled,
+  };
+}
+
+/// Mirrors `get_administrative_areas` rows exactly.
+class AdministrativeArea {
+  final String id;
+  final String countryCode;
+  final String levelCode;
+  final String code;
+  final String name;
+  final String? parentId;
+  final bool isEnabled;
+
+  const AdministrativeArea({
+    required this.id,
+    required this.countryCode,
+    required this.levelCode,
+    required this.code,
+    required this.name,
+    this.parentId,
+    this.isEnabled = true,
+  });
+
+  factory AdministrativeArea.fromJson(Map<String, dynamic> json) {
+    return AdministrativeArea(
+      id: json['id'] as String? ?? '',
+      countryCode: json['country_code'] as String? ?? '',
+      levelCode: json['level_code'] as String? ?? '',
+      code: json['code'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      parentId: json['parent_id'] as String?,
+      isEnabled: json['is_enabled'] as bool? ?? true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'country_code': countryCode,
+    'level_code': levelCode,
+    'code': code,
+    'name': name,
+    'parent_id': parentId,
+    'is_enabled': isEnabled,
+  };
+}
+
+/// Canonical phone normalization for on-device contact-match hashing.
+/// Mirrors server `normalize_and_hash_phone()`: digits only, SHA-256 hex.
+String normalizePhoneForHashing(String rawPhone, {required String dialCode}) {
+  final trimmed = rawPhone.trim();
+  final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+  final dialDigits = dialCode.replaceAll(RegExp(r'\D'), '');
+  if (trimmed.startsWith('+') || trimmed.startsWith('00')) {
+    final normalized = trimmed.startsWith('00')
+        ? trimmed.substring(2).replaceAll(RegExp(r'\D'), '')
+        : digits;
+    return normalized;
+  }
+  if (digits.startsWith(dialDigits) && dialDigits.isNotEmpty) return digits;
+  if (digits.startsWith('0')) {
+    return '$dialDigits${digits.substring(1)}';
+  }
+  return '$dialDigits$digits';
+}
+
+/// SHA-256 hex digest of a normalized phone number (digits only).
+/// Only this digest ever leaves the device — never the raw number, never a
+/// contact name, and no address-book access is requested anywhere.
+String hashPhoneForContactMatching(String rawPhone, {required String dialCode}) {
+  final normalized = normalizePhoneForHashing(rawPhone, dialCode: dialCode);
+  return sha256.convert(utf8.encode(normalized)).toString();
+}
+
+/// Consent state for parent contact matching (Phase 1.1, Task C).
+/// Mirrors the `consent_status`/`consented_at` fields returned by
+/// `get_my_contact_matching_consent` / `grant_contact_matching_consent` /
+/// `withdraw_contact_matching_consent`. The parent identity is the caller's
+/// `auth.uid()` server-side and is deliberately not echoed back here.
+class ContactMatchingConsent {
+  final String status; // 'granted' | 'withdrawn' | 'not_given'
+  final String consentVersion;
+  final DateTime? consentedAt;
+  final DateTime? withdrawnAt;
+
+  const ContactMatchingConsent({
+    this.status = 'not_given',
+    this.consentVersion = '1.0',
+    this.consentedAt,
+    this.withdrawnAt,
+  });
+
+  bool get isGranted => status == 'granted';
+
+  factory ContactMatchingConsent.fromJson(Map<String, dynamic> json) {
+    return ContactMatchingConsent(
+      status:
+          (json['consent_status'] ?? json['status'] ?? 'not_given')
+              .toString(),
+      consentVersion: json['consent_version'] as String? ?? '1.0',
+      consentedAt: json['consented_at'] != null
+          ? DateTime.tryParse(json['consented_at'].toString())
+          : null,
+      withdrawnAt: json['withdrawn_at'] != null
+          ? DateTime.tryParse(json['withdrawn_at'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'consent_status': status,
+    'consent_version': consentVersion,
+    'consented_at': consentedAt?.toIso8601String(),
+    'withdrawn_at': withdrawnAt?.toIso8601String(),
+  };
+}
+
+/// A contact-match suggestion: opaque account references only. Deliberately
+/// carries NO phone number, hash, or personal contact details. Mirrors the
+/// `matched_parent_user_id`/`matched_country_code` fields returned by
+/// `get_contact_match_suggestions`.
+class ContactMatchSuggestion {
+  final String matchedParentUserId;
+  final String countryCode;
+  final String matchType;
+  final DateTime? createdAt;
+
+  const ContactMatchSuggestion({
+    required this.matchedParentUserId,
+    required this.countryCode,
+    required this.matchType,
+    this.createdAt,
+  });
+
+  factory ContactMatchSuggestion.fromJson(Map<String, dynamic> json) {
+    return ContactMatchSuggestion(
+      matchedParentUserId: json['matched_parent_user_id'] as String? ?? '',
+      countryCode: json['matched_country_code'] as String? ?? '',
+      matchType: json['match_type'] as String? ?? '',
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'matched_parent_user_id': matchedParentUserId,
+    'matched_country_code': countryCode,
+    'match_type': matchType,
+    'created_at': createdAt?.toIso8601String(),
+  };
+}
+

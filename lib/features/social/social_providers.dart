@@ -234,3 +234,50 @@ final sentConnectionRequestsProvider =
         sessionToken: args.sessionToken,
       );
     });
+
+// ----------------------------------------------------------------------------
+// Phase 1.1: configurable administrative geography (never any GPS data).
+// Levels/areas come from the DB per-country; nothing is hardcoded client-side.
+// ----------------------------------------------------------------------------
+
+final administrativeAreaLevelsProvider =
+    FutureProvider.family<List<AdministrativeAreaLevel>, String>((
+      ref,
+      countryCode,
+    ) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getAdministrativeAreaLevels(countryCode);
+    });
+
+final administrativeAreasProvider =
+    FutureProvider.family<
+      List<AdministrativeArea>,
+      ({String countryCode, String? levelCode, String? parentId})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getAdministrativeAreas(
+        countryCode: args.countryCode,
+        levelCode: args.levelCode,
+        parentId: args.parentId,
+      );
+    });
+
+// ----------------------------------------------------------------------------
+// Phase 1.1 Task C: parent-only contact matching.
+// These providers are only meaningful under a real parent auth session
+// (auth.uid()); the RPCs reject learner session tokens server-side. The UI
+// checks `activeSocialLearnerIdentityProvider.isSessionBased` before showing
+// any contact-matching surface to a learner-session user.
+// ----------------------------------------------------------------------------
+
+final contactMatchingConsentProvider =
+    FutureProvider.autoDispose<ContactMatchingConsent>((ref) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getMyContactMatchingConsent();
+    });
+
+final contactMatchSuggestionsProvider =
+    FutureProvider.autoDispose<List<ContactMatchSuggestion>>((ref) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getContactMatchSuggestions();
+    });

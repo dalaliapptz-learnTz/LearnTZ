@@ -644,10 +644,17 @@ class SocialRepository {
   }
 
   /// Updates discovery preferences (null fields keep their current values).
+  ///
+  /// Phase 1.1 signature (7 args): omitted district/regional flags keep the
+  /// current server value (OFF on first insert). Discovery, recommendations,
+  /// district discovery, and regional discovery all default OFF — the learner
+  /// is only discoverable after an authorized parent/guardian opts in.
   Future<SocialDiscoveryPreferences> updateDiscoveryPreferences({
     required String learnerId,
     bool? showMeInDiscovery,
     bool? allowRecommendations,
+    bool? allowDistrictDiscovery,
+    bool? allowRegionalDiscovery,
     int? maxRecommendations,
     String? sessionToken,
   }) async {
@@ -657,6 +664,8 @@ class SocialRepository {
         'p_learner_id': learnerId,
         'p_show_me_in_discovery': ?showMeInDiscovery,
         'p_allow_recommendations': ?allowRecommendations,
+        'p_allow_district_discovery': ?allowDistrictDiscovery,
+        'p_allow_regional_discovery': ?allowRegionalDiscovery,
         'p_max_recommendations': ?maxRecommendations,
         'p_session_token': sessionToken,
       },
@@ -838,5 +847,177 @@ class SocialRepository {
           .toList();
     }
     return const [];
+  }
+
+  // --------------------------------------------------------------------------
+  // Phase 1.1: configurable administrative geography (no GPS anywhere)
+  // --------------------------------------------------------------------------
+
+  /// Lists the DB-configured administrative levels for a country.
+  /// Granted to authenticated and anon callers; the hierarchy itself is
+  /// public reference data, rendered generically by the client.
+  Future<List<AdministrativeAreaLevel>> getAdministrativeAreaLevels(
+    String countryCode,
+  ) async {
+    final response = await _supabase.rpc(
+      'get_administrative_area_levels',
+      params: {'p_country_code': countryCode},
+    );
+    if (response is List) {
+      return response
+          .map(
+            (item) => AdministrativeAreaLevel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Lists administrative areas for a country, optionally filtered by level
+  /// and/or parent area. No location data of any kind is involved.
+  Future<List<AdministrativeArea>> getAdministrativeAreas({
+    required String countryCode,
+    String? levelCode,
+    String? parentId,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_administrative_areas',
+      params: {
+        'p_country_code': countryCode,
+        'p_level_code': ?levelCode,
+        'p_parent_id': ?parentId,
+      },
+    );
+    if (response is List) {
+      return response
+          .map(
+            (item) =>
+                AdministrativeArea.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Sets a learner's administrative-area assignment at a level.
+  ///
+  /// Parent-only by construction: this method deliberately has NO
+  /// session-token parameter. The RPC rejects learner session tokens and
+  /// only accepts an authorized parent/guardian (or super-admin), validating
+  /// that the area belongs to the learner's own country and requested level.
+  Future<Map<String, dynamic>> setLearnerAdministrativeAssignment({
+    required String learnerId,
+    required String levelCode,
+    required String administrativeAreaId,
+  }) async {
+    final response = await _supabase.rpc(
+      'set_learner_administrative_assignment',
+      params: {
+        'p_learner_id': learnerId,
+        'p_level_code': levelCode,
+        'p_administrative_area_id': administrativeAreaId,
+      },
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return const {};
+  }
+
+  // --------------------------------------------------------------------------
+  // Phase 1.1 Task C: parent-only consent-based contact matching.
+  // Only SHA-256 digests of normalized numbers ever leave the device. Raw
+  // numbers, contact names, and address books are never requested or sent.
+  // --------------------------------------------------------------------------
+
+  /// Returns the calling parent's contact-matching consent state. The server
+  /// enforces parent role (auth.uid() + parent_accounts row); learner
+  /// sessions have no parent auth and cannot call this.
+  Future<ContactMatchingConsent> getMyContactMatchingConsent() async {
+    final response = await _supabase.rpc('get_my_contact_matching_consent');
+    if (response is Map<String, dynamic>) {
+      return ContactMatchingConsent.fromJson(response);
+    }
+    if (response is Map) {
+      return ContactMatchingConsent.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    return const ContactMatchingConsent();
+  }
+
+  /// Grants contact-matching consent for the calling parent.
+  Future<ContactMatchingConsent> grantContactMatchingConsent({
+    String consentVersion = '1.0',
+  }) async {
+    final response = await _supabase.rpc(
+      'grant_contact_matching_consent',
+      params: {'p_consent_version': consentVersion},
+    );
+    if (response is Map<String, dynamic>) {
+      return ContactMatchingConsent.fromJson(response);
+    }
+    if (response is Map) {
+      return ContactMatchingConsent.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    return ContactMatchingConsent(
+      status: 'granted',
+      consentVersion: consentVersion,
+    );
+  }
+
+  /// Uploads on-device SHA-256 digests (64-hex only) and regenerates matches.
+  /// Digests are validated locally first so a raw number can never be sent.
+  Future<Map<String, dynamic>> syncContactHashes(List<String> hashes) async {
+    final digestPattern = RegExp(r'^[0-9a-f]{64}$');
+    for (final hash in hashes) {
+      if (!digestPattern.hasMatch(hash)) {
+        throw ArgumentError(
+          'Only 64-character hex SHA-256 digests may be synced; '
+          'raw phone numbers must never leave the device.',
+        );
+      }
+    }
+    final response = await _supabase.rpc(
+      'sync_contact_hashes',
+      params: {'p_hashes': hashes},
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return const {};
+  }
+
+  /// Returns this parent's match suggestions: opaque ids/country only,
+  /// never phone numbers, hashes, or personal contact details.
+  Future<List<ContactMatchSuggestion>> getContactMatchSuggestions() async {
+    final response = await _supabase.rpc('get_contact_match_suggestions');
+    if (response is List) {
+      return response
+          .map(
+            (item) => ContactMatchSuggestion.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Withdraws consent; the server deletes uploaded hashes and suggestions
+  /// in both directions so the parent disappears from future matching.
+  Future<ContactMatchingConsent> withdrawContactMatchingConsent() async {
+    final response = await _supabase.rpc('withdraw_contact_matching_consent');
+    if (response is Map<String, dynamic>) {
+      return ContactMatchingConsent.fromJson(response);
+    }
+    if (response is Map) {
+      return ContactMatchingConsent.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    return const ContactMatchingConsent(status: 'withdrawn');
   }
 }

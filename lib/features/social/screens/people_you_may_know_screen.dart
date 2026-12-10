@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../learners/learner_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 
@@ -614,12 +616,16 @@ class _DiscoveryPreferencesTabState
     extends ConsumerState<_DiscoveryPreferencesTab> {
   bool? _showMeInDiscovery;
   bool? _allowRecommendations;
+  bool? _allowDistrictDiscovery;
+  bool? _allowRegionalDiscovery;
   int? _maxRecommendations;
   bool _isSaving = false;
 
   Future<void> _save({
     required bool showMe,
     required bool allowRecs,
+    required bool allowDistrict,
+    required bool allowRegional,
     required int maxRecs,
   }) async {
     setState(() => _isSaving = true);
@@ -630,6 +636,8 @@ class _DiscoveryPreferencesTabState
             learnerId: widget.learnerId,
             showMeInDiscovery: showMe,
             allowRecommendations: allowRecs,
+            allowDistrictDiscovery: allowDistrict,
+            allowRegionalDiscovery: allowRegional,
             maxRecommendations: maxRecs,
             sessionToken: widget.sessionToken,
           );
@@ -644,6 +652,8 @@ class _DiscoveryPreferencesTabState
       setState(() {
         _showMeInDiscovery = null;
         _allowRecommendations = null;
+        _allowDistrictDiscovery = null;
+        _allowRegionalDiscovery = null;
         _maxRecommendations = null;
       });
     } catch (e) {
@@ -669,6 +679,10 @@ class _DiscoveryPreferencesTabState
       data: (prefs) {
         final showMe = _showMeInDiscovery ?? prefs.showMeInDiscovery;
         final allowRecs = _allowRecommendations ?? prefs.allowRecommendations;
+        final allowDistrict =
+            _allowDistrictDiscovery ?? prefs.allowDistrictDiscovery;
+        final allowRegional =
+            _allowRegionalDiscovery ?? prefs.allowRegionalDiscovery;
         final maxRecs = _maxRecommendations ?? prefs.maxRecommendations;
         final readOnly = widget.readOnly;
 
@@ -706,6 +720,34 @@ class _DiscoveryPreferencesTabState
                   ? null
                   : (value) => setState(() => _allowRecommendations = value),
             ),
+            SwitchListTile(
+              title: const Text('Show learners in my district'),
+              subtitle: const Text(
+                'Only when the other learner also opts in. Uses the area '
+                'set below — never your exact location.',
+              ),
+              value: allowDistrict,
+              onChanged: readOnly
+                  ? null
+                  : (value) => setState(() => _allowDistrictDiscovery = value),
+            ),
+            SwitchListTile(
+              title: const Text('Show learners in my region'),
+              subtitle: const Text(
+                'Only when the other learner also opts in. Uses the broader '
+                'area set below.',
+              ),
+              value: allowRegional,
+              onChanged: readOnly
+                  ? null
+                  : (value) => setState(() => _allowRegionalDiscovery = value),
+            ),
+            _AdministrativeAreaPicker(
+              learnerId: widget.learnerId,
+              readOnly: readOnly,
+              onChanged: widget.onChanged,
+              onMessage: widget.onMessage,
+            ),
             const SizedBox(height: 8),
             Text(
               'Suggestions to show: $maxRecs',
@@ -729,6 +771,8 @@ class _DiscoveryPreferencesTabState
                   : () => _save(
                       showMe: showMe,
                       allowRecs: allowRecs,
+                      allowDistrict: allowDistrict,
+                      allowRegional: allowRegional,
                       maxRecs: maxRecs,
                     ),
               child: _isSaving
@@ -739,7 +783,225 @@ class _DiscoveryPreferencesTabState
                     )
                   : const Text('Save discovery settings'),
             ),
+            if (!readOnly) ...[
+              const SizedBox(height: 24),
+              const Text(
+                'Parent contact matching',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Parents only: find other parents you may know using phone '
+                'numbers hashed on this device. Nothing is uploaded in plain '
+                'text, and your address book is never read.',
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.contacts_outlined),
+                label: const Text('Find parents you may know'),
+                onPressed: () => context.push('/social/contact-matching'),
+              ),
+            ],
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Phase 1.1 generic administrative-area picker.
+///
+/// Renders whatever levels the database returns for the learner's country —
+/// no hierarchy is hardcoded. Parents pick areas level-by-level; the deepest
+/// selection is stored as the learner's assignment. No GPS or precise
+/// addresses are involved anywhere.
+class _AdministrativeAreaPicker extends ConsumerStatefulWidget {
+  final String learnerId;
+  final bool readOnly;
+  final VoidCallback onChanged;
+  final ValueChanged<String> onMessage;
+
+  const _AdministrativeAreaPicker({
+    required this.learnerId,
+    required this.readOnly,
+    required this.onChanged,
+    required this.onMessage,
+  });
+
+  @override
+  ConsumerState<_AdministrativeAreaPicker> createState() =>
+      _AdministrativeAreaPickerState();
+}
+
+class _AdministrativeAreaPickerState
+    extends ConsumerState<_AdministrativeAreaPicker> {
+  final Map<String, String> _selectedByLevel = {};
+  List<AdministrativeAreaLevel> _levels = const [];
+  bool _saving = false;
+
+  String get _countryCode {
+    final learner = ref.read(activeLearnerProvider);
+    return learner?.countryCode ?? '';
+  }
+  int _depthOf(String levelCode) {
+    for (final level in _levels) {
+      if (level.levelCode == levelCode) return level.depth;
+    }
+    return -1;
+  }
+
+  Future<void> _save() async {
+    if (_selectedByLevel.isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      // Store the deepest selected area; shallower levels remain derivable
+      // by walking the area hierarchy server-side.
+      String? deepestLevel;
+      String? deepestAreaId;
+      var deepestDepth = -1;
+      _selectedByLevel.forEach((levelCode, areaId) {
+        final depth = _depthOf(levelCode);
+        if (depth > deepestDepth) {
+          deepestDepth = depth;
+          deepestLevel = levelCode;
+          deepestAreaId = areaId;
+        }
+      });
+      if (deepestLevel == null || deepestAreaId == null) return;
+      await ref.read(socialRepositoryProvider).setLearnerAdministrativeAssignment(
+        learnerId: widget.learnerId,
+        levelCode: deepestLevel!,
+        administrativeAreaId: deepestAreaId!,
+      );
+      widget.onMessage('Area saved.');
+      widget.onChanged();
+    } catch (_) {
+      widget.onMessage('Could not save the area.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final countryCode = _countryCode;
+    if (countryCode.isEmpty) return const SizedBox.shrink();
+
+    final levelsAsync = ref.watch(
+      administrativeAreaLevelsProvider(countryCode),
+    );
+    return levelsAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (err, stack) => const SizedBox.shrink(),
+      data: (levels) {
+        if (levels.isEmpty) return const SizedBox.shrink();
+        final sorted = [...levels]
+          ..sort((a, b) => a.depth.compareTo(b.depth));
+        _levels = sorted;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Area',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Choose the area your learner belongs to, from the areas '
+              'configured for your country. This is used only for opted-in '
+              'district/region discovery — no exact location is collected.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+            ),
+            const SizedBox(height: 8),
+            ...sorted.map((level) => _buildLevelDropdown(level)),
+            const SizedBox(height: 8),
+            FilledButton.tonal(
+              onPressed: widget.readOnly || _saving || _selectedByLevel.isEmpty
+                  ? null
+                  : _save,
+              child: _saving
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save area'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+  Widget _buildLevelDropdown(AdministrativeAreaLevel level) {
+    final parentId = level.parentLevelCode == null
+        ? null
+        : _selectedByLevel[level.parentLevelCode];
+    if (level.parentLevelCode != null && parentId == null) {
+      return const SizedBox.shrink();
+    }
+    final areasAsync = ref.watch(
+      administrativeAreasProvider((
+        countryCode: _countryCode,
+        levelCode: level.levelCode,
+        parentId: parentId,
+      )),
+    );
+    return areasAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              height: 16,
+              width: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 8),
+            Text('Loading areas…'),
+          ],
+        ),
+      ),
+      error: (err, stack) => const SizedBox.shrink(),
+      data: (areas) {
+        if (areas.isEmpty) return const SizedBox.shrink();
+        final selectedId = _selectedByLevel[level.levelCode];
+        final selected = areas.any((a) => a.id == selectedId)
+            ? selectedId
+            : null;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: DropdownButtonFormField<String>(
+            key: ValueKey(
+              '${level.levelCode}:$parentId:${selected ?? ''}',
+            ),
+            initialValue: selected,
+            decoration: InputDecoration(labelText: level.displayName),
+            items: areas
+                .map(
+                  (area) => DropdownMenuItem<String>(
+                    value: area.id,
+                    child: Text(area.name),
+                  ),
+                )
+                .toList(),
+            onChanged: widget.readOnly
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _selectedByLevel[level.levelCode] = value;
+                      // Clear deeper selections: their parent area changed.
+                      _selectedByLevel.removeWhere(
+                        (key, _) => _depthOf(key) > level.depth,
+                      );
+                    });
+                  },
+          ),
         );
       },
     );

@@ -5,8 +5,12 @@ void main() {
   group('Phase 1 discovery & connection models', () {
     test('SocialDiscoveryPreferences defaults and round-trip', () {
       final defaults = SocialDiscoveryPreferences.defaults('learner-1');
-      expect(defaults.showMeInDiscovery, isTrue);
-      expect(defaults.allowRecommendations, isTrue);
+      // Phase 1.1: discovery defaults OFF — learners are never discoverable
+      // unless a parent/guardian explicitly opts in.
+      expect(defaults.showMeInDiscovery, isFalse);
+      expect(defaults.allowRecommendations, isFalse);
+      expect(defaults.allowDistrictDiscovery, isFalse);
+      expect(defaults.allowRegionalDiscovery, isFalse);
       expect(defaults.maxRecommendations, 20);
 
       final prefs = SocialDiscoveryPreferences.fromJson({
@@ -30,8 +34,11 @@ void main() {
       final prefs = SocialDiscoveryPreferences.fromJson({
         'learner_id': 'learner-2',
       });
-      expect(prefs.showMeInDiscovery, isTrue);
-      expect(prefs.allowRecommendations, isTrue);
+      // Phase 1.1: missing fields fall back to OFF, never visible.
+      expect(prefs.showMeInDiscovery, isFalse);
+      expect(prefs.allowRecommendations, isFalse);
+      expect(prefs.allowDistrictDiscovery, isFalse);
+      expect(prefs.allowRegionalDiscovery, isFalse);
       expect(prefs.maxRecommendations, 20);
       expect(prefs.updatedAt, isNull);
     });
