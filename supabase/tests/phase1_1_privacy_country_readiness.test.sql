@@ -3,7 +3,7 @@
 -- discovery, default-OFF discovery preferences, parent-only hashed phone
 -- contact matching, and a hard no-GPS guarantee).
 begin;
-select plan(68);
+select plan(76);
 create extension if not exists pgtap;
 
 -- ============================================================================
@@ -33,6 +33,8 @@ select has_function('public', 'get_administrative_area_levels', array['text'], '
 select has_function('public', 'get_administrative_areas', array['text', 'text', 'uuid'], 'get_administrative_areas exists');
 select has_function('public', 'set_learner_administrative_assignment',
   array['uuid', 'text', 'uuid', 'text'], 'set_learner_administrative_assignment exists');
+select has_function('public', 'get_learner_administrative_assignments',
+  array['uuid', 'text'], 'get_learner_administrative_assignments exists');
 select has_function('public', 'update_social_discovery_preferences',
   array['uuid', 'boolean', 'boolean', 'integer', 'boolean', 'boolean', 'text'],
   'update_social_discovery_preferences has the 7-arg Phase 1.1 signature');
@@ -55,6 +57,10 @@ select ok(not has_function_privilege('anon', 'public.sync_contact_hashes(text[])
   'anon cannot execute sync_contact_hashes');
 select ok(has_function_privilege('authenticated', 'public.sync_contact_hashes(text[])', 'execute'),
   'authenticated can execute sync_contact_hashes');
+select ok(has_function_privilege('authenticated', 'public.get_learner_administrative_assignments(uuid, text)', 'execute'),
+  'authenticated can execute assignment reads');
+select ok(not has_function_privilege('anon', 'public.get_learner_administrative_assignments(uuid, text)', 'execute'),
+  'anon cannot execute assignment reads');
 -- Seeded levels: DB-configured per country (never hardcoded client-side).
 select is(
   (select count(*)::int from public.administrative_area_levels where country_code = 'TZ'),
@@ -345,6 +351,36 @@ select ok(coalesce((
   from jsonb_array_elements(public.get_people_you_may_know('00000000-0000-0000-0000-000000000911')) e
   where e ->> 'learner_id' = '00000000-0000-0000-0000-000000000912'), 'NULL') = 'NULL',
   'district signal suppressed when candidate opts out');
+
+-- ============================================================================
+-- Assignment read-back: the picker preloads the learner's saved area.
+-- Viewer 911 is assigned to district 922 (P11 District One) under region 921
+-- (P11 Test Region); parent 901's context is active here.
+-- ============================================================================
+select is(
+  (select e ->> 'area_name'
+   from jsonb_array_elements(public.get_learner_administrative_assignments('00000000-0000-0000-0000-000000000911')) e
+   where e ->> 'level_code' = 'district'),
+  'P11 District One', 'saved district assignment reads back');
+select is(
+  (select e ->> 'area_name'
+   from jsonb_array_elements(public.get_learner_administrative_assignments('00000000-0000-0000-0000-000000000911')) e
+   where e ->> 'level_code' = 'region'),
+  'P11 Test Region', 'ancestor region assignment returned for picker preload');
+select is(
+  jsonb_array_length(public.get_learner_administrative_assignments('00000000-0000-0000-0000-000000000911')),
+  2, 'assignment read returns district + region ancestor rows');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000904', true);
+select throws_ok(
+  $$select public.get_learner_administrative_assignments('00000000-0000-0000-0000-000000000911')$$,
+  '42501', 'Unauthorized learner',
+  'unauthorized parent cannot read learner assignments');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000901', true);
+select throws_ok(
+  $$select public.get_learner_administrative_assignments('00000000-0000-0000-0000-000000000911', 'fake-learner-session')$$,
+  '42501', 'Unauthorized learner',
+  'invalid learner session token rejected for assignment reads');
 -- ============================================================================
 -- Task C: parent-only consent-based hashed contact matching.
 -- Consent contexts: parent 901 (viewer) and 902 (matched parent).

@@ -176,6 +176,38 @@ void main() {
       expect(notGiven.status, 'not_given');
     });
 
+    test('LearnerAdministrativeAssignment parses ancestor chain rows', () {
+      final district = LearnerAdministrativeAssignment.fromJson({
+        'learner_id': 'learner-1',
+        'country_code': 'TZ',
+        'level_code': 'district',
+        'administrative_area_id': 'area-ilala',
+        'area_name': 'Ilala',
+        'parent_id': 'area-dsm',
+        'assigned_by_parent_user_id': 'parent-1',
+        'updated_at': '2026-12-11T10:00:00Z',
+      });
+      expect(district.learnerId, 'learner-1');
+      expect(district.levelCode, 'district');
+      expect(district.administrativeAreaId, 'area-ilala');
+      expect(district.areaName, 'Ilala');
+      expect(district.parentId, 'area-dsm');
+      expect(district.updatedAt, isNotNull);
+      expect(district.toJson()['administrative_area_id'], 'area-ilala');
+
+      // Ancestor (region) row: root level has no parent.
+      final region = LearnerAdministrativeAssignment.fromJson({
+        'learner_id': 'learner-1',
+        'country_code': 'TZ',
+        'level_code': 'region',
+        'administrative_area_id': 'area-dsm',
+        'area_name': 'Dar es Salaam',
+        'parent_id': null,
+      });
+      expect(region.parentId, isNull);
+      expect(region.updatedAt, isNull);
+    });
+
     test('ContactMatchSuggestion carries no phone data', () {
       final suggestion = ContactMatchSuggestion.fromJson({
         'matched_parent_user_id': 'parent-9',

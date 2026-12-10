@@ -79,6 +79,12 @@ Migration: `supabase/migrations/20261211000000_phase1_1_privacy_country_readines
   (explicit assignments ∪ school area ∪ ancestors — never device/GPS derived).
 - Read RPCs `get_administrative_area_levels` / `get_administrative_areas` are
   granted to `anon` + `authenticated` (public reference data, `is_enabled` only).
+- Assignment read-back (follow-up migration
+  `20261212000000_phase1_1_geography_assignment_read.sql`):
+  `get_learner_administrative_assignments(learner_id, session_token)` guarded
+  by `can_access_social_learner`, authenticated-only; returns each explicit
+  assignment **with its ancestor chain** so the picker preloads every level
+  (e.g. a saved district also shows its region). Writes remain parent-only.
 ### 2.2 Task B — default‑OFF district/regional discovery
 
 - `social_discovery_preferences` gains `allow_district_discovery` /
@@ -150,8 +156,7 @@ added. Geography is parent‑provided administrative names only.
 - UI: district/regional opt‑in switches + generic DB‑driven area picker in the
   Discovery tab; parent‑only `ContactMatchingScreen` at
   `/social/contact-matching` (manual entry, on‑device hashing, consent switch,
-  opaque suggestions). Known limitation: the picker starts empty rather than
-  pre‑loading the learner's existing assignment.
+  opaque suggestions).
 
 ### 2.6 Validation (Phase 1.1)
 

@@ -1225,6 +1225,61 @@ class AdministrativeArea {
   };
 }
 
+/// A learner's saved administrative-area assignment at one level, as
+/// returned by `get_learner_administrative_assignments`.
+///
+/// The RPC returns explicit assignments *plus* their ancestor chain, so a
+/// single saved district assignment also carries the region row — the picker
+/// uses these to preload every level dropdown. Parent-provided area names
+/// only; never GPS or precise-location data.
+class LearnerAdministrativeAssignment {
+  final String learnerId;
+  final String countryCode;
+  final String levelCode;
+  final String administrativeAreaId;
+  final String? areaName;
+  final String? parentId;
+  final String? assignedByParentUserId;
+  final DateTime? updatedAt;
+
+  const LearnerAdministrativeAssignment({
+    required this.learnerId,
+    required this.countryCode,
+    required this.levelCode,
+    required this.administrativeAreaId,
+    this.areaName,
+    this.parentId,
+    this.assignedByParentUserId,
+    this.updatedAt,
+  });
+
+  factory LearnerAdministrativeAssignment.fromJson(Map<String, dynamic> json) {
+    return LearnerAdministrativeAssignment(
+      learnerId: json['learner_id'] as String? ?? '',
+      countryCode: json['country_code'] as String? ?? '',
+      levelCode: json['level_code'] as String? ?? '',
+      administrativeAreaId: json['administrative_area_id'] as String? ?? '',
+      areaName: json['area_name'] as String?,
+      parentId: json['parent_id'] as String?,
+      assignedByParentUserId: json['assigned_by_parent_user_id'] as String?,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'learner_id': learnerId,
+    'country_code': countryCode,
+    'level_code': levelCode,
+    'administrative_area_id': administrativeAreaId,
+    'area_name': areaName,
+    'parent_id': parentId,
+    'assigned_by_parent_user_id': assignedByParentUserId,
+    'updated_at': updatedAt?.toIso8601String(),
+  };
+}
+
 /// Canonical phone normalization for on-device contact-match hashing.
 /// Mirrors server `normalize_and_hash_phone()`: digits only, SHA-256 hex.
 String normalizePhoneForHashing(String rawPhone, {required String dialCode}) {

@@ -91,6 +91,33 @@ void main() {
         return;
       }
 
+      if (path == '/rest/v1/rpc/get_learner_administrative_assignments') {
+        recordedCalls['assignment_get'] = body;
+        _writeJson(request, 200, [
+          {
+            'learner_id': body['p_learner_id'],
+            'country_code': 'TZ',
+            'level_code': 'district',
+            'administrative_area_id': 'area-ilala',
+            'area_name': 'Ilala',
+            'parent_id': 'area-dsm',
+            'assigned_by_parent_user_id': 'parent-1',
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          {
+            'learner_id': body['p_learner_id'],
+            'country_code': 'TZ',
+            'level_code': 'region',
+            'administrative_area_id': 'area-dsm',
+            'area_name': 'Dar es Salaam',
+            'parent_id': null,
+            'assigned_by_parent_user_id': 'parent-1',
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+        ]);
+        return;
+      }
+
       if (path == '/rest/v1/rpc/set_learner_administrative_assignment') {
         recordedCalls['assignment'] = body;
         _writeJson(request, 200, {
@@ -206,6 +233,31 @@ void main() {
     expect(
       recordedCalls['assignment'].containsKey('p_session_token'),
       isFalse,
+    );
+  });
+
+  test('getLearnerAdministrativeAssignments returns assignment + ancestors', () async {
+    final assignments = await repository.getLearnerAdministrativeAssignments(
+      'learner-1',
+    );
+
+    expect(assignments.length, 2);
+    expect(
+      assignments.map((a) => a.administrativeAreaId),
+      containsAll(['area-ilala', 'area-dsm']),
+    );
+    expect(recordedCalls['assignment_get']['p_learner_id'], 'learner-1');
+  });
+
+  test('getLearnerAdministrativeAssignments forwards the session token', () async {
+    await repository.getLearnerAdministrativeAssignments(
+      'learner-1',
+      sessionToken: 'valid-session-token',
+    );
+
+    expect(
+      recordedCalls['assignment_get']['p_session_token'],
+      'valid-session-token',
     );
   });
 

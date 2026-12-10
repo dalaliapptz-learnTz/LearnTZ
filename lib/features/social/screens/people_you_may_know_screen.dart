@@ -744,6 +744,7 @@ class _DiscoveryPreferencesTabState
             ),
             _AdministrativeAreaPicker(
               learnerId: widget.learnerId,
+              sessionToken: widget.sessionToken,
               readOnly: readOnly,
               onChanged: widget.onChanged,
               onMessage: widget.onMessage,
@@ -816,14 +817,22 @@ class _DiscoveryPreferencesTabState
 /// no hierarchy is hardcoded. Parents pick areas level-by-level; the deepest
 /// selection is stored as the learner's assignment. No GPS or precise
 /// addresses are involved anywhere.
+///
+/// The picker's initial selections are preloaded from the learner's saved
+/// assignments (including ancestors, so a saved district also shows its
+/// region) via [learnerAdministrativeAssignmentsProvider]. Seeding happens
+/// once per learner: once the parent starts changing selections, their local
+/// choices win over later provider rebuilds.
 class _AdministrativeAreaPicker extends ConsumerStatefulWidget {
   final String learnerId;
+  final String? sessionToken;
   final bool readOnly;
   final VoidCallback onChanged;
   final ValueChanged<String> onMessage;
 
   const _AdministrativeAreaPicker({
     required this.learnerId,
+    required this.sessionToken,
     required this.readOnly,
     required this.onChanged,
     required this.onMessage,
@@ -839,6 +848,34 @@ class _AdministrativeAreaPickerState
   final Map<String, String> _selectedByLevel = {};
   List<AdministrativeAreaLevel> _levels = const [];
   bool _saving = false;
+
+  /// Learner whose saved assignments have already seeded [_selectedByLevel].
+  /// Guards against re-seeding (and clobbering in-progress edits) when the
+  /// assignments provider rebuilds — e.g. after a save invalidates it.
+  String? _seededForLearnerId;
+  bool _userEdited = false;
+
+  /// Preloads the picker's selections from the learner's saved assignments.
+  ///
+  /// Only the first data emission per learner seeds the map, and only before
+  /// the parent has manually changed a selection — later provider rebuilds
+  /// (refresh, post-save invalidation) never overwrite in-progress edits.
+  void _seedFromAssignments(List<LearnerAdministrativeAssignment> assignments) {
+    if (_userEdited || _seededForLearnerId == widget.learnerId) return;
+    _seededForLearnerId = widget.learnerId;
+    final seeded = <String, String>{
+      for (final assignment in assignments)
+        if (assignment.levelCode.isNotEmpty &&
+            assignment.administrativeAreaId.isNotEmpty)
+          assignment.levelCode: assignment.administrativeAreaId,
+    };
+    if (seeded.isEmpty) return;
+    // Mutating state during build is unsafe; apply on the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _selectedByLevel.addAll(seeded));
+    });
+  }
 
   String get _countryCode {
     final learner = ref.read(activeLearnerProvider);
@@ -874,6 +911,14 @@ class _AdministrativeAreaPickerState
         levelCode: deepestLevel!,
         administrativeAreaId: deepestAreaId!,
       );
+      // Reload assignments (incl. ancestors) so the picker reflects the newly
+      // saved area; seeding is guarded so in-progress edits are preserved.
+      ref.invalidate(
+        learnerAdministrativeAssignmentsProvider((
+          learnerId: widget.learnerId,
+          sessionToken: widget.sessionToken,
+        )),
+      );
       widget.onMessage('Area saved.');
       widget.onChanged();
     } catch (_) {
@@ -887,6 +932,19 @@ class _AdministrativeAreaPickerState
   Widget build(BuildContext context) {
     final countryCode = _countryCode;
     if (countryCode.isEmpty) return const SizedBox.shrink();
+
+    // Preload the learner's saved assignments (guarded: seeds once per
+    // learner, never overwrites in-progress edits).
+    final assignmentsAsync = ref.watch(
+      learnerAdministrativeAssignmentsProvider((
+        learnerId: widget.learnerId,
+        sessionToken: widget.sessionToken,
+      )),
+    );
+    final savedAssignments = assignmentsAsync.asData?.value;
+    if (savedAssignments != null) {
+      _seedFromAssignments(savedAssignments);
+    }
 
     final levelsAsync = ref.watch(
       administrativeAreaLevelsProvider(countryCode),
@@ -994,6 +1052,7 @@ class _AdministrativeAreaPickerState
                 : (value) {
                     if (value == null) return;
                     setState(() {
+                      _userEdited = true;
                       _selectedByLevel[level.levelCode] = value;
                       // Clear deeper selections: their parent area changed.
                       _selectedByLevel.removeWhere(

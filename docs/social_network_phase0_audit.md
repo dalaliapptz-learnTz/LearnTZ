@@ -309,3 +309,10 @@ location surface, plugin, permission, or code was added.
   discovery) now have explicit test coverage for the new surfaces — matching is
   parent‑to‑parent, hashed, consent‑revocable, and learner accounts never
   participate.
+- **Follow-up (2026-12-10):** the area picker now preloads saved assignments.
+  Migration `20261212000000_phase1_1_geography_assignment_read.sql` adds
+  `get_learner_administrative_assignments` (guarded by
+  `can_access_social_learner`, authenticated-only, ancestors included); the
+  picker seeds from it once per learner without clobbering in-progress edits.
+  pgTAP Phase 1.1 suite extended to 76 assertions; widget test proves district
+  + region preload.

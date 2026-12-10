@@ -901,6 +901,36 @@ class SocialRepository {
     return const [];
   }
 
+  /// Fetches a learner's saved administrative-area assignments, including
+  /// ancestor rows (a saved district also returns its region), so the picker
+  /// can preload every level dropdown.
+  ///
+  /// Read access mirrors `getDiscoveryPreferences`: the learner's own session
+  /// token (read-only screens) or an authorized parent may read back what a
+  /// parent set. Writes stay parent-only via
+  /// [setLearnerAdministrativeAssignment]. Never acquires location data —
+  /// returns DB-configured area ids/names only.
+  Future<List<LearnerAdministrativeAssignment>>
+  getLearnerAdministrativeAssignments(
+    String learnerId, {
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_learner_administrative_assignments',
+      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+    );
+    if (response is List) {
+      return response
+          .map(
+            (item) => LearnerAdministrativeAssignment.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
   /// Sets a learner's administrative-area assignment at a level.
   ///
   /// Parent-only by construction: this method deliberately has NO

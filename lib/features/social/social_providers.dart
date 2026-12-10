@@ -249,6 +249,21 @@ final administrativeAreaLevelsProvider =
       return repo.getAdministrativeAreaLevels(countryCode);
     });
 
+/// The learner's saved area assignments (incl. ancestors), used to preload
+/// the picker dropdowns. Pass the learner's session token for session-based
+/// (read-only) learners; parents pass null and rely on their auth session.
+final learnerAdministrativeAssignmentsProvider =
+    FutureProvider.family<
+      List<LearnerAdministrativeAssignment>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getLearnerAdministrativeAssignments(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
 final administrativeAreasProvider =
     FutureProvider.family<
       List<AdministrativeArea>,
