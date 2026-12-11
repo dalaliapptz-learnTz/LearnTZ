@@ -7,10 +7,10 @@ import '../social_providers.dart';
 
 /// Feed/saved-post media for one [SocialPost]:
 /// - a single item renders full-width (images tap through to the full-screen
-///   viewer; videos play inline),
+///   viewer; videos autoplay muted/inline),
 /// - multiple items render as a swipeable carousel (peek + position dots)
 ///   with the same full-screen viewer for images and inline playback for
-///   the (single) video.
+///   the (single) video — the video autoplays only on the current page.
 ///
 /// Every URL is minted on demand via the visibility-gated
 /// `sign-social-media` edge function; nothing here assumes a public URL.
@@ -72,6 +72,7 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
         thumbnailSignedUrl: items.single.thumbnailStoragePath == null
             ? null
             : _signedUrl(items.single.thumbnailStoragePath!),
+        autoplay: true,
         onRetry: () => _retry(items.single.storagePath),
         onOpenViewer: () => _openViewer(0),
       );
@@ -99,6 +100,9 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
                   thumbnailSignedUrl: item.thumbnailStoragePath == null
                       ? null
                       : _signedUrl(item.thumbnailStoragePath!),
+                  // Only the visible carousel page autoplays, so
+                  // off-screen videos don't stream or play silently.
+                  autoplay: index == _page,
                   onRetry: () => _retry(item.storagePath),
                   onOpenViewer: () => _openViewer(index),
                 ),
@@ -146,12 +150,19 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
 
 /// One media tile: resolves its signed URL with loading/error/retry states,
 /// then renders the image (tap → viewer) or the inline video player.
+/// Videos use the stored thumbnail (or first-frame poster) as the
+/// pre-play backdrop; when [autoplay] is on they start muted playback
+/// immediately, otherwise the backdrop gets a play button instead.
 class _GalleryTile extends ConsumerStatefulWidget {
   final SocialPostMedia media;
   final String viewerLearnerId;
   final String? sessionToken;
   final Future<String?> signedUrl;
   final Future<String?>? thumbnailSignedUrl;
+
+  /// Muted-playback request for videos. True for single-item posts and
+  /// the full-screen viewer; for carousels only the current page.
+  final bool autoplay;
   final VoidCallback onRetry;
   final VoidCallback onOpenViewer;
 
@@ -162,6 +173,7 @@ class _GalleryTile extends ConsumerStatefulWidget {
     this.sessionToken,
     required this.signedUrl,
     this.thumbnailSignedUrl,
+    this.autoplay = false,
     required this.onRetry,
     required this.onOpenViewer,
   });
@@ -171,7 +183,18 @@ class _GalleryTile extends ConsumerStatefulWidget {
 }
 
 class _GalleryTileState extends ConsumerState<_GalleryTile> {
+  /// Once playback starts (autoplay or tap) it stays mounted; a later
+  /// autoplay=false (carousel page change) only pauses it instead of
+  /// swapping back to the poster, avoiding a fresh player init.
   bool _playing = false;
+
+  @override
+  void didUpdateWidget(covariant _GalleryTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.autoplay != widget.autoplay && widget.autoplay) {
+      setState(() => _playing = true);
+    }
+  }
 
   double get _aspectRatio {
     final ar = widget.media.aspectRatio;
@@ -260,7 +283,7 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
   }
 
   Widget _videoTile(String url) {
-    if (!_playing) {
+    if (!_playing && !widget.autoplay) {
       return AspectRatio(
         aspectRatio: _aspectRatio,
         child: GestureDetector(
@@ -325,6 +348,11 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
       key: ValueKey('video-${widget.media.storagePath}'),
       url: url,
       aspectRatio: _aspectRatio,
+      autoplay: widget.autoplay,
+      backdrop: _VideoPoster(
+        thumbnailSignedUrl: widget.thumbnailSignedUrl,
+        videoUrl: url,
+      ),
     );
   }
 }
@@ -436,16 +464,28 @@ class _VideoPosterState extends State<_VideoPoster> {
   }
 }
 
-/// Inline video playback: loading spinner → player with play/pause toggle,
-/// progress bar, mute toggle, and a retry state on init/stream errors.
+/// Inline video playback: loading backdrop (poster/first frame) → player
+/// with play/pause toggle, progress bar, mute toggle, and a retry state
+/// on init/stream errors. With [autoplay], playback starts muted right
+/// after init (browsers allow muted autoplay without a user gesture);
+/// [autoplay] flipping off pauses, flipping on resumes when initialized.
 class _InlineVideoPlayer extends StatefulWidget {
   final String url;
   final double aspectRatio;
+
+  /// Start (and keep) playing muted as soon as the stream initializes.
+  final bool autoplay;
+
+  /// Shown behind the player while the stream initializes, so the tile
+  /// never flashes black when autoplay is on.
+  final Widget? backdrop;
 
   const _InlineVideoPlayer({
     super.key,
     required this.url,
     required this.aspectRatio,
+    this.autoplay = false,
+    this.backdrop,
   });
 
   @override
@@ -474,7 +514,13 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
       await controller.initialize();
       if (!mounted || token != _initToken) return;
       await controller.setLooping(true);
-      setState(() {});
+      if (widget.autoplay) {
+        // Muted autoplay (autoplay policies permit muted playback
+        // without a user gesture); the volume button unmutes.
+        await controller.setVolume(0);
+        await controller.play();
+      }
+      if (mounted && token == _initToken) setState(() {});
     } catch (_) {
       if (mounted && token == _initToken) setState(() {});
     }
@@ -486,6 +532,18 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
     if (oldWidget.url != widget.url) {
       _controller?.dispose();
       _init();
+      return;
+    }
+    // Carousel page changes flip autoplay: resume when this tile becomes
+    // visible, pause when it leaves (player stays mounted).
+    if (oldWidget.autoplay != widget.autoplay) {
+      final controller = _controller;
+      if (controller == null || !controller.value.isInitialized) return;
+      if (widget.autoplay) {
+        controller.play();
+      } else {
+        controller.pause();
+      }
     }
   }
 
@@ -500,13 +558,15 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller == null) {
+      final backdrop = widget.backdrop;
       return AspectRatio(
         aspectRatio: widget.aspectRatio,
-        child: Container(
-          color: Colors.black,
-          child: const Center(
-            child: CircularProgressIndicator(color: Colors.white),
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ?backdrop,
+            const Center(child: CircularProgressIndicator(color: Colors.white)),
+          ],
         ),
       );
     }
@@ -550,13 +610,17 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
           );
         }
         if (!value.isInitialized) {
+          final backdrop = widget.backdrop;
           return AspectRatio(
             aspectRatio: widget.aspectRatio,
-            child: Container(
-              color: Colors.black,
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.white),
-              ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ?backdrop,
+                const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
+              ],
             ),
           );
         }
@@ -673,7 +737,8 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
 }
 
 /// Full-screen mixed-media viewer (PageView + counter). Images get
-/// pinch-to-zoom; videos play inline with the same controls as the feed.
+/// pinch-to-zoom; videos autoplay muted inline with the same controls as
+/// the feed (volume button unmutes).
 class _SocialMediaViewer extends StatefulWidget {
   final List<SocialPostMedia> media;
   final int initialIndex;
@@ -772,6 +837,7 @@ class _SocialMediaViewerState extends State<_SocialMediaViewer> {
                   aspectRatio: (ar != null && ar > 0)
                       ? ar.clamp(0.5, 2.5)
                       : 16 / 9,
+                  autoplay: true,
                 ),
               );
             },

@@ -240,12 +240,15 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
-      expect(find.text('1:05'), findsOneWidget);
+      // Autoplay: the player mounts immediately (thumbnail is the
+      // loading backdrop) instead of waiting for a tap — no big
+      // center play affordance.
+      expect(find.byIcon(Icons.play_circle_fill), findsNothing);
       // Regression: the single-item branch must request the stored
       // thumbnail, otherwise the poster renders as a black placeholder.
       expect(repo.requested, contains('learners/a1/t.jpg'));
-      await tester.pumpAndSettle();
+      // No pumpAndSettle: the autoplaying player is mounted and its
+      // loading spinner never settles in tests.
     });
 
     testWidgets('single video without thumbnail shows play affordance', (
@@ -273,8 +276,9 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
-      expect(find.text('1:05'), findsOneWidget);
+      // Autoplay: playback starts without a tap; no play affordance
+      // is required before playback.
+      expect(find.byIcon(Icons.play_circle_fill), findsNothing);
       // No stored thumbnail path: only the video itself is signed. The
       // poster falls back to the video's first frame.
       expect(repo.requested, contains('learners/a1/v.mp4'));
