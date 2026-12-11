@@ -50,7 +50,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_or_create_learner_social_profile',
-      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
 
     if (response is Map<String, dynamic>) {
@@ -88,7 +88,7 @@ class SocialRepository {
         'p_allow_follower_requests': allowFollowerRequests,
         'p_show_achievements': showAchievements,
         'p_show_communities': showCommunities,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -113,7 +113,7 @@ class SocialRepository {
       params: {
         'p_target_learner_id': targetLearnerId,
         'p_viewer_learner_id': ?viewerLearnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -145,7 +145,7 @@ class SocialRepository {
         'p_subject_id': ?subjectId,
         'p_limit': limit,
         'p_offset': offset,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -210,7 +210,7 @@ class SocialRepository {
       params: {
         'p_blocker_learner_id': blockerLearnerId,
         'p_blocked_learner_id': blockedLearnerId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     return response as bool? ?? false;
@@ -223,7 +223,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_blocked_learners',
-      params: {'p_learner_id': learnerId, ?'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
     if (response is List) {
       return response
@@ -252,7 +252,7 @@ class SocialRepository {
         'p_muter_learner_id': muterLearnerId,
         'p_muted_learner_id': mutedLearnerId,
         'p_reason': ?reason,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     return response as bool? ?? false;
@@ -270,7 +270,7 @@ class SocialRepository {
       params: {
         'p_muter_learner_id': muterLearnerId,
         'p_muted_learner_id': mutedLearnerId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     return response as bool? ?? false;
@@ -282,7 +282,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_muted_learners',
-      params: {'p_learner_id': learnerId, ?'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
     if (response is List) {
       return response
@@ -309,7 +309,7 @@ class SocialRepository {
       params: {
         'p_learner_id': learnerId,
         'p_community_id': communityId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     return response as bool? ?? false;
@@ -327,7 +327,7 @@ class SocialRepository {
       params: {
         'p_learner_id': learnerId,
         'p_community_id': communityId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     return response as bool? ?? false;
@@ -348,7 +348,7 @@ class SocialRepository {
       params: {
         'p_post_id': postId,
         'p_learner_id': learnerId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
         'p_community_id': ?targetCommunityId,
       },
       action: 'post_share',
@@ -372,7 +372,7 @@ class SocialRepository {
         'p_report_id': reportId,
         'p_learner_id': learnerId,
         'p_grounds': grounds,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     if (response is Map<String, dynamic>) return response;
@@ -414,7 +414,7 @@ class SocialRepository {
       params: {
         'p_learner_id': learnerId,
         'p_declared_mime': declaredMime,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
       action: 'media_prepare',
     );
@@ -469,9 +469,8 @@ class SocialRepository {
       body: {
         'storage_path': storagePath,
         'declared_mime': declaredMime,
-        ?'session_token': sessionToken,
-        if (thumbnailStoragePath != null)
-          'thumbnail_storage_path': thumbnailStoragePath,
+        'session_token': ?sessionToken,
+        'thumbnail_storage_path': ?thumbnailStoragePath,
       },
     );
     final data = verified.data;
@@ -516,7 +515,7 @@ class SocialRepository {
       body: {
         'storage_path': storagePath,
         'viewer_learner_id': viewerLearnerId,
-        ?'session_token': sessionToken,
+        'session_token': ?sessionToken,
       },
     );
     final data = response.data;
@@ -538,7 +537,7 @@ class SocialRepository {
         'p_post_id': postId,
         'p_learner_id': learnerId,
         'p_media_id': mediaId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     return response as bool? ?? false;
@@ -569,7 +568,7 @@ class SocialRepository {
         'p_topic_id': ?topicId,
         'p_tags': tags,
         'p_community_id': ?communityId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
       action: 'post_create',
     );
@@ -596,7 +595,7 @@ class SocialRepository {
         'p_post_id': postId,
         'p_learner_id': learnerId,
         'p_reaction_type': reactionType,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -617,7 +616,7 @@ class SocialRepository {
       params: {
         'p_learner_id': learnerId,
         'p_limit': limit,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
     if (response is List) {
@@ -642,7 +641,7 @@ class SocialRepository {
       params: {
         'p_post_id': postId,
         'p_viewer_learner_id': ?viewerLearnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -673,7 +672,7 @@ class SocialRepository {
         'p_author_learner_id': authorLearnerId,
         'p_content': content,
         'p_parent_comment_id': ?parentCommentId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -697,7 +696,7 @@ class SocialRepository {
       params: {
         'p_post_id': postId,
         'p_learner_id': learnerId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -716,7 +715,7 @@ class SocialRepository {
       params: {
         'p_follower_learner_id': followerLearnerId,
         'p_target_learner_id': targetLearnerId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -739,7 +738,7 @@ class SocialRepository {
         'p_blocker_learner_id': blockerLearnerId,
         'p_blocked_learner_id': blockedLearnerId,
         'p_reason': ?reason,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -753,7 +752,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_learner_communities',
-      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
 
     if (response is List) {
@@ -778,7 +777,7 @@ class SocialRepository {
       params: {
         'p_learner_id': learnerId,
         'p_tier': ?tier,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -805,7 +804,7 @@ class SocialRepository {
       params: {
         'p_community_id': communityId,
         'p_learner_id': learnerId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -824,7 +823,7 @@ class SocialRepository {
       params: {
         'p_community_id': communityId,
         'p_learner_id': learnerId,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -842,7 +841,7 @@ class SocialRepository {
       params: {
         'p_community_id': communityId,
         'p_learner_id': learnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -871,7 +870,7 @@ class SocialRepository {
         'p_channel_id': channelId,
         'p_viewer_learner_id': viewerLearnerId,
         'p_limit': limit,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -900,7 +899,7 @@ class SocialRepository {
         'p_channel_id': channelId,
         'p_author_learner_id': authorLearnerId,
         'p_content': content,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -929,7 +928,7 @@ class SocialRepository {
       params: {
         'p_community_id': communityId,
         'p_learner_id': learnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1045,7 +1044,7 @@ class SocialRepository {
       params: {
         'p_community_id': communityId,
         'p_learner_id': learnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
         'p_limit': limit,
       },
     );
@@ -1228,7 +1227,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_active_challenges',
-      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
 
     if (response is List) {
@@ -1256,7 +1255,7 @@ class SocialRepository {
       params: {
         'p_challenge_id': challengeId,
         'p_learner_id': learnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
       action: 'challenge_start',
     );
@@ -1303,7 +1302,7 @@ class SocialRepository {
         'p_time_spent_seconds': timeSpentSeconds,
         'p_attempt_token': attemptToken,
         'p_idempotency_key': idempotencyKey,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
       action: 'challenge_submit',
     );
@@ -1336,7 +1335,7 @@ class SocialRepository {
         'p_scope_id': ?scopeId,
         'p_limit': limit,
         'p_viewer_learner_id': viewerLearnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
         'p_subject_id': ?subjectId,
         'p_challenge_id': ?challengeId,
       },
@@ -1372,7 +1371,7 @@ class SocialRepository {
         'p_target_id': targetId,
         'p_reason_category': reasonCategory,
         'p_details': ?details,
-        ?'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1438,7 +1437,7 @@ class SocialRepository {
         'p_learner_id': learnerId,
         'p_unread_only': unreadOnly,
         'p_limit': limit,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1465,7 +1464,7 @@ class SocialRepository {
       params: {
         'p_learner_id': learnerId,
         'p_notification_ids': ?notificationIds,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1479,7 +1478,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_unread_notification_count',
-      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
 
     return (response as num?)?.toInt() ?? 0;
@@ -1493,7 +1492,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_social_notification_preferences',
-      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
 
     if (response is Map<String, dynamic>) {
@@ -1558,7 +1557,7 @@ class SocialRepository {
       'get_my_membership_requests',
       params: {
         'p_learner_id': learnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
         'p_limit': limit,
       },
     );
@@ -1596,7 +1595,7 @@ class SocialRepository {
         'p_title': title,
         'p_content': content,
         'p_community_id': ?communityId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
       action: 'resource_share',
     );
@@ -1617,7 +1616,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_social_discovery_preferences',
-      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
 
     if (response is Map<String, dynamic>) {
@@ -1654,7 +1653,7 @@ class SocialRepository {
         'p_allow_district_discovery': ?allowDistrictDiscovery,
         'p_allow_regional_discovery': ?allowRegionalDiscovery,
         'p_max_recommendations': ?maxRecommendations,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1678,7 +1677,7 @@ class SocialRepository {
       'get_people_you_may_know',
       params: {
         'p_viewer_learner_id': viewerLearnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
         'p_limit': limit,
       },
     );
@@ -1708,7 +1707,7 @@ class SocialRepository {
         'p_requester_learner_id': requesterLearnerId,
         'p_target_learner_id': targetLearnerId,
         'p_message': ?message,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1733,7 +1732,7 @@ class SocialRepository {
       params: {
         'p_target_learner_id': targetLearnerId,
         'p_request_id': requestId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1753,7 +1752,7 @@ class SocialRepository {
       params: {
         'p_target_learner_id': targetLearnerId,
         'p_request_id': requestId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1773,7 +1772,7 @@ class SocialRepository {
       params: {
         'p_requester_learner_id': requesterLearnerId,
         'p_request_id': requestId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
       },
     );
 
@@ -1792,7 +1791,7 @@ class SocialRepository {
       'get_pending_connection_requests',
       params: {
         'p_learner_id': learnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
         'p_limit': limit,
       },
     );
@@ -1819,7 +1818,7 @@ class SocialRepository {
       'get_sent_connection_requests',
       params: {
         'p_learner_id': learnerId,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
         'p_limit': limit,
       },
     );
@@ -1905,7 +1904,7 @@ class SocialRepository {
   }) async {
     final response = await _supabase.rpc(
       'get_learner_administrative_assignments',
-      params: {'p_learner_id': learnerId, 'p_session_token': sessionToken},
+      params: {'p_learner_id': learnerId, 'p_session_token': ?sessionToken},
     );
     if (response is List) {
       return response

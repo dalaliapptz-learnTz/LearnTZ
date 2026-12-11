@@ -625,6 +625,38 @@ void main() {
         return;
       }
 
+      if (path == '/rest/v1/rpc/unblock_learner') {
+        recordedCalls['unblock_learner'] = body;
+        _writeJson(request, 200, true);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/prepare_social_media_upload') {
+        recordedCalls['prepare_media'] = body;
+        _writeJson(request, 200, {
+          'storage_path': 'learners/learner-1/media-1.png',
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/attach_media_to_post') {
+        recordedCalls['attach_media'] = body;
+        _writeJson(request, 200, true);
+        return;
+      }
+
+      if (path == '/functions/v1/verify-social-media') {
+        recordedCalls['verify_media_fn'] = body;
+        _writeJson(request, 200, {'status': 'approved', 'media_id': 'media-1'});
+        return;
+      }
+
+      if (path == '/functions/v1/sign-social-media') {
+        recordedCalls['sign_media_fn'] = body;
+        _writeJson(request, 200, {'url': 'https://example.invalid/signed'});
+        return;
+      }
+
       _writeJson(request, 404, {'message': 'Not found: $path'});
     });
 
@@ -1124,4 +1156,251 @@ void main() {
       expect(recordedCalls['mark_read']['p_learner_id'], 'learner-1');
     },
   );
+
+  // --------------------------------------------------------------------------
+  // Regression: null session tokens are OMITTED (value-side `?sessionToken`),
+  // never sent as explicit null or with a key-side `?`. Parent-managed
+  // viewers pass `sessionToken: null`; PostgREST then applies the server
+  // default instead of an explicit NULL argument. Covers representative
+  // calls from each group fixed for `invalid_null_aware_operator`.
+  // --------------------------------------------------------------------------
+
+  test('null session token is omitted on profile/feed RPCs', () async {
+    await repository.getOrCreateProfile('learner-1');
+    expect(recordedCalls['get_or_create'], {'p_learner_id': 'learner-1'});
+
+    await repository.getPublicProfile(targetLearnerId: 'learner-888');
+    final publicBody = recordedCalls['get_public'] as Map<String, dynamic>;
+    expect(publicBody.containsKey('p_session_token'), isFalse);
+    expect(publicBody.containsKey('p_viewer_learner_id'), isFalse);
+
+    await repository.getSocialFeed(viewerLearnerId: 'learner-1');
+    final feedBody = recordedCalls['get_feed'] as Map<String, dynamic>;
+    expect(feedBody.containsKey('p_session_token'), isFalse);
+    expect(feedBody.containsKey('p_post_type'), isFalse);
+    expect(feedBody.containsKey('p_subject_id'), isFalse);
+  });
+
+  test('non-null session token is preserved on profile/feed RPCs', () async {
+    await repository.getOrCreateProfile('learner-1', sessionToken: 'tok-abc');
+    expect(recordedCalls['get_or_create'], {
+      'p_learner_id': 'learner-1',
+      'p_session_token': 'tok-abc',
+    });
+
+    await repository.getSocialFeed(
+      viewerLearnerId: 'learner-1',
+      sessionToken: 'tok-abc',
+    );
+    expect(recordedCalls['get_feed']['p_session_token'], 'tok-abc');
+  });
+
+  test(
+    'session token omitted when null, sent when set (key-side fixes)',
+    () async {
+      await repository.unblockLearner(
+        blockerLearnerId: 'learner-1',
+        blockedLearnerId: 'learner-2',
+      );
+      var body = recordedCalls['unblock_learner'] as Map<String, dynamic>;
+      expect(body, {
+        'p_blocker_learner_id': 'learner-1',
+        'p_blocked_learner_id': 'learner-2',
+      });
+
+      await repository.unblockLearner(
+        blockerLearnerId: 'learner-1',
+        blockedLearnerId: 'learner-2',
+        sessionToken: 'tok-abc',
+      );
+      body = recordedCalls['unblock_learner'] as Map<String, dynamic>;
+      expect(body['p_session_token'], 'tok-abc');
+
+      await repository.sharePost(postId: 'post-1', learnerId: 'learner-2');
+      body = recordedCalls['share_post'] as Map<String, dynamic>;
+      expect(body, {'p_post_id': 'post-1', 'p_learner_id': 'learner-2'});
+
+      await repository.createPost(
+        authorLearnerId: 'learner-1',
+        postType: 'question',
+        title: 'Null token post',
+        content: 'Parent-managed publish content',
+      );
+      body = recordedCalls['create_post'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+      expect(body.containsKey('p_subject_id'), isFalse);
+      expect(body.containsKey('p_topic_id'), isFalse);
+      expect(body.containsKey('p_community_id'), isFalse);
+
+      await repository.createPost(
+        authorLearnerId: 'learner-1',
+        postType: 'question',
+        title: 'Token post',
+        content: 'Session publish content',
+        sessionToken: 'tok-abc',
+      );
+      body = recordedCalls['create_post'] as Map<String, dynamic>;
+      expect(body['p_session_token'], 'tok-abc');
+
+      await repository.toggleReaction(
+        postId: 'post-1',
+        learnerId: 'learner-2',
+        reactionType: 'helpful',
+      );
+      body = recordedCalls['reaction'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+
+      await repository.addComment(
+        postId: 'post-1',
+        authorLearnerId: 'learner-2',
+        content: 'No token comment',
+      );
+      body = recordedCalls['comment'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+      expect(body.containsKey('p_parent_comment_id'), isFalse);
+
+      await repository.toggleSavePost(postId: 'post-1', learnerId: 'learner-2');
+      body = recordedCalls['save_post'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+
+      await repository.blockLearner(
+        blockerLearnerId: 'learner-1',
+        blockedLearnerId: 'learner-2',
+      );
+      body = recordedCalls['block'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+      expect(body.containsKey('p_reason'), isFalse);
+
+      await repository.joinCommunity(
+        communityId: 'comm-1',
+        learnerId: 'learner-1',
+      );
+      body = recordedCalls['join'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+
+      await repository.sendChannelMessage(
+        channelId: 'ch-1',
+        authorLearnerId: 'learner-1',
+        content: 'No token message',
+      );
+      body = recordedCalls['send_msg'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+    },
+  );
+
+  test(
+    'session token omitted when null, sent when set (plain-entry fixes)',
+    () async {
+      await repository.getLearnerCommunities('learner-1');
+      var body = recordedCalls['get_communities'] as Map<String, dynamic>;
+      expect(body, {'p_learner_id': 'learner-1'});
+
+      await repository.getCommunityChannels(
+        communityId: 'comm-1',
+        learnerId: 'learner-1',
+      );
+      body = recordedCalls['channels'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+
+      await repository.getChannelMessages(
+        channelId: 'ch-1',
+        viewerLearnerId: 'learner-1',
+      );
+      body = recordedCalls['channel_messages'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+
+      await repository.getActiveChallenges('learner-1');
+      body = recordedCalls['active_challenges'] as Map<String, dynamic>;
+      expect(body, {'p_learner_id': 'learner-1'});
+
+      await repository.participateInChallenge(
+        challengeId: 'chal-1',
+        learnerId: 'learner-1',
+      );
+      body = recordedCalls['participate'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+
+      await repository.getDiscoverableCommunities(learnerId: 'learner-1');
+      body = recordedCalls['discoverable_communities'] as Map<String, dynamic>;
+      expect(body.containsKey('p_session_token'), isFalse);
+      expect(body.containsKey('p_tier'), isFalse);
+    },
+  );
+
+  test('media RPCs omit null session token, include non-null token', () async {
+    final nullPrepared = await repository.prepareSocialMediaUpload(
+      learnerId: 'learner-1',
+      declaredMime: 'image/png',
+    );
+    expect(nullPrepared['storage_path'], 'learners/learner-1/media-1.png');
+    var body = recordedCalls['prepare_media'] as Map<String, dynamic>;
+    expect(body, {'p_learner_id': 'learner-1', 'p_declared_mime': 'image/png'});
+
+    await repository.prepareSocialMediaUpload(
+      learnerId: 'learner-1',
+      declaredMime: 'image/png',
+      sessionToken: 'tok-abc',
+    );
+    body = recordedCalls['prepare_media'] as Map<String, dynamic>;
+    expect(body['p_session_token'], 'tok-abc');
+
+    await repository.attachMediaToPost(
+      postId: 'post-1',
+      learnerId: 'learner-1',
+      mediaId: 'media-1',
+    );
+    body = recordedCalls['attach_media'] as Map<String, dynamic>;
+    expect(body.containsKey('p_session_token'), isFalse);
+
+    await repository.attachMediaToPost(
+      postId: 'post-1',
+      learnerId: 'learner-1',
+      mediaId: 'media-1',
+      sessionToken: 'tok-abc',
+    );
+    body = recordedCalls['attach_media'] as Map<String, dynamic>;
+    expect(body['p_session_token'], 'tok-abc');
+  });
+
+  test('edge-function bodies omit null session_token and thumbnail', () async {
+    final verified = await repository.verifyUploadedSocialMedia(
+      storagePath: 'learners/learner-1/media-1.png',
+      declaredMime: 'image/png',
+    );
+    expect(verified['status'], 'approved');
+    var body = recordedCalls['verify_media_fn'] as Map<String, dynamic>;
+    expect(body, {
+      'storage_path': 'learners/learner-1/media-1.png',
+      'declared_mime': 'image/png',
+    });
+
+    await repository.verifyUploadedSocialMedia(
+      storagePath: 'learners/learner-1/clip.mp4',
+      declaredMime: 'video/mp4',
+      sessionToken: 'tok-abc',
+      thumbnailStoragePath: 'learners/learner-1/thumb.jpg',
+    );
+    body = recordedCalls['verify_media_fn'] as Map<String, dynamic>;
+    expect(body['session_token'], 'tok-abc');
+    expect(body['thumbnail_storage_path'], 'learners/learner-1/thumb.jpg');
+
+    final url = await repository.getSignedMediaUrl(
+      storagePath: 'learners/learner-1/media-1.png',
+      viewerLearnerId: 'learner-1',
+    );
+    expect(url, 'https://example.invalid/signed');
+    body = recordedCalls['sign_media_fn'] as Map<String, dynamic>;
+    expect(body, {
+      'storage_path': 'learners/learner-1/media-1.png',
+      'viewer_learner_id': 'learner-1',
+    });
+
+    await repository.getSignedMediaUrl(
+      storagePath: 'learners/learner-1/media-1.png',
+      viewerLearnerId: 'learner-1',
+      sessionToken: 'tok-abc',
+    );
+    body = recordedCalls['sign_media_fn'] as Map<String, dynamic>;
+    expect(body['session_token'], 'tok-abc');
+  });
 }
