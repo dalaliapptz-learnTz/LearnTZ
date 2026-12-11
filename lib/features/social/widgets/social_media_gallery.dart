@@ -468,7 +468,7 @@ class _VideoPosterState extends State<_VideoPoster> {
 /// with play/pause toggle, progress bar, mute toggle, and a retry state
 /// on init/stream errors. With [autoplay], playback starts muted right
 /// after init (browsers allow muted autoplay without a user gesture);
-/// [autoplay] flipping off pauses, flipping on resumes when initialized.
+/// [autoplay] flipping off pauses, flipping on resumes once initialized.
 class _InlineVideoPlayer extends StatefulWidget {
   final String url;
   final double aspectRatio;
@@ -496,9 +496,16 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
   VideoPlayerController? _controller;
   int _initToken = 0;
 
+  /// Latest requested autoplay state. A carousel/viewer page can flip
+  /// this while initialization is in flight; applying it again after
+  /// init prevents a page that became invisible during loading from
+  /// starting playback when it finishes.
+  bool _autoplayRequested = false;
+
   @override
   void initState() {
     super.initState();
+    _autoplayRequested = widget.autoplay;
     _init();
   }
 
@@ -514,10 +521,12 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
       await controller.initialize();
       if (!mounted || token != _initToken) return;
       await controller.setLooping(true);
-      if (widget.autoplay) {
+      if (!mounted || token != _initToken) return;
+      if (_autoplayRequested) {
         // Muted autoplay (autoplay policies permit muted playback
         // without a user gesture); the volume button unmutes.
         await controller.setVolume(0);
+        if (!mounted || token != _initToken || !_autoplayRequested) return;
         await controller.play();
       }
       if (mounted && token == _initToken) setState(() {});
@@ -530,13 +539,15 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
   void didUpdateWidget(covariant _InlineVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url) {
+      _autoplayRequested = widget.autoplay;
       _controller?.dispose();
       _init();
       return;
     }
-    // Carousel page changes flip autoplay: resume when this tile becomes
-    // visible, pause when it leaves (player stays mounted).
+    // Carousel/viewer page changes flip autoplay: resume when this tile
+    // becomes visible, pause when it leaves (player stays mounted).
     if (oldWidget.autoplay != widget.autoplay) {
+      _autoplayRequested = widget.autoplay;
       final controller = _controller;
       if (controller == null || !controller.value.isInitialized) return;
       if (widget.autoplay) {
@@ -737,8 +748,9 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
 }
 
 /// Full-screen mixed-media viewer (PageView + counter). Images get
-/// pinch-to-zoom; videos autoplay muted inline with the same controls as
-/// the feed (volume button unmutes).
+/// pinch-to-zoom; the current page's video autoplays muted inline with
+/// the same controls as the feed (volume button unmutes), while
+/// prebuilt adjacent pages stay paused.
 class _SocialMediaViewer extends StatefulWidget {
   final List<SocialPostMedia> media;
   final int initialIndex;
@@ -833,11 +845,14 @@ class _SocialMediaViewerState extends State<_SocialMediaViewer> {
               final ar = item.aspectRatio;
               return Center(
                 child: _InlineVideoPlayer(
+                  key: ValueKey('viewer-video-${item.storagePath}'),
                   url: url,
                   aspectRatio: (ar != null && ar > 0)
                       ? ar.clamp(0.5, 2.5)
                       : 16 / 9,
-                  autoplay: true,
+                  // PageView may prebuild adjacent pages; only the
+                  // settled current page should play.
+                  autoplay: index == _page,
                 ),
               );
             },

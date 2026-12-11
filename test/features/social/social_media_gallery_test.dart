@@ -285,6 +285,63 @@ void main() {
       expect(repo.requested.where((p) => p.endsWith('.jpg')), isEmpty);
     });
 
+    testWidgets('carousel video off the current page waits for a tap', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repo = _SigningStubRepository({
+        'learners/a1/cover.jpg': 'https://example.invalid/cover.jpg',
+        'learners/a1/v.mp4': 'https://example.invalid/v.mp4',
+        'learners/a1/t.jpg': 'https://example.invalid/t.jpg',
+      });
+      await tester.pumpWidget(
+        harness(
+          repo,
+          const SocialMediaGallery(
+            media: [
+              SocialPostMedia(
+                storagePath: 'learners/a1/cover.jpg',
+                kind: SocialMediaKind.image,
+                verifiedMime: 'image/jpeg',
+              ),
+              SocialPostMedia(
+                storagePath: 'learners/a1/v.mp4',
+                kind: SocialMediaKind.video,
+                verifiedMime: 'video/mp4',
+                durationSeconds: 65,
+                width: 1280,
+                height: 720,
+                thumbnailStoragePath: 'learners/a1/t.jpg',
+              ),
+            ],
+            viewerLearnerId: 'viewer-1',
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Page 0 is current, so the video on page 1 must remain in its
+      // tap-to-play poster state rather than mounting an autoplayer.
+      expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
+      expect(find.text('1:05'), findsOneWidget);
+      expect(repo.requested, contains('learners/a1/t.jpg'));
+
+      // Tap the visible sliver of the prebuilt next page (its tile spans
+      // roughly x 1160–2248 on this surface, so only x≈1160–1200 is
+      // on-screen; the play icon center at x≈1704 is off-screen).
+      await tester.tapAt(const Offset(1180, 110));
+      await tester.pump();
+
+      // Tapping mounts the inline player; its loading backdrop replaces
+      // the poster, including the duration badge.
+      expect(find.byIcon(Icons.play_circle_fill), findsNothing);
+      expect(find.text('1:05'), findsNothing);
+    });
+
     testWidgets('unavailable media shows retry state', (tester) async {
       final repo = _SigningStubRepository({});
       await tester.pumpWidget(
