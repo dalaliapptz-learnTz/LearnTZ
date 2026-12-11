@@ -1,6 +1,8 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
+  decideVerifyAuthorization,
   handleVerifySocialMedia,
+  parseMediaPath,
   type MediaVerifierDeps,
 } from "../_shared/social_media.ts";
 
@@ -20,9 +22,7 @@ Deno.serve(async (req) => {
   // key, a session learner token in the body (verified below against the
   // pending row's owner), or a valid user JWT. Bare anon-key calls with
   // no token are rejected — the handler deletes objects on rejection.
-  const url0 = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   const authHeader = req.headers.get("Authorization") ?? "";
   const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   let authorized = bearer !== "" && bearer === serviceKey;
@@ -34,21 +34,68 @@ Deno.serve(async (req) => {
     if (typeof body?.session_token === "string") sessionToken = body.session_token;
     if (typeof body?.storage_path === "string") payloadPath = body.storage_path;
   } catch { /* handler will return invalid_json */ }
+
+  // Resolve caller signals, then apply the pure decision in _shared. The
+  // publishable-key system (`sb_publishable_*`) means the anon key is no
+  // longer distinguishable from a bare client call by shape, so the parent
+  // branch must validate the JWT *and* that this user is an authorized
+  // parent (or admin) of the path owner — never any signed-in user.
+  const signals = {
+    isServiceKey: authorized,
+    hasSessionToken: !!sessionToken,
+    sessionOwnsPath: false,
+    hasUserBearer: bearer !== "",
+    userIsAuthorizedParent: false,
+    userIsAdmin: false,
+  };
   if (!authorized && sessionToken && payloadPath) {
     const { data, error } = await supabase.rpc("can_upload_social_media_object", {
       p_storage_path: payloadPath,
       p_session_token: sessionToken,
     }).single();
-    if (!error && data === true) authorized = true;
+    if (!error && data === true) signals.sessionOwnsPath = true;
   }
-  if (!authorized && bearer && bearer !== anonKey && url0) {
-    const userClient = createClient(url0, anonKey, {
+  if (!authorized && bearer) {
+    // Direct REST calls with the caller's JWT as the apikey-less bearer:
+    // PostgREST evaluates auth.uid() from the JWT, which is exactly what
+    // is_authorized_learner_parent / has_role check. Using a service-key
+    // client with a header override is fragile under the publishable-key
+    // system, so go straight to the REST endpoint.
+    const baseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const rpcAsUser = async (fn: string, body: Record<string, unknown>) => {
+      try {
+        const res = await fetch(`${baseUrl}/rest/v1/rpc/${fn}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${bearer}`,
+            apikey: serviceKey,
+          },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) return null;
+        return await res.json() as unknown;
+      } catch {
+        return null;
+      }
+    };
+    const userClient = createClient(baseUrl, serviceKey, {
       auth: { persistSession: false },
-      global: { headers: { Authorization: `Bearer ${bearer}` } },
     });
     const { data } = await userClient.auth.getUser(bearer);
-    if (data?.user) authorized = true;
+    if (data?.user) {
+      const owner = payloadPath ? parseMediaPath(payloadPath)?.learnerId : null;
+      if (owner) {
+        const isParent = await rpcAsUser("is_authorized_learner_parent", {
+          p_learner_id: owner,
+        });
+        if (isParent === true) signals.userIsAuthorizedParent = true;
+      }
+      const isAdmin = await rpcAsUser("has_role", { p_role: "super_admin" });
+      if (isAdmin === true) signals.userIsAdmin = true;
+    }
   }
+  authorized = decideVerifyAuthorization(signals);
   if (!authorized) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: 401,

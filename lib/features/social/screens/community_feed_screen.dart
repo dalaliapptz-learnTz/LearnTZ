@@ -830,7 +830,14 @@ class _CreatePostSheet extends ConsumerStatefulWidget {
 }
 
 /// Lifecycle of one picked media item in the composer queue.
-enum _ComposerMediaStatus { ready, uploading, verifying, approved, failed }
+enum _ComposerMediaStatus {
+  ready,
+  uploading,
+  verifying,
+  approved,
+  attached,
+  failed,
+}
 
 /// A locally picked file awaiting server upload/verification (or already
 /// approved and attachable). Bytes are read at pick time so the picker can
@@ -863,6 +870,11 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
   String _postType = 'question';
   String? _selectedSubjectId;
   bool _isSubmitting = false;
+
+  /// Set once `create_social_post` succeeds; retries reuse it so a failed
+  /// attach never creates a duplicate post.
+  String? _createdPostId;
+
   final List<_ComposerMedia> _mediaQueue = [];
   String? _mediaError;
 
@@ -962,33 +974,52 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
     setState(() => _mediaQueue.removeAt(index));
   }
 
-  /// Uploads + verifies one queued item, updating its status. Returns true
-  /// when the item is approved (and carries a media id).
+  /// Uploads (unless already uploaded) + verifies one queued item,
+  /// updating its status. Returns true when the item is approved (and
+  /// carries a media id). Retry after a verify-only failure reuses the
+  /// already-uploaded storage path instead of preparing a new pending row.
   Future<bool> _uploadOne(_ComposerMedia item) async {
+    // Already approved (e.g. a previous attach failed): never re-verify —
+    // the server row is approved and re-registration would be rejected.
+    // Restore the approved state so Publish re-attaches it to the post.
+    if (item.mediaId != null) {
+      if (item.status == _ComposerMediaStatus.failed && mounted) {
+        setState(() {
+          item.status = _ComposerMediaStatus.approved;
+          item.error = null;
+        });
+      }
+      return true;
+    }
     final repo = ref.read(socialRepositoryProvider);
     try {
       setState(() {
         item.status = _ComposerMediaStatus.uploading;
         item.error = null;
       });
-      final bytes = await item.file.readAsBytes();
-      final path = await repo.uploadSocialMediaBytes(
-        learnerId: widget.authorLearnerId,
-        bytes: bytes,
-        declaredMime: item.declaredMime,
-        sessionToken: widget.sessionToken,
-      );
-      item.storagePath = path;
-      if (item.kind == SocialMediaKind.video && item.thumbnailBytes != null) {
-        try {
-          item.thumbnailStoragePath = await repo.uploadSocialMediaBytes(
-            learnerId: widget.authorLearnerId,
-            bytes: item.thumbnailBytes!,
-            declaredMime: 'image/jpeg',
-            sessionToken: widget.sessionToken,
-          );
-        } catch (_) {
-          item.thumbnailStoragePath = null;
+      var path = item.storagePath;
+      if (path == null) {
+        final bytes = await item.file.readAsBytes();
+        path = await repo.uploadSocialMediaBytes(
+          learnerId: widget.authorLearnerId,
+          bytes: bytes,
+          declaredMime: item.declaredMime,
+          sessionToken: widget.sessionToken,
+        );
+        item.storagePath = path;
+        if (item.kind == SocialMediaKind.video &&
+            item.thumbnailBytes != null &&
+            item.thumbnailStoragePath == null) {
+          try {
+            item.thumbnailStoragePath = await repo.uploadSocialMediaBytes(
+              learnerId: widget.authorLearnerId,
+              bytes: item.thumbnailBytes!,
+              declaredMime: 'image/jpeg',
+              sessionToken: widget.sessionToken,
+            );
+          } catch (_) {
+            item.thumbnailStoragePath = null;
+          }
         }
       }
       setState(() => item.status = _ComposerMediaStatus.verifying);
@@ -1007,17 +1038,29 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
       setState(() {
         item.status = _ComposerMediaStatus.failed;
         item.error = _friendlyMediaError(reason);
+        // The verifier rejected the row and deleted the object, so the
+        // cached path is dead: clear it to force a fresh prepare+upload
+        // on retry instead of verifying a non-existent object.
+        item.storagePath = null;
+        item.thumbnailStoragePath = null;
+        item.mediaId = null;
       });
       return false;
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           item.status = _ComposerMediaStatus.failed;
-          item.error = 'Upload failed — tap retry.';
+          item.error = 'Upload failed — tap retry. ($_shortError(e))';
         });
       }
       return false;
     }
+  }
+
+  String _shortError(Object e) {
+    final msg = e.toString();
+    final trimmed = msg.length > 90 ? '${msg.substring(0, 90)}…' : msg;
+    return trimmed;
   }
 
   String _friendlyMediaError(String reason) {
@@ -1086,43 +1129,87 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
         }
         return;
       }
-      final created = await repo.createPost(
-        authorLearnerId: widget.authorLearnerId,
-        postType: _postType,
-        title: _titleController.text.trim(),
-        content: _contentController.text.trim(),
-        subjectId: _selectedSubjectId,
-        communityId: widget.communityId,
-        sessionToken: widget.sessionToken,
-      );
-      // Media attaches only after server approval (verifier sniffs bytes).
-      // Items that fail verification are reported but never attached; the
-      // text post still publishes (it already exists server-side).
-      final failedLabels = <String>[];
+      // Media is uploaded + verified BEFORE the post is created, so a
+      // media failure never leaves a text-only post behind. If any queued
+      // item fails, stay in the composer (per-item error + retry) and do
+      // not publish.
+      final mediaFailures = <String>[];
       for (final item in List<_ComposerMedia>.from(_mediaQueue)) {
-        final ok = item.status == _ComposerMediaStatus.approved
-            ? item.mediaId != null
-            : await _uploadOne(item);
-        if (!ok || item.mediaId == null) {
-          failedLabels.add(item.error ?? 'Media upload failed');
-          continue;
+        // Items already approved (mediaId set) skip upload/verify — notably
+        // ones whose earlier attach failed after the post was created.
+        if (item.mediaId == null) {
+          final ok = await _uploadOne(item);
+          if (!ok || item.mediaId == null) {
+            mediaFailures.add(item.error ?? 'Media upload failed');
+          }
         }
-        await repo.attachMediaToPost(
-          postId: created.id,
-          learnerId: widget.authorLearnerId,
-          mediaId: item.mediaId!,
-          sessionToken: widget.sessionToken,
-        );
       }
-      if (failedLabels.isNotEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Post published, but some media was not attached: ${failedLabels.join(' ')}',
+      if (mediaFailures.isNotEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Media could not be uploaded, so nothing was posted: ${mediaFailures.join(' ')}',
+              ),
+              backgroundColor: Colors.orange.shade800,
             ),
-            backgroundColor: Colors.orange.shade800,
-          ),
-        );
+          );
+        }
+        return;
+      }
+
+      final createdId =
+          _createdPostId ??
+          (await repo.createPost(
+            authorLearnerId: widget.authorLearnerId,
+            postType: _postType,
+            title: _titleController.text.trim(),
+            content: _contentController.text.trim(),
+            subjectId: _selectedSubjectId,
+            communityId: widget.communityId,
+            sessionToken: widget.sessionToken,
+          )).id;
+      _createdPostId = createdId;
+
+      // Attach approved media. A failure here keeps the composer open with
+      // the created post id cached above, so retrying Publish re-attaches
+      // to the same post instead of duplicating it.
+      for (final item in List<_ComposerMedia>.from(_mediaQueue)) {
+        if (item.status == _ComposerMediaStatus.attached) continue;
+        final mediaId = item.mediaId;
+        if (mediaId == null) continue;
+        try {
+          await repo.attachMediaToPost(
+            postId: createdId,
+            learnerId: widget.authorLearnerId,
+            mediaId: mediaId,
+            sessionToken: widget.sessionToken,
+          );
+          if (mounted) {
+            setState(() => item.status = _ComposerMediaStatus.attached);
+          }
+        } catch (e) {
+          if (mounted) {
+            setState(() {
+              item.status = _ComposerMediaStatus.failed;
+              item.error =
+                  'Could not attach media — tap Publish again to retry. ($_shortError(e))';
+            });
+          }
+        }
+      }
+      if (_mediaQueue.any((i) => i.status == _ComposerMediaStatus.failed)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Post created, but some media was not attached. Tap Publish again to retry.',
+              ),
+              backgroundColor: Colors.orange.shade800,
+            ),
+          );
+        }
+        return;
       }
 
       if (mounted) {
@@ -1512,6 +1599,13 @@ class _ComposerMediaTile extends StatelessWidget {
                 Icon(Icons.check_circle, size: 14, color: Colors.green),
                 SizedBox(width: 4),
                 Text('Approved', style: TextStyle(fontSize: 11)),
+              ],
+            ),
+            _ComposerMediaStatus.attached => const Row(
+              children: [
+                Icon(Icons.check_circle, size: 14, color: Colors.green),
+                SizedBox(width: 4),
+                Text('Attached', style: TextStyle(fontSize: 11)),
               ],
             ),
             _ComposerMediaStatus.failed => Column(

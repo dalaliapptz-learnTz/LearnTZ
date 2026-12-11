@@ -1,8 +1,10 @@
 import {
+  decideVerifyAuthorization,
   handleVerifySocialMedia,
   MAX_SOCIAL_MEDIA_BYTES,
   verifySocialMediaBytes,
   type MediaVerifierDeps,
+  type VerifyCallerSignals,
 } from "../_shared/social_media.ts";
 
 function assertEquals(actual: unknown, expected: unknown): void {
@@ -175,5 +177,50 @@ Deno.test("sniffVideoMime ftyp + EBML", async () => {
   assertEquals(sniffVideoMime(mp4Bytes(1)), "video/mp4");
   assertEquals(sniffVideoMime(webmBytes()), "video/webm");
   assertEquals(sniffVideoMime(pngBytes()), null);
+});
+
+// --- Verify caller gate ----------------------------------------------------
+function gateSignals(patch: Partial<VerifyCallerSignals>): VerifyCallerSignals {
+  return {
+    isServiceKey: false,
+    hasSessionToken: false,
+    sessionOwnsPath: false,
+    hasUserBearer: false,
+    userIsAuthorizedParent: false,
+    userIsAdmin: false,
+    ...patch,
+  };
+}
+
+Deno.test("verify gate allows service key", () => {
+  assertEquals(decideVerifyAuthorization(gateSignals({ isServiceKey: true })), true);
+});
+
+Deno.test("verify gate allows session-owner token, rejects foreign session", () => {
+  assertEquals(
+    decideVerifyAuthorization(gateSignals({ hasSessionToken: true, sessionOwnsPath: true })),
+    true,
+  );
+  assertEquals(
+    decideVerifyAuthorization(gateSignals({ hasSessionToken: true, sessionOwnsPath: false })),
+    false,
+  );
+});
+
+Deno.test("verify gate allows authorized parent or admin JWT only", () => {
+  assertEquals(
+    decideVerifyAuthorization(gateSignals({ hasUserBearer: true, userIsAuthorizedParent: true })),
+    true,
+  );
+  assertEquals(
+    decideVerifyAuthorization(gateSignals({ hasUserBearer: true, userIsAdmin: true })),
+    true,
+  );
+  // Any other signed-in user must not verify someone else's media.
+  assertEquals(decideVerifyAuthorization(gateSignals({ hasUserBearer: true })), false);
+});
+
+Deno.test("verify gate rejects publishable-key / no-credential calls", () => {
+  assertEquals(decideVerifyAuthorization(gateSignals({})), false);
 });
 

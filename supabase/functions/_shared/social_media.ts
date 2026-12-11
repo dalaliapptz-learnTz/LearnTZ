@@ -224,6 +224,25 @@ export interface MediaRegisterInfo {
   thumbnailStoragePath?: string | null;
 }
 
+// Caller-gate decision for the verify endpoint. Pure so it can be unit
+// tested without Supabase: the production handler resolves each signal
+// server-side and passes it here.
+export interface VerifyCallerSignals {
+  isServiceKey: boolean;
+  hasSessionToken: boolean;
+  sessionOwnsPath: boolean;
+  hasUserBearer: boolean;
+  userIsAuthorizedParent: boolean;
+  userIsAdmin: boolean;
+}
+
+export function decideVerifyAuthorization(s: VerifyCallerSignals): boolean {
+  if (s.isServiceKey) return true;
+  if (s.hasSessionToken && s.sessionOwnsPath) return true;
+  if (s.hasUserBearer && (s.userIsAuthorizedParent || s.userIsAdmin)) return true;
+  return false;
+}
+
 export interface MediaVerifierDeps {
   downloadObject: (path: string) => Promise<Uint8Array | null>;
   registerMedia: (
