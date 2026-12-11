@@ -10,6 +10,7 @@ import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/state/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/social/social_providers.dart';
+import '../../features/learners/services/parent_community_activation.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class AppScaffold extends ConsumerWidget {
@@ -48,15 +49,15 @@ class AppScaffold extends ConsumerWidget {
     final unreadCount = identity == null
         ? 0
         : ref
-              .watch(
-                unreadNotificationCountProvider((
-                  learnerId: identity.learnerId,
-                  sessionToken: identity.sessionToken,
-                )),
-              )
-              .asData
-              ?.value ??
-          0;
+                  .watch(
+                    unreadNotificationCountProvider((
+                      learnerId: identity.learnerId,
+                      sessionToken: identity.sessionToken,
+                    )),
+                  )
+                  .asData
+                  ?.value ??
+              0;
     final isLearner = hasLearnerIdentity;
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = LearnTzBreakpoints.isCompact(context);
@@ -64,7 +65,11 @@ class AppScaffold extends ConsumerWidget {
     final topDestinations = [
       (AppRoutes.welcome, l10n.navigationHome, Icons.home_outlined),
       if (showNavigation)
-        (AppRoutes.communityFeed, l10n.navigationCommunity, Icons.groups_outlined),
+        (
+          AppRoutes.communityFeed,
+          l10n.navigationCommunity,
+          Icons.groups_outlined,
+        ),
       (AppRoutes.about, l10n.navigationAbout, Icons.info_outline),
       (AppRoutes.country, l10n.navigationCountry, Icons.public),
       (AppRoutes.help, l10n.navigationHelp, Icons.help_outline),
@@ -126,7 +131,18 @@ class AppScaffold extends ConsumerWidget {
               for (final (index, destination) in topDestinations.indexed)
                 TextButton(
                   key: ValueKey('nav-${destination.$1}'),
-                  onPressed: () => context.go(destination.$1),
+                  // The Community destination is learner-scoped: a signed-in
+                  // parent with no active learner would land on the
+                  // "select an active learner" gate. Activate first
+                  // (picker when the parent has several learners).
+                  onPressed: destination.$1 == AppRoutes.communityFeed
+                      ? () => openCommunityForParent(
+                          context,
+                          ref,
+                          route: destination.$1,
+                          useGo: true,
+                        )
+                      : () => context.go(destination.$1),
                   style: TextButton.styleFrom(
                     foregroundColor: index == topSelectedIndex
                         ? Theme.of(context).colorScheme.primary
@@ -166,17 +182,21 @@ class AppScaffold extends ConsumerWidget {
                 top: false,
                 child: NavigationBar(
                   selectedIndex: bottomSelected < 0 ? 0 : bottomSelected,
-                  onDestinationSelected: (index) =>
-                      context.go(bottomDestinations[index].$1),
+                  // Community is learner-scoped (see top-nav note above).
+                  onDestinationSelected: (index) {
+                    final route = bottomDestinations[index].$1;
+                    if (route == AppRoutes.communityFeed) {
+                      openCommunityForParent(context, ref, useGo: true);
+                    } else {
+                      context.go(route);
+                    }
+                  },
                   destinations: [
                     for (final (index, d) in bottomDestinations.indexed)
                       NavigationDestination(
                         key: ValueKey('bottom-nav-$index-${d.$1}'),
                         icon: d.$5 != null && d.$5! > 0
-                            ? Badge(
-                                label: Text('${d.$5}'),
-                                child: Icon(d.$3),
-                              )
+                            ? Badge(label: Text('${d.$5}'), child: Icon(d.$3))
                             : Icon(d.$3),
                         selectedIcon: Icon(d.$4),
                         label: d.$2,

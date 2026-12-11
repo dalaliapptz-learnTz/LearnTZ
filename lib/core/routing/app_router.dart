@@ -43,6 +43,7 @@ import '../../features/exams/screens/national_examination_centre_screen.dart';
 import '../../features/exams/screens/timed_examination_runner_screen.dart';
 import '../../features/help/help_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/learners/learner_providers.dart';
 import '../../features/learners/learner_screens.dart';
 import '../../features/learners/providers/learner_auth_providers.dart';
 import '../../features/learners/screens/child_device_management_screen.dart';
@@ -182,6 +183,9 @@ final _routerAuthListenerProvider = Provider<_RouterAuthListener>((ref) {
     listener.refresh();
   });
   ref.listen(activeLearnerSessionProvider, (previous, next) {
+    listener.refresh();
+  });
+  ref.listen(activeLearnerProvider, (previous, next) {
     listener.refresh();
   });
   ref.listen(adminSessionMfaVerifiedProvider, (previous, next) {
@@ -350,6 +354,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: AppRoutes.signIn,
           queryParameters: {'next': path},
         ).toString();
+      }
+
+      // Learner-scoped social surfaces authorize against a learner
+      // identity, not the parent auth session. A signed-in parent with no
+      // active learner landing here (e.g. a deep link or refresh) would see
+      // the dead-end "select an active learner" gate; send them to the
+      // parent dashboard, where the per-learner Community buttons activate
+      // a learner first. Contact matching is parent-scoped, and a profile
+      // deep link naming a learner is viewable as a public profile.
+      final hasActiveLearner =
+          ref.read(activeLearnerProvider) != null ||
+          learnerSession.asData?.value != null;
+      final isProfileDeepLink =
+          path == AppRoutes.socialProfile &&
+          (state.uri.queryParameters['learnerId']?.isNotEmpty ?? false);
+      if (isSocialRoute &&
+          isSignedIn &&
+          !isChildMode &&
+          !learnerSession.isLoading &&
+          !hasActiveLearner &&
+          path != AppRoutes.contactMatching &&
+          !isProfileDeepLink) {
+        return AppRoutes.parentDashboard;
       }
 
       final isAuthenticationRoute = {

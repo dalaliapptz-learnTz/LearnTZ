@@ -9,7 +9,7 @@ import '../auth/auth_screens.dart';
 import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
 import '../learners/learner_providers.dart';
-import '../learners/providers/learner_auth_providers.dart';
+import '../learners/services/parent_community_activation.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
 import 'widgets/learner_switcher.dart';
@@ -127,7 +127,8 @@ class ParentDashboardScreen extends ConsumerWidget {
                           ),
                           OutlinedButton.icon(
                             key: const ValueKey(
-                                'parent-dashboard-progression-notifications'),
+                              'parent-dashboard-progression-notifications',
+                            ),
                             onPressed: () => context.push(
                               AppRoutes.parentProgressionNotifications,
                             ),
@@ -521,8 +522,32 @@ class _ParentLearnerCard extends ConsumerWidget {
                 label: const Text('Devices'),
               ),
               OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(AppRoutes.communityFeed),
+                onPressed: () async {
+                  // The feed is learner-scoped: activate this learner first
+                  // (mirrors the Learning Hub button below) so
+                  // activeSocialLearnerIdentityProvider resolves instead of
+                  // showing "Sign in or select an active learner". Both steps
+                  // are needed: the identity provider prefers an active
+                  // learner session over the selected learner.
+                  try {
+                    await activateLearnerForCommunity(ref, learner);
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Could not open Community for this learner. '
+                            'Please try again.',
+                          ),
+                        ),
+                      );
+                    }
+                    return;
+                  }
+                  if (context.mounted) {
+                    context.push(AppRoutes.communityFeed);
+                  }
+                },
                 icon: const Icon(Icons.groups_outlined, size: 16),
                 label: const Text('Community'),
               ),
@@ -533,27 +558,7 @@ class _ParentLearnerCard extends ConsumerWidget {
               ),
               FilledButton.icon(
                 onPressed: () async {
-                  await ref
-                      .read(activeLearnerProvider.notifier)
-                      .select(learner.learnerId);
-                  await ref
-                      .read(activeLearnerSessionProvider.notifier)
-                      .startParentManagedChildMode(
-                        learnerId: learner.learnerId,
-                        firstName: learner.fullName.split(' ').first,
-                        lastName: learner.fullName.split(' ').length > 1
-                            ? learner.fullName.split(' ').last
-                            : '',
-                        learnerCode:
-                            learner.learnerCode ??
-                            learner.learnerId.substring(0, 8).toUpperCase(),
-                        avatarPreset: learner.avatarPreset ?? 'lion_reader',
-                        countryCode: learner.countryCode,
-                        educationSystemId: learner.educationSystemId ?? '',
-                        curriculumId: learner.curriculumId ?? '',
-                        educationLevelId: learner.educationLevelId ?? '',
-                        gradeId: learner.gradeId ?? '',
-                      );
+                  await activateLearnerForCommunity(ref, learner);
                   if (context.mounted) {
                     context.go(AppRoutes.learnerDashboard);
                   }
