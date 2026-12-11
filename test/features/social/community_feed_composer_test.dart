@@ -9,6 +9,7 @@ import 'package:learntz/features/social/social_providers.dart';
 import 'package:learntz/features/social/social_repository.dart';
 import 'package:learntz/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _learnerId = 'learner-1';
 const _storagePath = 'learners/learner-1/abc.jpg';
@@ -64,7 +65,10 @@ class _ComposerStubRepository extends SocialRepository {
   }) async {
     calls.add('verify:$storagePath');
     if (verifyFails) {
-      throw StateError('unauthorized (401)');
+      throw const PostgrestException(
+        message: 'Learner media verification unauthorized',
+        code: '42501',
+      );
     }
     return {'status': 'approved', 'media_id': 'media-1'};
   }
@@ -231,6 +235,15 @@ void main() {
       expect(repo.calls, contains('upload'));
       expect(find.textContaining('nothing was posted'), findsOneWidget);
       expect(find.text('Share with Educational Community'), findsOneWidget);
+      // Regression: `$_shortError(e)` interpolated the function tear-off,
+      // rendering "(Closure: (Object) => String …(e))" and hiding the real
+      // failure. The tile must show the unwrapped server message instead.
+      expect(
+        find.textContaining('Learner media verification unauthorized'),
+        findsWidgets,
+      );
+      expect(find.textContaining('Closure:'), findsNothing);
+      expect(find.textContaining('(e))'), findsNothing);
     },
   );
 

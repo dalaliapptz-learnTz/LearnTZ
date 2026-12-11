@@ -17,7 +17,19 @@ function serviceClient() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 Deno.serve(async (req) => {
+  // Browsers send a CORS preflight before the credentialed POST. It must
+  // succeed without caller auth, otherwise Chrome blocks the real request
+  // (function-edge logs showed `OPTIONS | 401` for every web upload).
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
   // Caller gate (config.toml verify_jwt=false): allow the service-role
   // key, a session learner token in the body (verified below against the
   // pending row's owner), or a valid user JWT. Bare anon-key calls with
@@ -62,6 +74,12 @@ Deno.serve(async (req) => {
     // client with a header override is fragile under the publishable-key
     // system, so go straight to the REST endpoint.
     const baseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    // The apikey must be the publishable/anon key: PostgREST derives the
+    // caller's role from `apikey` when it is a service/secret key, which
+    // would make auth.uid() evaluate as service_role instead of the parent
+    // and is_authorized_learner_parent would never match. The parent JWT
+    // stays in Authorization so auth.uid() is the signed-in parent.
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? serviceKey;
     const rpcAsUser = async (fn: string, body: Record<string, unknown>) => {
       try {
         const res = await fetch(`${baseUrl}/rest/v1/rpc/${fn}`, {
@@ -69,7 +87,7 @@ Deno.serve(async (req) => {
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${bearer}`,
-            apikey: serviceKey,
+            apikey: anonKey,
           },
           body: JSON.stringify(body),
         });
@@ -99,7 +117,7 @@ Deno.serve(async (req) => {
   if (!authorized) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: 401,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...corsHeaders },
     });
   }
   const deps: MediaVerifierDeps = {
@@ -137,5 +155,9 @@ Deno.serve(async (req) => {
       await supabase.storage.from("social-media").remove([path]);
     },
   };
-  return handleVerifySocialMedia(req, deps);
+  const response = await handleVerifySocialMedia(req, deps);
+  for (const [name, value] of Object.entries(corsHeaders)) {
+    response.headers.set(name, value);
+  }
+  return response;
 });

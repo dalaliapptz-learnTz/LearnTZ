@@ -5,11 +5,22 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // server-side via get_social_media_signed_path, then mints a short-lived
 // signed URL with the service role. config.toml sets verify_jwt=false.
 // Try `deno check` after deploy if jsr resolution differs.
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 Deno.serve(async (req) => {
+  // Browsers preflight with OPTIONS before the credentialed POST; answer
+  // it without auth so Chrome sends the real request.
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
   const json = (status: number, body: Record<string, unknown>) =>
     new Response(JSON.stringify(body), {
       status,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...corsHeaders },
     });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   const authHeader = req.headers.get("Authorization") ?? "";

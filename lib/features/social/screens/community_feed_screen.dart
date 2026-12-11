@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1050,7 +1051,7 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
       if (mounted) {
         setState(() {
           item.status = _ComposerMediaStatus.failed;
-          item.error = 'Upload failed — tap retry. ($_shortError(e))';
+          item.error = 'Upload failed — tap retry. (${_shortError(e)})';
         });
       }
       return false;
@@ -1058,9 +1059,64 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
   }
 
   String _shortError(Object e) {
-    final msg = e.toString();
-    final trimmed = msg.length > 90 ? '${msg.substring(0, 90)}…' : msg;
-    return trimmed;
+    var msg = _errorMessage(e).trim();
+    if (msg.isEmpty || msg.startsWith('Closure:')) {
+      msg = 'Unexpected error';
+    }
+    // StateError/Exception prefixes carry no user value and can bury the
+    // server message (e.g. "Bad state: unauthorized (401)").
+    msg = _stripErrorPrefix(msg);
+    msg = msg.replaceAll(RegExp(r'\s+'), ' ');
+    return msg.length > 90 ? '${msg.substring(0, 90)}…' : msg;
+  }
+
+  String _stripErrorPrefix(String msg) {
+    for (final prefix in const [
+      'Bad state: ',
+      'StateError: ',
+      'Exception: ',
+      'PostgrestException(message: ',
+      'FunctionException(message: ',
+      'StorageException(message: ',
+      'AuthException(message: ',
+    ]) {
+      if (msg.startsWith(prefix)) {
+        var rest = msg.substring(prefix.length);
+        if (rest.endsWith(')')) rest = rest.substring(0, rest.length - 1);
+        return rest.trim();
+      }
+    }
+    return msg;
+  }
+
+  String _errorMessage(Object e) {
+    if (e is PostgrestException) return e.message;
+    if (e is FunctionException) return _functionExceptionMessage(e);
+    if (e is StorageException) return e.message;
+    if (e is AuthException) return e.message;
+    if (e is StateError) return e.message;
+    if (e is FormatException) return e.message;
+    return e.toString();
+  }
+
+  String _functionExceptionMessage(FunctionException e) {
+    final details = e.details;
+    if (details is Map) {
+      for (final key in const ['error', 'message', 'detail', 'code']) {
+        final value = details[key];
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+      }
+    }
+    if (details is String && details.trim().isNotEmpty) {
+      return details.trim();
+    }
+    final message = e.toString().trim();
+    if (message.isNotEmpty && !message.startsWith('Closure:')) {
+      return message;
+    }
+    return 'Unexpected error';
   }
 
   String _friendlyMediaError(String reason) {
@@ -1193,7 +1249,7 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
             setState(() {
               item.status = _ComposerMediaStatus.failed;
               item.error =
-                  'Could not attach media — tap Publish again to retry. ($_shortError(e))';
+                  'Could not attach media — tap Publish again to retry. (${_shortError(e)})';
             });
           }
         }
