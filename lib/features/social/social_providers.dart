@@ -134,6 +134,8 @@ typedef SocialFeedArgs = ({
   String? subjectId,
   String? communityId,
   String? sessionToken,
+  String? authorKind,
+  bool includeDemo,
 });
 
 class SocialFeedState {
@@ -202,6 +204,8 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
       cursor: cursor,
       limit: _pageSize,
       sessionToken: arg.sessionToken,
+      authorKind: arg.authorKind,
+      includeDemo: arg.includeDemo,
     );
   }
 
@@ -263,6 +267,46 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
     );
   }
 
+  /// Replaces one post in-place (optimistic reactions/saves/shares).
+  void replacePost(SocialPost updated) {
+    final current = state.asData?.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        posts: [
+          for (final p in current.posts) p.id == updated.id ? updated : p,
+        ],
+      ),
+    );
+  }
+
+  /// Optimistic reaction toggle: returns a revert closure (the ORIGINAL
+  /// [SocialPost] to restore on failure), or null when post not found.
+  SocialPost? applyOptimisticReaction(String postId, String reactionType) {
+    final current = state.asData?.value;
+    SocialPost? original;
+    if (current == null) return null;
+    final updated = [
+      for (final p in current.posts)
+        if (p.id == postId) ...[
+          () {
+            original = p;
+            final same = p.viewerReactionType == reactionType;
+            return p.copyWith(
+              likesCount: same
+                  ? p.likesCount - 1
+                  : p.likesCount + (p.viewerHasReacted ? 0 : 1),
+              viewerHasReacted: !same,
+              viewerReactionType: same ? null : reactionType,
+            );
+          }(),
+        ] else
+          p,
+    ];
+    state = AsyncData(current.copyWith(posts: updated));
+    return original;
+  }
+
   /// Changes scope/filter: resets cursor and refetches from the head.
   Future<void> refetch() async {
     state = const AsyncLoading();
@@ -280,6 +324,16 @@ final socialFeedV2Provider =
       SocialFeedState,
       SocialFeedArgs
     >((arg) => SocialFeedNotifier(arg));
+
+/// Saved (bookmarked) posts for the learner, newest first.
+final savedPostsProvider = FutureProvider.autoDispose
+    .family<List<SocialPost>, SocialFeedArgs>((ref, args) async {
+      final repo = ref.read(socialRepositoryProvider);
+      return repo.getSavedPosts(
+        learnerId: args.viewerId,
+        sessionToken: args.sessionToken,
+      );
+    });
 
 final blockedLearnersProvider =
     FutureProvider.family<

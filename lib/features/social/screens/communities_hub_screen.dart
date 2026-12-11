@@ -548,6 +548,44 @@ class _CommunityCard extends ConsumerWidget {
                     '${community.membersCount} members',
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    Icons.article_outlined,
+                    size: 16,
+                    color: Colors.grey.shade600,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${community.livePostsCount > 0 ? community.livePostsCount : community.postsCount} posts',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                  const SizedBox(width: 12),
+                  if (community.lastPostAt != null) ...[
+                    Icon(Icons.schedule, size: 16, color: Colors.grey.shade600),
+                    const SizedBox(width: 4),
+                    Text(
+                      'active ${community.lastPostAt!.day}/${community.lastPostAt!.month}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                  if (community.isDemo) ...[
+                    const SizedBox(width: 8),
+                    Chip(
+                      label: const Text('Demo'),
+                      labelStyle: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                      backgroundColor: Colors.orange.shade700,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: EdgeInsets.zero,
+                    ),
+                  ],
                   const SizedBox(width: 16),
                   if (community.learnerRole != null)
                     Container(

@@ -51,11 +51,21 @@ Deno.serve(async (req) => {
   const approvedPath = data as string | null;
   if (!approvedPath) return json(403, { error: "forbidden" });
 
+  // Per-kind expiry: 60s is fine for images/thumbnails; videos need longer
+  // for progressive playback. Still short-lived and visibility-gated above.
+  const lower = approvedPath.toLowerCase();
+  const isVideo = lower.endsWith(".mp4") || lower.endsWith(".webm");
+  const expiresIn = isVideo ? 3600 : 60;
   const { data: signed, error: signError } = await supabase.storage
     .from("social-media")
-    .createSignedUrl(approvedPath, 60);
+    .createSignedUrl(approvedPath, expiresIn);
   if (signError || !signed?.signedUrl) {
     return json(502, { error: "signing_failed", detail: signError?.message ?? null });
   }
-  return json(200, { url: signed.signedUrl, storage_path: approvedPath, expires_in: 60 });
+  return json(200, {
+    url: signed.signedUrl,
+    storage_path: approvedPath,
+    expires_in: expiresIn,
+    media_kind: isVideo ? "video" : "image",
+  });
 });

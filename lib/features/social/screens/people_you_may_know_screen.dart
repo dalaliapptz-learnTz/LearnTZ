@@ -881,6 +881,7 @@ class _AdministrativeAreaPickerState
     final learner = ref.read(activeLearnerProvider);
     return learner?.countryCode ?? '';
   }
+
   int _depthOf(String levelCode) {
     for (final level in _levels) {
       if (level.levelCode == levelCode) return level.depth;
@@ -906,11 +907,13 @@ class _AdministrativeAreaPickerState
         }
       });
       if (deepestLevel == null || deepestAreaId == null) return;
-      await ref.read(socialRepositoryProvider).setLearnerAdministrativeAssignment(
-        learnerId: widget.learnerId,
-        levelCode: deepestLevel!,
-        administrativeAreaId: deepestAreaId!,
-      );
+      await ref
+          .read(socialRepositoryProvider)
+          .setLearnerAdministrativeAssignment(
+            learnerId: widget.learnerId,
+            levelCode: deepestLevel!,
+            administrativeAreaId: deepestAreaId!,
+          );
       // Reload assignments (incl. ancestors) so the picker reflects the newly
       // saved area; seeding is guarded so in-progress edits are preserved.
       ref.invalidate(
@@ -957,8 +960,7 @@ class _AdministrativeAreaPickerState
       error: (err, stack) => const SizedBox.shrink(),
       data: (levels) {
         if (levels.isEmpty) return const SizedBox.shrink();
-        final sorted = [...levels]
-          ..sort((a, b) => a.depth.compareTo(b.depth));
+        final sorted = [...levels]..sort((a, b) => a.depth.compareTo(b.depth));
         _levels = sorted;
 
         return Column(
@@ -995,6 +997,7 @@ class _AdministrativeAreaPickerState
       },
     );
   }
+
   Widget _buildLevelDropdown(AdministrativeAreaLevel level) {
     final parentId = level.parentLevelCode == null
         ? null
@@ -1034,9 +1037,7 @@ class _AdministrativeAreaPickerState
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: DropdownButtonFormField<String>(
-            key: ValueKey(
-              '${level.levelCode}:$parentId:${selected ?? ''}',
-            ),
+            key: ValueKey('${level.levelCode}:$parentId:${selected ?? ''}'),
             initialValue: selected,
             decoration: InputDecoration(labelText: level.displayName),
             items: areas

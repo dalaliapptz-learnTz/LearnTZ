@@ -6,8 +6,10 @@ import '../../core/routing/app_navigator.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/design_system/components/components.dart';
+import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/state/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/social/social_providers.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class AppScaffold extends ConsumerWidget {
@@ -23,34 +25,95 @@ class AppScaffold extends ConsumerWidget {
     // shell (AppBar shows no back button there). Modal routes sit on the
     // root navigator above this shell, so they dismiss first naturally.
     final canPopShell = context.canPop();
-    if (location == AppRoutes.learnerLogin ||
-        location == AppRoutes.learnerDashboard ||
-        location == AppRoutes.welcome ||
-        location == AppRoutes.home ||
-        location == AppRoutes.contentStudio ||
-        location == AppRoutes.howItWorks ||
-        location.startsWith('/admin') ||
-        location.startsWith('/exams')) {
+    // Learner login is a focused pre-auth screen: no app shell / bottom nav.
+    // Every other route renders inside AppScaffold so authenticated parents
+    // and (session) learners always get the permanent bottom destination
+    // bar. Child-mode restrictions stay in the router redirect.
+    if (location == AppRoutes.learnerLogin) {
       return PopScope(canPop: canPopShell, child: child);
     }
 
     final l10n = AppLocalizations.of(context)!;
     final authEvent = ref.watch(authStateChangesProvider).asData?.value;
     final client = ref.watch(supabaseClientProvider);
+    final identity = ref.watch(activeSocialLearnerIdentityProvider);
     final isSignedIn =
         authEvent?.session != null || client?.auth.currentSession != null;
+    // Session learners are anon on PostgREST but authorized in-app;
+    // identity is non-null only for a selected learner (parent-managed or
+    // independent session). community destinations carry the
+    // notification badge only when a learner identity exists.
+    final hasLearnerIdentity = identity != null;
+    final showNavigation = isSignedIn || hasLearnerIdentity;
+    final unreadCount = identity == null
+        ? 0
+        : ref
+              .watch(
+                unreadNotificationCountProvider((
+                  learnerId: identity.learnerId,
+                  sessionToken: identity.sessionToken,
+                )),
+              )
+              .asData
+              ?.value ??
+          0;
+    final isLearner = hasLearnerIdentity;
     final isWide = MediaQuery.sizeOf(context).width >= 900;
-    final destinations = [
+    final isCompact = LearnTzBreakpoints.isCompact(context);
+    // Complements the wide/top (website) destinations below.
+    final topDestinations = [
       (AppRoutes.welcome, l10n.navigationHome, Icons.home_outlined),
-      (AppRoutes.communityFeed, 'Community', Icons.groups_outlined),
+      if (showNavigation)
+        (AppRoutes.communityFeed, l10n.navigationCommunity, Icons.groups_outlined),
       (AppRoutes.about, l10n.navigationAbout, Icons.info_outline),
       (AppRoutes.country, l10n.navigationCountry, Icons.public),
       (AppRoutes.help, l10n.navigationHelp, Icons.help_outline),
     ];
-    final selectedIndex =
+    // Permanent mobile/tablet bottom destinations (authenticated accounts).
+    final bottomDestinations = <(String, String, IconData, IconData, int?)>[
+      (
+        // Signed-in parents land on the account hub for `/`; learner Home
+        // is the learner dashboard itself. Reuses existing screens.
+        isLearner ? AppRoutes.learnerDashboard : AppRoutes.account,
+        l10n.navigationHome,
+        Icons.home_outlined,
+        Icons.home,
+        null,
+      ),
+      (
+        AppRoutes.communityFeed,
+        l10n.navigationCommunity,
+        Icons.groups_outlined,
+        Icons.groups,
+        unreadCount > 0 ? unreadCount : null,
+      ),
+      (
+        isLearner ? AppRoutes.learn : AppRoutes.parentDashboard,
+        isLearner ? l10n.navigationMyLearning : l10n.navigationMyChildren,
+        isLearner ? Icons.school_outlined : Icons.family_restroom_outlined,
+        isLearner ? Icons.school : Icons.family_restroom,
+        null,
+      ),
+      (
+        isLearner ? AppRoutes.challenges : AppRoutes.learn,
+        isLearner ? l10n.navigationAchievements : 'Learning',
+        isLearner ? Icons.emoji_events_outlined : Icons.school_outlined,
+        isLearner ? Icons.emoji_events : Icons.school,
+        null,
+      ),
+      (
+        isLearner ? AppRoutes.socialProfile : AppRoutes.account,
+        l10n.navigationProfile,
+        Icons.person_outline,
+        Icons.person,
+        null,
+      ),
+    ];
+    final topSelectedIndex =
         (location == AppRoutes.welcome || location == AppRoutes.home)
         ? 0
-        : destinations.indexWhere((destination) => destination.$1 == location);
+        : topDestinations.indexWhere((d) => d.$1 == location);
+    final bottomSelected = _bottomSelectedIndex(location, isLearner);
 
     return PopScope(
       canPop: canPopShell,
@@ -60,12 +123,12 @@ class AppScaffold extends ConsumerWidget {
           title: const _BrandMark(),
           actions: [
             if (isWide)
-              for (final (index, destination) in destinations.indexed)
+              for (final (index, destination) in topDestinations.indexed)
                 TextButton(
                   key: ValueKey('nav-${destination.$1}'),
                   onPressed: () => context.go(destination.$1),
                   style: TextButton.styleFrom(
-                    foregroundColor: index == selectedIndex
+                    foregroundColor: index == topSelectedIndex
                         ? Theme.of(context).colorScheme.primary
                         : AppColors.muted,
                   ),
@@ -94,8 +157,83 @@ class AppScaffold extends ConsumerWidget {
             ),
           ),
         ),
+        // Permanent bottom navigation for authenticated accounts only.
+        // `context.go` is intentional here: destinations are stack resets
+        // (see AppNavigator docs), and go_router state (feed providers)
+        // is preserved across the shell.
+        bottomNavigationBar: (showNavigation && isCompact)
+            ? SafeArea(
+                top: false,
+                child: NavigationBar(
+                  selectedIndex: bottomSelected < 0 ? 0 : bottomSelected,
+                  onDestinationSelected: (index) =>
+                      context.go(bottomDestinations[index].$1),
+                  destinations: [
+                    for (final (index, d) in bottomDestinations.indexed)
+                      NavigationDestination(
+                        key: ValueKey('bottom-nav-$index-${d.$1}'),
+                        icon: d.$5 != null && d.$5! > 0
+                            ? Badge(
+                                label: Text('${d.$5}'),
+                                child: Icon(d.$3),
+                              )
+                            : Icon(d.$3),
+                        selectedIcon: Icon(d.$4),
+                        label: d.$2,
+                      ),
+                  ],
+                ),
+              )
+            : null,
       ),
     );
+  }
+
+  /// Maps the current route to the bottom destination index. Social
+  /// sub-routes highlight Community; learning sub-routes highlight
+  /// My Learning / Learning; account sub-routes highlight Profile.
+  int _bottomSelectedIndex(String location, bool isLearner) {
+    if (location == AppRoutes.communityFeed ||
+        location.startsWith('${AppRoutes.communityFeed}/') ||
+        location == AppRoutes.communities ||
+        location.startsWith('/social/')) {
+      if (location.startsWith('${AppRoutes.communities}/') ||
+          location == AppRoutes.communities ||
+          location == AppRoutes.communityFeed ||
+          location.startsWith('${AppRoutes.communityFeed}/')) {
+        return 1;
+      }
+      if (location == AppRoutes.challenges && isLearner) return 3;
+      if (location == AppRoutes.socialProfile && isLearner) return 4;
+      if (location == AppRoutes.notifications) return 1;
+      return 1;
+    }
+    if (isLearner) {
+      if (location == AppRoutes.learnerDashboard) return 0;
+      if (location == AppRoutes.learn ||
+          location.startsWith('${AppRoutes.learn}/')) {
+        return 2;
+      }
+      if (location == AppRoutes.challenges) return 3;
+      if (location == AppRoutes.socialProfile) return 4;
+    } else {
+      if (location == AppRoutes.account) return 0;
+      if (location == AppRoutes.parentDashboard ||
+          location == AppRoutes.welcome ||
+          location == AppRoutes.home) {
+        return 2;
+      }
+      if (location == AppRoutes.learn ||
+          location.startsWith('${AppRoutes.learn}/')) {
+        return 3;
+      }
+      if (location == AppRoutes.editParentProfile ||
+          location == AppRoutes.accountSettings ||
+          location.startsWith('${AppRoutes.account}/')) {
+        return 4;
+      }
+    }
+    return 0;
   }
 }
 

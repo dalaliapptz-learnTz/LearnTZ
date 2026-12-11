@@ -5,15 +5,13 @@ import '../../learners/providers/learner_auth_providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import '../widgets/social_post_widgets.dart';
 import 'moderation_report_dialog.dart';
 
 class LearnerSocialProfileScreen extends ConsumerStatefulWidget {
   final String? learnerId;
 
-  const LearnerSocialProfileScreen({
-    super.key,
-    this.learnerId,
-  });
+  const LearnerSocialProfileScreen({super.key, this.learnerId});
 
   @override
   ConsumerState<LearnerSocialProfileScreen> createState() =>
@@ -46,9 +44,7 @@ class _LearnerSocialProfileScreenState
 
     if (profileLearnerId == null) {
       if (learnerSession.isLoading) {
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
       return Scaffold(
         appBar: AppBar(title: Text(l10n.socialProfileTitle)),
@@ -57,8 +53,9 @@ class _LearnerSocialProfileScreenState
     }
 
     final isOwner = profileLearnerId == identity?.learnerId;
-    final sessionToken =
-        identity?.learnerId == profileLearnerId ? identity?.sessionToken : null;
+    final sessionToken = identity?.learnerId == profileLearnerId
+        ? identity?.sessionToken
+        : null;
     final profileAsync = isOwner
         ? ref
               .watch(
@@ -157,9 +154,12 @@ class _LearnerSocialProfileScreenState
 
   Widget _buildProfileContent(
     BuildContext context,
-    LearnerSocialProfile profile,
-    {required bool canEdit, String? sessionToken, String? viewerId, String? viewerToken}
-  ) {
+    LearnerSocialProfile profile, {
+    required bool canEdit,
+    String? sessionToken,
+    String? viewerId,
+    String? viewerToken,
+  }) {
     final theme = Theme.of(context);
     final avatar = getAvatarPreset(profile.avatarPreset);
 
@@ -226,11 +226,7 @@ class _LearnerSocialProfileScreenState
                   CircleAvatar(
                     radius: 46,
                     backgroundColor: avatar.primaryColor,
-                    child: Icon(
-                      avatar.icon,
-                      size: 48,
-                      color: Colors.white,
-                    ),
+                    child: Icon(avatar.icon, size: 48, color: Colors.white),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -238,6 +234,11 @@ class _LearnerSocialProfileScreenState
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  AuthorKindChip(
+                    kind: profile.accountKind,
+                    isDemo: profile.isDemo,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -287,6 +288,20 @@ class _LearnerSocialProfileScreenState
                         value: _formatVisibility(profile.profileVisibility),
                         label: 'Privacy',
                       ),
+                      _buildStatItem(
+                        context,
+                        icon: Icons.people_alt_outlined,
+                        color: Colors.pink,
+                        value: '${profile.followersCount}',
+                        label: 'Followers',
+                      ),
+                      _buildStatItem(
+                        context,
+                        icon: Icons.person_add_outlined,
+                        color: Colors.indigo,
+                        value: '${profile.followingCount}',
+                        label: 'Following',
+                      ),
                     ],
                   ),
                 ],
@@ -332,8 +347,9 @@ class _LearnerSocialProfileScreenState
                       children: profile.academicInterests.map((interest) {
                         return Chip(
                           label: Text(interest),
-                          backgroundColor:
-                              theme.colorScheme.primary.withValues(alpha: 0.1),
+                          backgroundColor: theme.colorScheme.primary.withValues(
+                            alpha: 0.1,
+                          ),
                           labelStyle: TextStyle(
                             color: theme.colorScheme.primary,
                             fontWeight: FontWeight.w600,
@@ -370,6 +386,7 @@ class _LearnerSocialProfileScreenState
               viewerToken: viewerToken,
               targetId: profile.learnerId,
               targetName: profile.displayName,
+              initiallyFollowing: profile.viewerIsFollowing,
             ),
         ],
       ),
@@ -432,9 +449,9 @@ class _LearnerSocialProfileScreenState
 
   void _showEditDialog(
     BuildContext context,
-    LearnerSocialProfile profile,
-    {String? sessionToken}
-  ) {
+    LearnerSocialProfile profile, {
+    String? sessionToken,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -490,8 +507,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   @override
   void initState() {
     super.initState();
-    _nameController =
-        TextEditingController(text: widget.profile.displayName);
+    _nameController = TextEditingController(text: widget.profile.displayName);
     _bioController = TextEditingController(text: widget.profile.bio ?? '');
     _selectedAvatar = widget.profile.avatarPreset;
     _visibility = widget.profile.profileVisibility;
@@ -814,32 +830,121 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
 class _OtherLearnerActions extends ConsumerStatefulWidget {
   final String viewerId, targetId, targetName;
   final String? viewerToken;
-  const _OtherLearnerActions({required this.viewerId, required this.targetId, required this.targetName, this.viewerToken});
+  final bool initiallyFollowing;
+  const _OtherLearnerActions({
+    required this.viewerId,
+    required this.targetId,
+    required this.targetName,
+    this.viewerToken,
+    this.initiallyFollowing = false,
+  });
   @override
-  ConsumerState<_OtherLearnerActions> createState() => _OtherLearnerActionsState();
+  ConsumerState<_OtherLearnerActions> createState() =>
+      _OtherLearnerActionsState();
 }
 
 class _OtherLearnerActionsState extends ConsumerState<_OtherLearnerActions> {
   bool _busy = false;
+  bool _following = false;
+  @override
+  void initState() {
+    super.initState();
+    _following = widget.initiallyFollowing;
+  }
+
   Future<void> _run(Future<void> Function() fn, String ok) async {
     setState(() => _busy = true);
-    try { await fn(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok))); }
-    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e'))); }
-    finally { if (mounted) setState(() => _busy = false); }
+    try {
+      await fn();
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Action failed: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
+
   @override
   Widget build(BuildContext context) {
     final repo = ref.read(socialRepositoryProvider);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton.icon(icon: const Icon(Icons.person_add_outlined), label: const Text('Follow'), onPressed: _busy ? null : () => _run(() async { await repo.toggleFollow(followerLearnerId: widget.viewerId, targetLearnerId: widget.targetId, sessionToken: widget.viewerToken); }, 'Follow updated.')),
-        OutlinedButton.icon(icon: const Icon(Icons.volume_off_outlined), label: const Text('Mute'), onPressed: _busy ? null : () => _run(() async { await repo.muteLearner(muterLearnerId: widget.viewerId, mutedLearnerId: widget.targetId, sessionToken: widget.viewerToken); }, 'Muted.')),
-        OutlinedButton.icon(icon: const Icon(Icons.block_outlined), label: const Text('Block'), onPressed: _busy ? null : () => _run(() async { await repo.blockLearner(blockerLearnerId: widget.viewerId, blockedLearnerId: widget.targetId, sessionToken: widget.viewerToken); }, 'Blocked.')),
-        OutlinedButton.icon(icon: const Icon(Icons.flag_outlined), label: const Text('Report'), onPressed: _busy ? null : () async {
-          await showDialog<bool>(context: context, builder: (_) => ModerationReportDialog(reporterLearnerId: widget.viewerId, targetType: 'learner_profile', targetId: widget.targetId, targetTitle: widget.targetName, sessionToken: widget.viewerToken));
-        }),
-      ]),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            icon: Icon(
+              _following
+                  ? Icons.person_remove_outlined
+                  : Icons.person_add_outlined,
+            ),
+            label: Text(_following ? 'Following' : 'Follow'),
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                    final res = await repo.toggleFollow(
+                      followerLearnerId: widget.viewerId,
+                      targetLearnerId: widget.targetId,
+                      sessionToken: widget.viewerToken,
+                    );
+                    if (mounted)
+                      setState(
+                        () => _following =
+                            res['is_following'] as bool? ?? !_following,
+                      );
+                  }, 'Follow updated.'),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.volume_off_outlined),
+            label: const Text('Mute'),
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                    await repo.muteLearner(
+                      muterLearnerId: widget.viewerId,
+                      mutedLearnerId: widget.targetId,
+                      sessionToken: widget.viewerToken,
+                    );
+                  }, 'Muted.'),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.block_outlined),
+            label: const Text('Block'),
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                    await repo.blockLearner(
+                      blockerLearnerId: widget.viewerId,
+                      blockedLearnerId: widget.targetId,
+                      sessionToken: widget.viewerToken,
+                    );
+                  }, 'Blocked.'),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.flag_outlined),
+            label: const Text('Report'),
+            onPressed: _busy
+                ? null
+                : () async {
+                    await showDialog<bool>(
+                      context: context,
+                      builder: (_) => ModerationReportDialog(
+                        reporterLearnerId: widget.viewerId,
+                        targetType: 'learner_profile',
+                        targetId: widget.targetId,
+                        targetTitle: widget.targetName,
+                        sessionToken: widget.viewerToken,
+                      ),
+                    );
+                  },
+          ),
+        ],
+      ),
     );
   }
 }

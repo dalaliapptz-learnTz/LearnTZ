@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:learntz/core/config/app_environment.dart';
 import 'package:learntz/features/learners/models/learner_access_models.dart';
 import 'package:learntz/features/learners/providers/learner_auth_providers.dart';
 import 'package:learntz/features/social/screens/community_feed_screen.dart';
@@ -211,6 +212,8 @@ void main() {
               subjectId: null,
               communityId: null,
               sessionToken: 'valid-session',
+              authorKind: null,
+              includeDemo: AppEnvironment.includeDemoInFeed,
             )).overrideWith(
               () => _StaticFeedNotifier(
                 (
@@ -220,6 +223,8 @@ void main() {
                   subjectId: null,
                   communityId: null,
                   sessionToken: 'valid-session',
+                  authorKind: null,
+                  includeDemo: AppEnvironment.includeDemoInFeed,
                 ),
                 [post],
               ),

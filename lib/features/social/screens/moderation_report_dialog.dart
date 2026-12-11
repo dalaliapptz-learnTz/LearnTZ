@@ -4,7 +4,8 @@ import '../social_providers.dart';
 
 class ModerationReportDialog extends ConsumerStatefulWidget {
   final String reporterLearnerId;
-  final String targetType; // 'post' | 'comment' | 'channel_message' | 'learner_profile'
+  final String
+  targetType; // 'post' | 'comment' | 'channel_message' | 'learner_profile'
   final String targetId;
   final String? targetTitle;
   final String? sessionToken;
@@ -38,7 +39,9 @@ class _ModerationReportDialogState
   Future<void> _handleSubmit() async {
     setState(() => _isSubmitting = true);
     try {
-      await ref.read(socialRepositoryProvider).reportContent(
+      await ref
+          .read(socialRepositoryProvider)
+          .reportContent(
             reporterLearnerId: widget.reporterLearnerId,
             targetType: widget.targetType,
             targetId: widget.targetId,
@@ -62,9 +65,9 @@ class _ModerationReportDialogState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Report submission failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Report submission failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -136,7 +139,8 @@ class _ModerationReportDialogState
                 maxLines: 3,
                 decoration: const InputDecoration(
                   labelText: 'Additional details (Optional)',
-                  hintText: 'Briefly explain why this content violates safety rules',
+                  hintText:
+                      'Briefly explain why this content violates safety rules',
                   border: OutlineInputBorder(),
                 ),
               ),

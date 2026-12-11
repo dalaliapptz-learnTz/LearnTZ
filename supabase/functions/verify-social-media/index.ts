@@ -63,13 +63,17 @@ Deno.serve(async (req) => {
       if (error || !data) return null;
       return new Uint8Array(await data.arrayBuffer());
     },
-    registerMedia: async (learnerId, path, mime, size) => {
+    registerMedia: async (learnerId, path, mime, size, info) => {
       const { data, error } = await supabase
         .rpc("register_social_media_upload", {
           p_learner_id: learnerId,
           p_storage_path: path,
           p_verified_mime: mime,
           p_file_size_bytes: size,
+          p_duration_seconds: info?.durationSeconds ?? null,
+          p_width: info?.width ?? null,
+          p_height: info?.height ?? null,
+          p_thumbnail_storage_path: info?.thumbnailStoragePath ?? null,
         })
         .single();
       if (error) return { ok: false, error: error.message };

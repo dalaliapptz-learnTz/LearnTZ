@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:learntz/core/config/app_environment.dart';
+import 'package:learntz/features/social/social_models.dart';
 import 'package:learntz/features/social/social_repository.dart';
 
 class _FakeSupabaseServer {
@@ -122,6 +124,66 @@ void main() {
             'created_at': DateTime.now().toIso8601String(),
           },
         ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_social_feed_v2') {
+        recordedCalls['get_feed_v2'] = body;
+        _writeJson(request, 200, {
+          'posts': [
+            {
+              'id': 'post-v2-1',
+              'author_learner_id': 'learner-1',
+              'author_display_name': 'Amani B.',
+              'author_avatar_preset': 'owl_scholar',
+              'post_type': body['p_post_type'] ?? 'question',
+              'title': 'Cursor feed post',
+              'content': 'Keyset paginated post.',
+              'tags': <String>[],
+              'likes_count': 2,
+              'comments_count': 0,
+              'bookmarks_count': 0,
+              'viewer_has_reacted': false,
+              'viewer_has_saved': false,
+              'created_at': DateTime.now().toIso8601String(),
+            },
+          ],
+          'has_more': true,
+          'next_cursor_created_at': DateTime.now().toIso8601String(),
+          'next_cursor_id': 'post-v2-1',
+        });
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/get_saved_posts') {
+        recordedCalls['get_saved'] = body;
+        _writeJson(request, 200, [
+          {
+            'id': 'saved-1',
+            'author_learner_id': 'learner-1',
+            'author_display_name': 'Amani B.',
+            'author_avatar_preset': 'owl_scholar',
+            'post_type': 'study_tip',
+            'title': 'Saved tip',
+            'content': 'A saved revision tip.',
+            'tags': <String>[],
+            'likes_count': 1,
+            'comments_count': 0,
+            'bookmarks_count': 1,
+            'viewer_has_reacted': false,
+            'viewer_has_saved': true,
+            'created_at': DateTime.now().toIso8601String(),
+          },
+        ]);
+        return;
+      }
+
+      if (path == '/rest/v1/rpc/share_post') {
+        recordedCalls['share_post'] = body;
+        _writeJson(request, 200, {
+          'action': 'shared',
+          'post_id': body['p_post_id'],
+        });
         return;
       }
 
@@ -648,6 +710,138 @@ void main() {
       'active-session-token',
     );
   });
+
+  // --------------------------------------------------------------------------
+  // Regression: exact RPC argument contracts (PGRST202 drift guard).
+  // PostgREST matches functions by argument NAME set; null-aware map entries
+  // are omitted from the JSON body, so the canonical SQL signature must be
+  // mirrored exactly here. Canonical (20261219000001):
+  // get_social_feed_v2(p_viewer_learner_id, p_scope, p_post_type, p_subject_id,
+  //   p_community_id, p_cursor_created_at, p_cursor_id, p_limit,
+  //   p_session_token, p_author_kind, p_include_demo)
+  // get_saved_posts(p_learner_id, p_limit, p_session_token)
+  // share_post(p_post_id, p_learner_id, p_session_token, p_community_id)
+  // --------------------------------------------------------------------------
+
+  test(
+    'getSocialFeedPage first page sends exactly the canonical keys',
+    () async {
+      final page = await repository.getSocialFeedPage(
+        viewerLearnerId: 'learner-1',
+        scope: 'trending',
+        sessionToken: 'active-session-token',
+        includeDemo: true,
+      );
+      expect(page.posts.single.title, 'Cursor feed post');
+      expect(page.hasMore, isTrue);
+      expect(page.nextCursor?.id, 'post-v2-1');
+      final body = recordedCalls['get_feed_v2'] as Map<String, dynamic>;
+      expect(body.keys.toSet(), {
+        'p_viewer_learner_id',
+        'p_scope',
+        'p_limit',
+        'p_session_token',
+        'p_include_demo',
+      });
+      expect(body['p_viewer_learner_id'], 'learner-1');
+      expect(body['p_scope'], 'trending');
+      expect(body['p_limit'], 20);
+      expect(body['p_session_token'], 'active-session-token');
+      expect(body['p_include_demo'], isTrue);
+    },
+  );
+
+  test(
+    'getSocialFeedPage sends cursor, subject, community and author kind',
+    () async {
+      final cursor = SocialFeedCursor(
+        createdAt: DateTime.utc(2026, 12, 19, 10, 30),
+        id: 'post-42',
+      );
+      await repository.getSocialFeedPage(
+        viewerLearnerId: 'learner-1',
+        scope: 'community',
+        postType: 'question',
+        subjectId: 'subject-7',
+        communityId: 'comm-9',
+        cursor: cursor,
+        limit: 5,
+        authorKind: 'teacher',
+        includeDemo: false,
+      );
+      final body = recordedCalls['get_feed_v2'] as Map<String, dynamic>;
+      expect(body.keys.toSet(), {
+        'p_viewer_learner_id',
+        'p_scope',
+        'p_post_type',
+        'p_subject_id',
+        'p_community_id',
+        'p_cursor_created_at',
+        'p_cursor_id',
+        'p_limit',
+        'p_author_kind',
+        'p_include_demo',
+      });
+      expect(body['p_cursor_created_at'], '2026-12-19T10:30:00.000Z');
+      expect(body['p_cursor_id'], 'post-42');
+      expect(body['p_author_kind'], 'teacher');
+      expect(body['p_include_demo'], isFalse);
+      // Null session token is omitted (server default null), never sent.
+      expect(body.containsKey('p_session_token'), isFalse);
+    },
+  );
+
+  test('getSocialFeedPage defaults includeDemo from AppEnvironment', () async {
+    await repository.getSocialFeedPage(viewerLearnerId: 'learner-1');
+    final body = recordedCalls['get_feed_v2'] as Map<String, dynamic>;
+    expect(body['p_include_demo'], AppEnvironment.includeDemoInFeed);
+    expect(body['p_include_demo'], AppEnvironment.isDemoMode);
+  });
+
+  test('getSavedPosts sends exact canonical keys', () async {
+    final posts = await repository.getSavedPosts(
+      learnerId: 'learner-1',
+      sessionToken: 'active-session-token',
+    );
+    expect(posts.single.title, 'Saved tip');
+    final body = recordedCalls['get_saved'] as Map<String, dynamic>;
+    expect(body.keys.toSet(), {'p_learner_id', 'p_limit', 'p_session_token'});
+    expect(body['p_learner_id'], 'learner-1');
+    expect(body['p_session_token'], 'active-session-token');
+  });
+
+  test(
+    'sharePost sends p_community_id only when sharing to a community',
+    () async {
+      final plain = await repository.sharePost(
+        postId: 'post-1',
+        learnerId: 'learner-2',
+        sessionToken: 'active-session-token',
+      );
+      expect(plain['action'], 'shared');
+      final plainBody = recordedCalls['share_post'] as Map<String, dynamic>;
+      expect(plainBody.keys.toSet(), {
+        'p_post_id',
+        'p_learner_id',
+        'p_session_token',
+      });
+
+      await repository.sharePost(
+        postId: 'post-1',
+        learnerId: 'learner-2',
+        sessionToken: 'active-session-token',
+        targetCommunityId: 'comm-9',
+      );
+      final communityBody = recordedCalls['share_post'] as Map<String, dynamic>;
+      expect(communityBody.keys.toSet(), {
+        'p_post_id',
+        'p_learner_id',
+        'p_session_token',
+        'p_community_id',
+      });
+      expect(communityBody['p_community_id'], 'comm-9');
+    },
+  );
 
   test('createPost invokes create RPC', () async {
     final post = await repository.createPost(

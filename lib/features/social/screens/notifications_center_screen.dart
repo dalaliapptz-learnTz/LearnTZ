@@ -23,6 +23,14 @@ class _NotificationsCenterScreenState
         return Icons.thumb_up_alt_outlined;
       case 'comment_received':
         return Icons.chat_bubble_outline;
+      case 'comment_reply':
+        return Icons.reply_all;
+      case 'post_shared':
+        return Icons.share_outlined;
+      case 'new_follower':
+        return Icons.person_add_outlined;
+      case 'mention':
+        return Icons.alternate_email;
       case 'challenge_available':
         return Icons.emoji_events_outlined;
       case 'badge_awarded':
@@ -40,6 +48,14 @@ class _NotificationsCenterScreenState
         return Colors.blue;
       case 'comment_received':
         return Colors.green;
+      case 'comment_reply':
+        return Colors.teal;
+      case 'post_shared':
+        return Colors.indigo;
+      case 'new_follower':
+        return Colors.pink;
+      case 'mention':
+        return Colors.cyan;
       case 'challenge_available':
         return Colors.orange;
       case 'badge_awarded':

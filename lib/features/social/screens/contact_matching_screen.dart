@@ -28,8 +28,7 @@ class ContactMatchingScreen extends ConsumerStatefulWidget {
       _ContactMatchingScreenState();
 }
 
-class _ContactMatchingScreenState
-    extends ConsumerState<ContactMatchingScreen> {
+class _ContactMatchingScreenState extends ConsumerState<ContactMatchingScreen> {
   final _controller = TextEditingController();
   final List<String> _entries = [];
   bool _busy = false;
@@ -108,6 +107,7 @@ class _ContactMatchingScreenState
       if (mounted) setState(() => _busy = false);
     }
   }
+
   Future<void> _withdraw() async {
     setState(() {
       _busy = true;
@@ -157,6 +157,7 @@ class _ContactMatchingScreenState
           : _buildParentBody(),
     );
   }
+
   Widget _buildParentBody() {
     final consentAsync = ref.watch(contactMatchingConsentProvider);
     final granted = consentAsync.asData?.value.isGranted ?? false;

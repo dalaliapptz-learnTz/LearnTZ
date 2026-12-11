@@ -63,6 +63,7 @@ import '../../features/onboarding/screens/onboarding_register_screen.dart';
 import '../../features/progression/screens/parent_progression_notifications_screen.dart';
 import '../../features/social/screens/community_feed_screen.dart';
 import '../../features/social/screens/communities_hub_screen.dart';
+import '../../features/social/screens/saved_posts_screen.dart';
 import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
 import '../../features/social/screens/contact_matching_screen.dart';
 import '../../features/social/screens/learner_social_profile_screen.dart';
@@ -148,6 +149,7 @@ abstract final class AppRoutes {
   static const contactMatching = '/social/contact-matching';
   static const blockedMuted = '/social/blocked-muted';
   static const socialProfile = '/social/profile';
+  static const socialSaved = '/social/saved';
   static String socialProfileFor(String learnerId) =>
       '/social/profile?learnerId=$learnerId';
   static String learnerProfile(String learnerId) =>
@@ -230,6 +232,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (isSocialRoute &&
             path != AppRoutes.socialProfile &&
             path != AppRoutes.communityFeed &&
+            path != AppRoutes.socialSaved &&
             path != AppRoutes.communities &&
             path != AppRoutes.challenges &&
             path != AppRoutes.peopleYouMayKnow &&
@@ -643,6 +646,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => CommunityFeedScreen(
               communityId: state.uri.queryParameters['communityId'],
             ),
+          ),
+          GoRoute(
+            path: AppRoutes.socialSaved,
+            builder: (context, state) => const SavedPostsScreen(),
           ),
           GoRoute(
             path: AppRoutes.communities,

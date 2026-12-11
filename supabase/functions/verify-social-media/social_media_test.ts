@@ -113,3 +113,67 @@ Deno.test("handler rejects malformed paths without touching storage", async () =
   assertEquals(resp.status, 400);
   assertEquals(deps.calls.length, 0);
 });
+
+// --- Video helpers -----------------------------------------------------------
+function box(type: string, body: number[]): number[] {
+  const size = body.length + 8;
+  return [
+    (size >>> 24) & 0xff, (size >>> 16) & 0xff, (size >>> 8) & 0xff, size & 0xff,
+    ...type.split("").map((c) => c.charCodeAt(0)), ...body,
+  ];
+}
+function u32(n: number): number[] {
+  return [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+}
+function mp4Bytes(durationSec: number): Uint8Array {
+  const ftyp = box("ftyp", [..."isom".split("").map((c) => c.charCodeAt(0)), 0, 0, 0, 0,
+    ..."isom".split("").map((c) => c.charCodeAt(0))]);
+  // mvhd v0: version/flags(4) ctime(4) mtime(4) timescale(4) duration(4)
+  const mvhd = box("mvhd", [0, 0, 0, 0, ...u32(0), ...u32(0), ...u32(1000), ...u32(durationSec * 1000)]);
+  // tkhd v0: width/height are last 8 bytes (16.16 fixed)
+  const tkhdBody = new Array(84).fill(0);
+  tkhdBody[76] = 640 >> 8; tkhdBody[77] = 640 & 0xff; // 640.0 in 16.16 at +8? set below properly
+  const tkhd = box("tkhd", [0, 0, 0, 0, ...new Array(72).fill(0), ...u32(640 << 16), ...u32(360 << 16)]);
+  void tkhdBody;
+  const moov = box("moov", [...mvhd, ...box("trak", tkhd)]);
+  return new Uint8Array([...ftyp, ...moov]);
+}
+function webmBytes(): Uint8Array {
+  // EBML(size4: DocTypeVersion) + Segment(unknown size)>Info>Duration f64 4.0
+  return new Uint8Array([
+    0x1a, 0x45, 0xdf, 0xa3, 0x84, 0x42, 0x86, 0x81, 0x01, // EBML header
+    0x18, 0x53, 0x80, 0x67, 0xff, // Segment, unknown size
+    0x15, 0x49, 0xa9, 0x66, 0x93, // Info, size 19
+    0x2a, 0xd7, 0xb1, 0x83, 0x0f, 0x42, 0x40, // TimecodeScale = 1000000
+    0x44, 0x89, 0x88, 0x40, 0xaf, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, // Duration f64 = 4000.0 (x1e6ns = 4s)
+  ]);
+}
+
+Deno.test("approves genuine mp4 with parsed duration/dimensions", () => {
+  const r = verifySocialMediaBytes(mp4Bytes(4), "video/mp4");
+  assertEquals(r.ok, true);
+  assertEquals(r.mime, "video/mp4");
+  assertEquals(r.durationSeconds, 4);
+  assertEquals(r.width, 640);
+  assertEquals(r.height, 360);
+});
+
+Deno.test("rejects mp4 longer than 300s and declared mismatch", () => {
+  assertEquals(verifySocialMediaBytes(mp4Bytes(301), "video/mp4").reason, "video_too_long");
+  assertEquals(verifySocialMediaBytes(mp4Bytes(4), "video/webm").reason, "content_mismatch");
+});
+
+Deno.test("approves webm by EBML magic with duration", () => {
+  const r = verifySocialMediaBytes(webmBytes(), "video/webm");
+  assertEquals(r.ok, true);
+  assertEquals(r.mime, "video/webm");
+  assertEquals(r.durationSeconds, 4);
+});
+
+Deno.test("sniffVideoMime ftyp + EBML", async () => {
+  const { sniffVideoMime } = await import("../_shared/social_media.ts");
+  assertEquals(sniffVideoMime(mp4Bytes(1)), "video/mp4");
+  assertEquals(sniffVideoMime(webmBytes()), "video/webm");
+  assertEquals(sniffVideoMime(pngBytes()), null);
+});
+

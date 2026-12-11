@@ -1,13 +1,22 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/config/app_environment.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../learning/learning_models.dart';
 import '../../learning/learning_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import '../widgets/social_media_gallery.dart';
+import '../widgets/social_post_widgets.dart';
 import 'moderation_report_dialog.dart';
 
 class CommunityFeedScreen extends ConsumerStatefulWidget {
@@ -24,14 +33,23 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
   String? _selectedPostType;
   String? _selectedSubjectId;
   String _selectedScope = 'for_you';
+  String? _selectedAuthorKind;
   final _scrollController = ScrollController();
 
   static const _scopes = [
     ('for_you', 'For You'),
     ('following', 'Following'),
+    ('trending', 'Trending'),
     ('community', 'My Communities'),
     ('school', 'School'),
     ('country', 'Country'),
+  ];
+
+  static const _authorKinds = [
+    (null, 'All'),
+    ('learner', 'Learners'),
+    ('parent', 'Parents'),
+    ('teacher', 'Teachers'),
   ];
 
   @override
@@ -62,6 +80,8 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
     subjectId: _selectedSubjectId,
     communityId: widget.communityId,
     sessionToken: identity.sessionToken,
+    authorKind: _selectedAuthorKind,
+    includeDemo: AppEnvironment.includeDemoInFeed,
   );
 
   void _loadMore() {
@@ -104,6 +124,11 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
         title: const Text('Educational Community Feed'),
         actions: [
           IconButton(
+            tooltip: 'Saved posts',
+            icon: const Icon(Icons.bookmark_outline),
+            onPressed: () => context.push(AppRoutes.socialSaved),
+          ),
+          IconButton(
             tooltip: 'Refresh Feed',
             icon: const Icon(Icons.refresh),
             onPressed: () => _refreshFeed(activeLearner),
@@ -123,6 +148,24 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
       ),
       body: Column(
         children: [
+          if (AppEnvironment.isDemoMode)
+            Container(
+              width: double.infinity,
+              color: Colors.orange.shade700,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: const Row(
+                children: [
+                  Icon(Icons.science_outlined, size: 16, color: Colors.white),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Demo mode — sample learners, parents & teachers for exploration.',
+                      style: TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           // Scope Chips (Phase 3 server-side sections)
           if (widget.communityId == null)
             SingleChildScrollView(
@@ -145,6 +188,28 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                 }).toList(),
               ),
             ),
+          // Audience chips: filter by author kind (all / learners / parents / teachers)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: _authorKinds.map((entry) {
+                final isSelected = _selectedAuthorKind == entry.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(entry.$2),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      setState(() {
+                        _selectedAuthorKind = selected ? entry.$1 : null;
+                      });
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
           // Filter Chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -172,7 +237,15 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
           // Posts Feed List
           Expanded(
             child: feedAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              // Skeleton cards while the first page loads (web-safe; cached
+              // pages render instantly via the provider cache path).
+              loading: () => ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: 4,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 16),
+                itemBuilder: (context, index) => const SocialPostSkeleton(),
+              ),
               error: (err, stack) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -263,6 +336,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                         viewerLearnerId: activeLearner.learnerId,
                         sessionToken: activeLearner.sessionToken,
                         isReadOnly: false,
+                        feedNotifier: notifier,
                         onReactionChanged: notifier.refresh,
                         onAuthorBlockedOrMuted: () =>
                             notifier.removeAuthorPosts(post.authorLearnerId),
@@ -311,6 +385,7 @@ class _PostCard extends ConsumerWidget {
   final bool isReadOnly;
   final VoidCallback onReactionChanged;
   final VoidCallback? onAuthorBlockedOrMuted;
+  final SocialFeedNotifier? feedNotifier;
 
   const _PostCard({
     required this.post,
@@ -319,6 +394,7 @@ class _PostCard extends ConsumerWidget {
     required this.isReadOnly,
     required this.onReactionChanged,
     this.onAuthorBlockedOrMuted,
+    this.feedNotifier,
   });
 
   String _formatPostType(String type) {
@@ -403,8 +479,16 @@ class _PostCard extends ConsumerWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                        const SizedBox(height: 2),
+                        AuthorKindChip(
+                          kind: post.authorKind,
+                          isDemo: post.authorIsDemo,
+                        ),
+                        const SizedBox(height: 2),
                         Text(
-                          avatar.name,
+                          post.authorFollowersCount > 0
+                              ? '${post.authorFollowersCount} followers'
+                              : avatar.name,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: Colors.grey.shade600,
                             fontSize: 11,
@@ -458,11 +542,13 @@ class _PostCard extends ConsumerWidget {
                 visualDensity: VisualDensity.compact,
               ),
             ],
-            // Approved media (signed URLs; pending/removed never included)
-            for (final path in post.mediaPaths) ...[
+            // Approved media (signed URLs; pending/removed never included).
+            // Rich media[] drives kind-aware rendering (images carousel,
+            // inline video); legacy media_paths fall back transparently.
+            if (post.effectiveMedia.isNotEmpty) ...[
               const SizedBox(height: 10),
-              _PostMediaImage(
-                storagePath: path,
+              SocialMediaGallery(
+                media: post.effectiveMedia,
                 viewerLearnerId: viewerLearnerId,
                 sessionToken: sessionToken,
               ),
@@ -482,34 +568,22 @@ class _PostCard extends ConsumerWidget {
             Row(
               children: [
                 if (!isReadOnly)
-                  TextButton.icon(
-                    onPressed: () async {
-                      try {
-                        await ref
-                            .read(socialRepositoryProvider)
-                            .toggleReaction(
-                              postId: post.id,
-                              learnerId: viewerLearnerId,
-                              reactionType: 'helpful',
-                              sessionToken: sessionToken,
-                            );
+                  ReactionButton(
+                    postId: post.id,
+                    currentType: post.viewerReactionType,
+                    count: post.likesCount,
+                    viewerLearnerId: viewerLearnerId,
+                    sessionToken: sessionToken,
+                    onReplace: (updated) {
+                      final notifier = feedNotifier;
+                      if (notifier != null) {
+                        notifier.replacePost(updated);
+                      } else {
                         onReactionChanged();
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Reaction error: $e')),
-                          );
-                        }
                       }
                     },
-                    icon: Icon(
-                      post.viewerHasReacted
-                          ? Icons.thumb_up_alt
-                          : Icons.thumb_up_alt_outlined,
-                      size: 18,
-                      color: post.viewerHasReacted ? theme.primaryColor : null,
-                    ),
-                    label: Text('${post.likesCount}'),
+                    onOptimistic: (postId, type) =>
+                        feedNotifier?.applyOptimisticReaction(postId, type),
                   ),
 
                 TextButton.icon(
@@ -527,29 +601,23 @@ class _PostCard extends ConsumerWidget {
                       post.viewerHasShared ? Icons.share : Icons.share_outlined,
                       color: post.viewerHasShared ? theme.primaryColor : null,
                     ),
-                    onPressed: () async {
-                      try {
-                        await ref
-                            .read(socialRepositoryProvider)
-                            .sharePost(
-                              postId: post.id,
-                              learnerId: viewerLearnerId,
-                              sessionToken: sessionToken,
-                            );
-                        onReactionChanged();
-                      } on SocialRateLimitedException catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Sharing paused: $e')),
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Share error: $e')),
-                          );
-                        }
-                      }
+                    onPressed: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(20),
+                          ),
+                        ),
+                        builder: (_) => SocialShareSheet(
+                          postId: post.id,
+                          postTitle: post.title,
+                          viewerLearnerId: viewerLearnerId,
+                          sessionToken: sessionToken,
+                          onShared: onReactionChanged,
+                        ),
+                      );
                     },
                   ),
                   IconButton(
@@ -744,53 +812,6 @@ class _SharedLessonCard extends StatelessWidget {
   }
 }
 
-/// Renders an approved social-media object via a short-lived signed URL.
-/// Session learners hold no auth JWT, so signing goes through the
-/// sign-social-media edge function (server-side visibility check).
-class _PostMediaImage extends ConsumerWidget {
-  final String storagePath;
-  final String viewerLearnerId;
-  final String? sessionToken;
-
-  const _PostMediaImage({
-    required this.storagePath,
-    required this.viewerLearnerId,
-    this.sessionToken,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<String?>(
-      future: ref.read(socialRepositoryProvider).getSignedMediaUrl(
-        storagePath: storagePath,
-        viewerLearnerId: viewerLearnerId,
-        sessionToken: sessionToken,
-      ),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox(
-            height: 120,
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (!snapshot.hasData || snapshot.data == null) {
-          return const SizedBox.shrink();
-        }
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.network(
-            snapshot.data!,
-            height: 200,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stack) => const SizedBox.shrink(),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _CreatePostSheet extends ConsumerStatefulWidget {
   final String authorLearnerId;
   final String? sessionToken;
@@ -808,6 +829,33 @@ class _CreatePostSheet extends ConsumerStatefulWidget {
   ConsumerState<_CreatePostSheet> createState() => _CreatePostSheetState();
 }
 
+/// Lifecycle of one picked media item in the composer queue.
+enum _ComposerMediaStatus { ready, uploading, verifying, approved, failed }
+
+/// A locally picked file awaiting server upload/verification (or already
+/// approved and attachable). Bytes are read at pick time so the picker can
+/// size/type-check immediately; the server still sniffs authoritatively.
+class _ComposerMedia {
+  final XFile file;
+  final SocialMediaKind kind;
+  final String declaredMime;
+  final int sizeBytes;
+  final Uint8List? thumbnailBytes;
+  _ComposerMediaStatus status = _ComposerMediaStatus.ready;
+  String? storagePath;
+  String? thumbnailStoragePath;
+  String? mediaId;
+  String? error;
+
+  _ComposerMedia({
+    required this.file,
+    required this.kind,
+    required this.declaredMime,
+    required this.sizeBytes,
+    this.thumbnailBytes,
+  });
+}
+
 class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
@@ -815,39 +863,177 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
   String _postType = 'question';
   String? _selectedSubjectId;
   bool _isSubmitting = false;
-  XFile? _pickedImage;
+  final List<_ComposerMedia> _mediaQueue = [];
   String? _mediaError;
 
   /// Phase 4: lesson chosen for a `resource_share` post (from the learner's
   /// own accessible catalog). Null for other post types.
   LearningLesson? _selectedLesson;
 
-  static const _maxImageBytes = 10 * 1024 * 1024;
   static const _allowedMimes = {
     'image/png': 'image/png',
     'image/jpeg': 'image/jpeg',
     'image/jpg': 'image/jpeg',
     'image/webp': 'image/webp',
+    'video/mp4': 'video/mp4',
+    'video/webm': 'video/webm',
   };
 
-  Future<void> _pickImage() async {
+  List<SocialPostMedia> get _selectedAsMedia => [
+    for (final m in _mediaQueue)
+      SocialPostMedia(
+        storagePath: m.file.path,
+        kind: m.kind,
+        verifiedMime: m.declaredMime,
+      ),
+  ];
+
+  String? _extensionFor(String path) {
+    final dot = path.toLowerCase().lastIndexOf('.');
+    return dot < 0 ? null : path.toLowerCase().substring(dot + 1);
+  }
+
+  Future<void> _pickImages() async {
     final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.gallery);
+    final files = await picker.pickMultiImage();
+    for (final file in files) {
+      await _enqueue(file, SocialMediaKind.image);
+    }
+  }
+
+  Future<void> _pickVideo() async {
+    final picker = ImagePicker();
+    final file = await picker.pickVideo(source: ImageSource.gallery);
     if (file == null) return;
-    final mime = _allowedMimes[file.mimeType ?? file.path.split('.').last];
+    await _enqueue(file, SocialMediaKind.video);
+  }
+
+  Future<void> _enqueue(XFile file, SocialMediaKind kind) async {
+    final mimeKey = file.mimeType ?? _extensionFor(file.path) ?? '';
+    final mime = _allowedMimes[mimeKey];
+    if (mime == null || socialMediaKindForMime(mime) != kind) {
+      setState(() {
+        _mediaError = kind == SocialMediaKind.image
+            ? 'Please choose a PNG, JPG or WebP image.'
+            : 'Please choose an MP4 or WebM video.';
+      });
+      return;
+    }
     final bytes = await file.readAsBytes();
-    setState(() {
-      if (mime == null) {
-        _mediaError = 'Please choose a PNG, JPG or WebP image.';
-        _pickedImage = null;
-      } else if (bytes.length > _maxImageBytes) {
-        _mediaError = 'Image is too large (max 10 MB).';
-        _pickedImage = null;
-      } else {
-        _mediaError = null;
-        _pickedImage = file;
+    final validationError = validateSocialMediaAddition(
+      current: _selectedAsMedia,
+      candidateKind: kind,
+      candidateSizeBytes: bytes.length,
+    );
+    if (validationError != null) {
+      setState(() => _mediaError = validationError);
+      return;
+    }
+    Uint8List? thumb;
+    if (kind == SocialMediaKind.video) {
+      // Best-effort poster extraction; failures degrade to no thumbnail.
+      try {
+        thumb = await VideoThumbnail.thumbnailData(
+          video: file.path,
+          imageFormat: ImageFormat.JPEG,
+          maxWidth: 640,
+          quality: 60,
+        );
+      } catch (_) {
+        thumb = null;
       }
+    }
+    if (!mounted) return;
+    setState(() {
+      _mediaError = null;
+      _mediaQueue.add(
+        _ComposerMedia(
+          file: file,
+          kind: kind,
+          declaredMime: mime,
+          sizeBytes: bytes.length,
+          thumbnailBytes: thumb,
+        ),
+      );
     });
+  }
+
+  void _removeMedia(int index) {
+    setState(() => _mediaQueue.removeAt(index));
+  }
+
+  /// Uploads + verifies one queued item, updating its status. Returns true
+  /// when the item is approved (and carries a media id).
+  Future<bool> _uploadOne(_ComposerMedia item) async {
+    final repo = ref.read(socialRepositoryProvider);
+    try {
+      setState(() {
+        item.status = _ComposerMediaStatus.uploading;
+        item.error = null;
+      });
+      final bytes = await item.file.readAsBytes();
+      final path = await repo.uploadSocialMediaBytes(
+        learnerId: widget.authorLearnerId,
+        bytes: bytes,
+        declaredMime: item.declaredMime,
+        sessionToken: widget.sessionToken,
+      );
+      item.storagePath = path;
+      if (item.kind == SocialMediaKind.video && item.thumbnailBytes != null) {
+        try {
+          item.thumbnailStoragePath = await repo.uploadSocialMediaBytes(
+            learnerId: widget.authorLearnerId,
+            bytes: item.thumbnailBytes!,
+            declaredMime: 'image/jpeg',
+            sessionToken: widget.sessionToken,
+          );
+        } catch (_) {
+          item.thumbnailStoragePath = null;
+        }
+      }
+      setState(() => item.status = _ComposerMediaStatus.verifying);
+      final result = await repo.verifyUploadedSocialMedia(
+        storagePath: path,
+        declaredMime: item.declaredMime,
+        sessionToken: widget.sessionToken,
+        thumbnailStoragePath: item.thumbnailStoragePath,
+      );
+      if (result['status'] == 'approved') {
+        item.mediaId = result['media_id'] as String?;
+        setState(() => item.status = _ComposerMediaStatus.approved);
+        return item.mediaId != null;
+      }
+      final reason = result['reason']?.toString() ?? 'rejected';
+      setState(() {
+        item.status = _ComposerMediaStatus.failed;
+        item.error = _friendlyMediaError(reason);
+      });
+      return false;
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          item.status = _ComposerMediaStatus.failed;
+          item.error = 'Upload failed — tap retry.';
+        });
+      }
+      return false;
+    }
+  }
+
+  String _friendlyMediaError(String reason) {
+    switch (reason) {
+      case 'video_too_long':
+        return 'Video is too long (max 5 minutes).';
+      case 'file_too_large':
+        return 'File is too large.';
+      case 'content_mismatch':
+        return 'File contents do not match its type.';
+      case 'unsupported_content':
+      case 'truncated_or_invalid_image':
+        return 'That file could not be verified. Please choose another.';
+      default:
+        return 'Rejected by safety check ($reason).';
+    }
   }
 
   @override
@@ -910,30 +1096,33 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
         sessionToken: widget.sessionToken,
       );
       // Media attaches only after server approval (verifier sniffs bytes).
-      if (_pickedImage != null) {
-        final mime = _allowedMimes[_pickedImage!.mimeType ?? ''] ?? 'image/png';
-        final bytes = await _pickedImage!.readAsBytes();
-        final result = await repo.uploadAndVerifySocialMedia(
+      // Items that fail verification are reported but never attached; the
+      // text post still publishes (it already exists server-side).
+      final failedLabels = <String>[];
+      for (final item in List<_ComposerMedia>.from(_mediaQueue)) {
+        final ok = item.status == _ComposerMediaStatus.approved
+            ? item.mediaId != null
+            : await _uploadOne(item);
+        if (!ok || item.mediaId == null) {
+          failedLabels.add(item.error ?? 'Media upload failed');
+          continue;
+        }
+        await repo.attachMediaToPost(
+          postId: created.id,
           learnerId: widget.authorLearnerId,
-          bytes: bytes,
-          declaredMime: mime,
+          mediaId: item.mediaId!,
           sessionToken: widget.sessionToken,
         );
-        if (result['status'] == 'approved') {
-          final mediaId = result['media_id'] as String?;
-          if (mediaId != null) {
-            await repo.attachMediaToPost(
-              postId: created.id,
-              learnerId: widget.authorLearnerId,
-              mediaId: mediaId,
-              sessionToken: widget.sessionToken,
-            );
-          }
-        } else {
-          throw StateError(
-            'Image rejected by safety check: ${result['reason'] ?? 'unknown'}',
-          );
-        }
+      }
+      if (failedLabels.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Post published, but some media was not attached: ${failedLabels.join(' ')}',
+            ),
+            backgroundColor: Colors.orange.shade800,
+          ),
+        );
       }
 
       if (mounted) {
@@ -1125,22 +1314,50 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
               ),
               const SizedBox(height: 14),
 
-              // Optional approved image (server-verified before publish)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.image_outlined),
-                label: Text(
-                  _pickedImage == null
-                      ? 'Add image (optional)'
-                      : 'Image selected — tap to change',
-                ),
-                onPressed: _isSubmitting ? null : _pickImage,
+              // Optional media (server-verified before publish): up to 4
+              // items, at most one video <=5 minutes.
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.image_outlined),
+                      label: const Text('Add photo'),
+                      onPressed: _isSubmitting ? null : _pickImages,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: const Text('Add video'),
+                      onPressed: _isSubmitting ? null : _pickVideo,
+                    ),
+                  ),
+                ],
               ),
-              if (_pickedImage != null)
+              const SizedBox(height: 4),
+              Text(
+                'Photos are safety-checked before anyone can see them. '
+                'Videos: max 1, up to 5 minutes.',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+              ),
+              if (_mediaQueue.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Image will be safety-checked before anyone can see it.',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (var i = 0; i < _mediaQueue.length; i++)
+                        _ComposerMediaTile(
+                          item: _mediaQueue[i],
+                          onRemove: () =>
+                              _isSubmitting ? null : _removeMedia(i),
+                          onRetry: _isSubmitting
+                              ? null
+                              : () => _uploadOne(_mediaQueue[i]),
+                        ),
+                    ],
                   ),
                 ),
               if (_mediaError != null)
@@ -1175,6 +1392,149 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Preview tile for one picked media item in the composer: thumbnail,
+/// kind icon, per-item status (ready/uploading/verifying/approved/failed
+/// with retry), and a remove affordance.
+class _ComposerMediaTile extends StatelessWidget {
+  final _ComposerMedia item;
+  final VoidCallback? onRemove;
+  final VoidCallback? onRetry;
+
+  const _ComposerMediaTile({required this.item, this.onRemove, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final isVideo = item.kind == SocialMediaKind.video;
+    final thumbBytes = item.thumbnailBytes;
+    Widget preview;
+    if (thumbBytes != null) {
+      preview = Image.memory(
+        thumbBytes,
+        width: 84,
+        height: 64,
+        fit: BoxFit.cover,
+      );
+    } else if (!isVideo && !kIsWeb) {
+      preview = Image.file(
+        File(item.file.path),
+        width: 84,
+        height: 64,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const SizedBox(
+          width: 84,
+          height: 64,
+          child: Icon(Icons.image_outlined),
+        ),
+      );
+    } else {
+      preview = const SizedBox(
+        width: 84,
+        height: 64,
+        child: ColoredBox(
+          color: Colors.black87,
+          child: Icon(Icons.videocam_outlined, color: Colors.white),
+        ),
+      );
+    }
+    return SizedBox(
+      width: 128,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: preview),
+              Positioned(
+                top: 2,
+                right: 2,
+                child: IconButton(
+                  iconSize: 18,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    maxWidth: 28,
+                    maxHeight: 28,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.5),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+              if (isVideo)
+                const Positioned(
+                  left: 4,
+                  bottom: 4,
+                  child: Icon(
+                    Icons.play_circle_fill,
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          switch (item.status) {
+            _ComposerMediaStatus.ready => Text(
+              isVideo ? 'Video ready' : 'Photo ready',
+              style: const TextStyle(fontSize: 11),
+            ),
+            _ComposerMediaStatus.uploading => const Row(
+              children: [
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 4),
+                Text('Uploading…', style: TextStyle(fontSize: 11)),
+              ],
+            ),
+            _ComposerMediaStatus.verifying => const Row(
+              children: [
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 4),
+                Text('Safety check…', style: TextStyle(fontSize: 11)),
+              ],
+            ),
+            _ComposerMediaStatus.approved => const Row(
+              children: [
+                Icon(Icons.check_circle, size: 14, color: Colors.green),
+                SizedBox(width: 4),
+                Text('Approved', style: TextStyle(fontSize: 11)),
+              ],
+            ),
+            _ComposerMediaStatus.failed => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.error ?? 'Failed',
+                  style: const TextStyle(fontSize: 11, color: Colors.red),
+                ),
+                TextButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh, size: 14),
+                  label: const Text('Retry', style: TextStyle(fontSize: 11)),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
+          },
+        ],
       ),
     );
   }
@@ -1274,6 +1634,8 @@ class _CommentsSheet extends ConsumerStatefulWidget {
 class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   final _commentController = TextEditingController();
   bool _isPosting = false;
+  String? _replyToId;
+  String? _replyToName;
 
   @override
   void dispose() {
@@ -1312,10 +1674,15 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
             postId: widget.postId,
             authorLearnerId: widget.viewerLearnerId,
             content: text,
+            parentCommentId: _replyToId,
             sessionToken: widget.sessionToken,
           );
 
       _commentController.clear();
+      setState(() {
+        _replyToId = null;
+        _replyToName = null;
+      });
       ref.invalidate(
         postCommentsProvider((
           postId: widget.postId,
@@ -1391,40 +1758,64 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                       const Divider(height: 12),
                   itemBuilder: (context, index) {
                     final comment = comments[index];
+                    final isReply = comment.parentCommentId != null;
                     final avatar = getAvatarPreset(comment.authorAvatarPreset);
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: avatar.primaryColor,
-                          child: Icon(
-                            avatar.icon,
-                            size: 16,
-                            color: Colors.white,
+                    return Padding(
+                      padding: EdgeInsets.only(left: isReply ? 40 : 0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: avatar.primaryColor,
+                            child: Icon(
+                              avatar.icon,
+                              size: 16,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                comment.authorDisplayName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  comment.authorDisplayName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                comment.content,
-                                style: const TextStyle(fontSize: 14),
-                              ),
-                            ],
+                                const SizedBox(height: 2),
+                                Text(
+                                  comment.content,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                                if (!widget.isReadOnly && !isReply)
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      icon: const Icon(Icons.reply, size: 14),
+                                      label: const Text(
+                                        'Reply',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                      onPressed: () => setState(() {
+                                        _replyToId = comment.id;
+                                        _replyToName =
+                                            comment.authorDisplayName;
+                                      }),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     );
                   },
                 );
@@ -1442,6 +1833,37 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           else ...[
             const Divider(height: 1),
             const SizedBox(height: 8),
+            if (_replyToId != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.reply,
+                      size: 16,
+                      color: Theme.of(context).primaryColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Replying to $_replyToName',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 16),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() {
+                        _replyToId = null;
+                        _replyToName = null;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
             Row(
               children: [
                 Expanded(

@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/config/app_environment.dart';
 import 'social_models.dart';
 
 class SocialRepository {
@@ -158,7 +160,7 @@ class SocialRepository {
     throw StateError('Invalid response when fetching social feed: $response');
   }
 
-  /// Phase 3 cursor feed: [scope] ∈ for_you|following|community|school|country.
+  /// Phase 3 cursor feed: scope ∈ for_you|following|community|school|country|trending.
   Future<SocialFeedPage> getSocialFeedPage({
     required String viewerLearnerId,
     String scope = 'for_you',
@@ -168,6 +170,8 @@ class SocialRepository {
     SocialFeedCursor? cursor,
     int limit = 20,
     String? sessionToken,
+    String? authorKind,
+    bool includeDemo = AppEnvironment.includeDemoInFeed,
   }) async {
     final response = await _supabase.rpc(
       'get_social_feed_v2',
@@ -180,7 +184,9 @@ class SocialRepository {
         'p_cursor_created_at': ?cursor?.createdAt.toUtc().toIso8601String(),
         'p_cursor_id': ?cursor?.id,
         'p_limit': limit,
-        'p_session_token': sessionToken,
+        'p_session_token': ?sessionToken,
+        'p_author_kind': ?authorKind,
+        'p_include_demo': includeDemo,
       },
     );
     if (response is Map<String, dynamic>) {
@@ -327,12 +333,15 @@ class SocialRepository {
     return response as bool? ?? false;
   }
 
-  /// Toggles an internal share of a visible post.
+  /// Toggles an internal share of a visible post. When [targetCommunityId]
+  /// is given, also shares into that community (membership-checked server-side,
+  /// +5 pts; plain share +2 pts).
   /// [sessionToken] authorizes an independent learner session.
   Future<Map<String, dynamic>> sharePost({
     required String postId,
     required String learnerId,
     String? sessionToken,
+    String? targetCommunityId,
   }) async {
     final response = await _guardedRpc(
       'share_post',
@@ -340,6 +349,7 @@ class SocialRepository {
         'p_post_id': postId,
         'p_learner_id': learnerId,
         ?'p_session_token': sessionToken,
+        'p_community_id': ?targetCommunityId,
       },
       action: 'post_share',
     );
@@ -413,11 +423,13 @@ class SocialRepository {
     throw StateError('Invalid prepare media response: $response');
   }
 
-  /// Uploads bytes to the prepared path, then asks the edge verifier to
-  /// sniff/approve. Returns the verifier status map.
+  /// Prepares an upload slot and pushes the raw bytes to the private
+  /// `social-media` bucket. Returns the server-minted storage path.
+  /// Kept separate from [verifyUploadedSocialMedia] so the composer can
+  /// surface per-item progress and retry verification without re-uploading.
   /// [sessionToken] authorizes an independent learner session for the
-  /// preparation RPC; the storage insert and verifier remain server-checked.
-  Future<Map<String, dynamic>> uploadAndVerifySocialMedia({
+  /// preparation RPC; the storage insert remains server-checked.
+  Future<String> uploadSocialMediaBytes({
     required String learnerId,
     required List<int> bytes,
     required String declaredMime,
@@ -439,18 +451,56 @@ class SocialRepository {
           Uint8List.fromList(bytes),
           fileOptions: const FileOptions(upsert: false),
         );
+    return path;
+  }
+
+  /// Asks the edge verifier to sniff previously uploaded bytes and approve
+  /// them. Returns the verifier status map (`status`: approved|rejected).
+  /// [thumbnailStoragePath], when given, is recorded on the video row
+  /// (same-learner image path; validated server-side).
+  Future<Map<String, dynamic>> verifyUploadedSocialMedia({
+    required String storagePath,
+    required String declaredMime,
+    String? sessionToken,
+    String? thumbnailStoragePath,
+  }) async {
     final verified = await _supabase.functions.invoke(
       'verify-social-media',
       body: {
-        'storage_path': path,
+        'storage_path': storagePath,
         'declared_mime': declaredMime,
         ?'session_token': sessionToken,
+        if (thumbnailStoragePath != null)
+          'thumbnail_storage_path': thumbnailStoragePath,
       },
     );
     final data = verified.data;
     if (data is Map<String, dynamic>) return data;
     if (data is Map) return Map<String, dynamic>.from(data);
     throw StateError('Invalid media verification response: $data');
+  }
+
+  /// Uploads bytes to the prepared path, then asks the edge verifier to
+  /// sniff/approve. Returns the verifier status map.
+  Future<Map<String, dynamic>> uploadAndVerifySocialMedia({
+    required String learnerId,
+    required List<int> bytes,
+    required String declaredMime,
+    String? sessionToken,
+    String? thumbnailStoragePath,
+  }) async {
+    final path = await uploadSocialMediaBytes(
+      learnerId: learnerId,
+      bytes: bytes,
+      declaredMime: declaredMime,
+      sessionToken: sessionToken,
+    );
+    return verifyUploadedSocialMedia(
+      storagePath: path,
+      declaredMime: declaredMime,
+      sessionToken: sessionToken,
+      thumbnailStoragePath: thumbnailStoragePath,
+    );
   }
 
   /// Resolves an approved media path the viewer may see, then mints a
@@ -553,6 +603,32 @@ class SocialRepository {
     if (response is Map<String, dynamic>) return response;
     if (response is Map) return Map<String, dynamic>.from(response);
     return {'action': 'none'};
+  }
+
+  /// Saved (bookmarked) posts, newest first. The RPC returns a bare JSON
+  /// array of full post objects (same `SocialPost` shape as the feed).
+  Future<List<SocialPost>> getSavedPosts({
+    required String learnerId,
+    int limit = 50,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_saved_posts',
+      params: {
+        'p_learner_id': learnerId,
+        'p_limit': limit,
+        ?'p_session_token': sessionToken,
+      },
+    );
+    if (response is List) {
+      return response
+          .map(
+            (item) =>
+                SocialPost.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+    }
+    return const [];
   }
 
   /// Fetches comments and replies for a post.

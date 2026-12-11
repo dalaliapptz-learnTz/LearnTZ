@@ -15,8 +15,8 @@ select has_function('public', 'toggle_save_post',
   array['uuid','uuid','text'],
   'toggle_save_post accepts p_session_token');
 select has_function('public', 'share_post',
-  array['uuid','uuid','text'],
-  'share_post accepts p_session_token');
+  array['uuid','uuid','text','uuid'],
+  'share_post accepts p_session_token + p_community_id');
 select has_function('public', 'toggle_follow_learner',
   array['uuid','uuid','text'],
   'toggle_follow_learner accepts p_session_token');

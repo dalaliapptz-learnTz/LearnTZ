@@ -45,6 +45,8 @@ class _StubRepository extends SocialRepository {
     SocialFeedCursor? cursor,
     int limit = 20,
     String? sessionToken,
+    String? authorKind,
+    bool includeDemo = true,
   }) async {
     cursors.add(cursor);
     scopes.add(scope);
@@ -72,6 +74,8 @@ SocialFeedArgs _args({String scope = 'for_you'}) => (
   subjectId: null,
   communityId: null,
   sessionToken: null,
+  authorKind: null,
+  includeDemo: true,
 );
 
 void main() {

@@ -114,7 +114,7 @@ select has_table('public', 'moderation_appeals', 'moderation_appeals exists');
 select has_table('public', 'social_moderation_audit_log', 'moderation audit log exists');
 select has_table('public', 'social_post_media', 'social_post_media exists');
 select has_function('public', 'get_social_feed_v2',
-  array['uuid','text','text','uuid','uuid','timestamptz','uuid','integer','text'],
+  array['uuid','text','text','uuid','uuid','timestamptz','uuid','integer','text','text','boolean'],
   'cursor feed v2 exists');
 select ok(not has_function_privilege('authenticated',
   'public.enforce_social_rate_limit(uuid,text,integer,integer)', 'execute'),

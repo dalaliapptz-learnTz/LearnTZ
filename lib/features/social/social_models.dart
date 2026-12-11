@@ -107,6 +107,11 @@ class LearnerSocialProfile {
   final DateTime? updatedAt;
   final bool isPrivate;
   final bool isRestricted;
+  final String accountKind; // 'learner' | 'parent' | 'teacher'
+  final bool isDemo;
+  final int followersCount;
+  final int followingCount;
+  final bool viewerIsFollowing;
 
   const LearnerSocialProfile({
     required this.id,
@@ -128,6 +133,11 @@ class LearnerSocialProfile {
     this.updatedAt,
     this.isPrivate = false,
     this.isRestricted = false,
+    this.accountKind = 'learner',
+    this.isDemo = false,
+    this.followersCount = 0,
+    this.followingCount = 0,
+    this.viewerIsFollowing = false,
   });
 
   factory LearnerSocialProfile.fromJson(Map<String, dynamic> json) {
@@ -159,6 +169,11 @@ class LearnerSocialProfile {
           : null,
       isPrivate: json['is_private'] as bool? ?? false,
       isRestricted: json['is_restricted'] as bool? ?? false,
+      accountKind: json['account_kind'] as String? ?? 'learner',
+      isDemo: json['is_demo'] as bool? ?? false,
+      followersCount: (json['followers_count'] as num?)?.toInt() ?? 0,
+      followingCount: (json['following_count'] as num?)?.toInt() ?? 0,
+      viewerIsFollowing: json['viewer_is_following'] as bool? ?? false,
     );
   }
 
@@ -182,6 +197,11 @@ class LearnerSocialProfile {
     'updated_at': updatedAt?.toIso8601String(),
     'is_private': isPrivate,
     'is_restricted': isRestricted,
+    'account_kind': accountKind,
+    'is_demo': isDemo,
+    'followers_count': followersCount,
+    'following_count': followingCount,
+    'viewer_is_following': viewerIsFollowing,
   };
 
   LearnerSocialProfile copyWith({
@@ -204,6 +224,11 @@ class LearnerSocialProfile {
     DateTime? updatedAt,
     bool? isPrivate,
     bool? isRestricted,
+    String? accountKind,
+    bool? isDemo,
+    int? followersCount,
+    int? followingCount,
+    bool? viewerIsFollowing,
   }) {
     return LearnerSocialProfile(
       id: id ?? this.id,
@@ -226,8 +251,165 @@ class LearnerSocialProfile {
       updatedAt: updatedAt ?? this.updatedAt,
       isPrivate: isPrivate ?? this.isPrivate,
       isRestricted: isRestricted ?? this.isRestricted,
+      accountKind: accountKind ?? this.accountKind,
+      isDemo: isDemo ?? this.isDemo,
+      followersCount: followersCount ?? this.followersCount,
+      followingCount: followingCount ?? this.followingCount,
+      viewerIsFollowing: viewerIsFollowing ?? this.viewerIsFollowing,
     );
   }
+}
+
+/// Kind of a [SocialPostMedia] item (server `social_post_media.media_kind`).
+enum SocialMediaKind { image, video }
+
+/// Client publish limits, mirrored server-side (prepare/register RPCs +
+/// verify-social-media): images <=10MB, videos <=50MB and <=300s, at most
+/// 4 media items per post with at most 1 video.
+const int kMaxSocialMediaItemsPerPost = 4;
+const int kMaxSocialImageBytes = 10 * 1024 * 1024;
+const int kMaxSocialVideoBytes = 50 * 1024 * 1024;
+const int kMaxSocialVideoSeconds = 300;
+
+/// Infers the declared MIME type for a storage path by extension.
+/// Returns null for extensions outside the social-media allowlist.
+String? socialMediaMimeForPath(String path) {
+  final lower = path.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.mp4')) return 'video/mp4';
+  if (lower.endsWith('.webm')) return 'video/webm';
+  return null;
+}
+
+/// Infers media kind from a MIME type or storage path.
+SocialMediaKind socialMediaKindForMime(String mime) =>
+    mime.startsWith('video/') ? SocialMediaKind.video : SocialMediaKind.image;
+
+/// One approved media attachment on a post, as returned in the rich
+/// `media[]` feed metadata (20261220000000 migration). Legacy payloads
+/// without `media[]` are converted from `media_paths` via
+/// [SocialPostMedia.fromPath], so rendering never depends on which shape
+/// the server sent.
+class SocialPostMedia {
+  final String? id;
+  final String storagePath;
+  final SocialMediaKind kind;
+  final String? verifiedMime;
+  final double? durationSeconds;
+  final int? width;
+  final int? height;
+  final String? thumbnailStoragePath;
+
+  const SocialPostMedia({
+    this.id,
+    required this.storagePath,
+    required this.kind,
+    this.verifiedMime,
+    this.durationSeconds,
+    this.width,
+    this.height,
+    this.thumbnailStoragePath,
+  });
+
+  bool get isVideo => kind == SocialMediaKind.video;
+  bool get isImage => kind == SocialMediaKind.image;
+
+  /// Aspect ratio for layout when the server probed dimensions.
+  double? get aspectRatio => (width != null && height != null && height! > 0)
+      ? width! / height!
+      : null;
+
+  /// Builds media from a bare storage path (legacy `media_paths` payloads),
+  /// inferring kind/MIME from the extension. Unknown extensions are treated
+  /// as images (the historical default).
+  factory SocialPostMedia.fromPath(String path) {
+    final mime = socialMediaMimeForPath(path);
+    return SocialPostMedia(
+      storagePath: path,
+      kind: mime == null ? SocialMediaKind.image : socialMediaKindForMime(mime),
+      verifiedMime: mime,
+    );
+  }
+
+  factory SocialPostMedia.fromJson(Map<String, dynamic> json) {
+    final path = json['storage_path'] as String? ?? '';
+    final mime = json['verified_mime'] as String?;
+    final kindRaw = json['media_kind'] as String?;
+    final kind = kindRaw == 'video' || mime?.startsWith('video/') == true
+        ? SocialMediaKind.video
+        : SocialMediaKind.image;
+    return SocialPostMedia(
+      id: json['id'] as String?,
+      storagePath: path,
+      kind: kind,
+      verifiedMime: mime,
+      durationSeconds: (json['duration_seconds'] as num?)?.toDouble(),
+      width: (json['width'] as num?)?.toInt(),
+      height: (json['height'] as num?)?.toInt(),
+      thumbnailStoragePath: json['thumbnail_storage_path'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'storage_path': storagePath,
+    'media_kind': kind == SocialMediaKind.video ? 'video' : 'image',
+    'verified_mime': verifiedMime,
+    'duration_seconds': durationSeconds,
+    'width': width,
+    'height': height,
+    'thumbnail_storage_path': thumbnailStoragePath,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is SocialPostMedia &&
+      other.id == id &&
+      other.storagePath == storagePath &&
+      other.kind == kind &&
+      other.thumbnailStoragePath == thumbnailStoragePath;
+
+  @override
+  int get hashCode => Object.hash(id, storagePath, kind, thumbnailStoragePath);
+}
+
+/// Validates adding a candidate media item to a post's current selection.
+/// Returns a user-facing error message, or null when the addition is allowed
+/// (mirrors the server caps: 4 items max, 1 video max, per-kind size limits).
+String? validateSocialMediaAddition({
+  required List<SocialPostMedia> current,
+  required SocialMediaKind candidateKind,
+  required int candidateSizeBytes,
+}) {
+  if (current.length >= kMaxSocialMediaItemsPerPost) {
+    return 'A post can have at most $kMaxSocialMediaItemsPerPost photos and videos.';
+  }
+  if (candidateKind == SocialMediaKind.video && current.any((m) => m.isVideo)) {
+    return 'A post can include at most one video.';
+  }
+  if (candidateKind == SocialMediaKind.image &&
+      candidateSizeBytes > kMaxSocialImageBytes) {
+    return 'Image is too large (max 10 MB).';
+  }
+  if (candidateKind == SocialMediaKind.video &&
+      candidateSizeBytes > kMaxSocialVideoBytes) {
+    return 'Video is too large (max 50 MB).';
+  }
+  if (candidateSizeBytes <= 0) {
+    return 'That file is empty.';
+  }
+  return null;
+}
+
+/// Formats a duration (seconds) as `m:ss` for badges/overlays.
+String formatSocialMediaDuration(double? seconds) {
+  if (seconds == null || seconds <= 0) return '';
+  final total = seconds.round();
+  final minutes = total ~/ 60;
+  final secs = (total % 60).toString().padLeft(2, '0');
+  return '$minutes:$secs';
 }
 
 /// Educational post model representing a question, explanation, or learning tip.
@@ -253,7 +435,17 @@ class SocialPost {
   final bool viewerHasSaved;
   final bool viewerHasShared;
   final List<String> mediaPaths;
+
+  /// Rich approved-media metadata (`media[]` from the feed RPCs). Derived
+  /// from [mediaPaths] when the server sends only the legacy shape.
+  final List<SocialPostMedia> media;
   final DateTime createdAt;
+  // Demo/community additions (absent on older payloads).
+  final String authorKind; // 'learner' | 'parent' | 'teacher'
+  final bool authorIsDemo;
+  final int authorFollowersCount;
+  final String? viewerReactionType;
+  final bool viewerIsFollowingAuthor;
 
   /// Phase 4: recipient-gated shared-lesson payload (`resource_share`
   /// posts). Null when the lesson is unavailable to the viewer.
@@ -280,11 +472,38 @@ class SocialPost {
     this.viewerHasSaved = false,
     this.viewerHasShared = false,
     this.mediaPaths = const [],
+    this.media = const [],
     required this.createdAt,
     this.resourceLesson,
+    this.authorKind = 'learner',
+    this.authorIsDemo = false,
+    this.authorFollowersCount = 0,
+    this.viewerReactionType,
+    this.viewerIsFollowingAuthor = false,
   });
 
+  /// Effective media for rendering: rich `media[]` when the server sent it,
+  /// otherwise legacy `media_paths` with kind inferred from extensions.
+  /// Falls back to [mediaPaths] for manually constructed posts.
+  List<SocialPostMedia> get effectiveMedia {
+    if (media.isNotEmpty) return media;
+    if (mediaPaths.isEmpty) return const [];
+    return [for (final p in mediaPaths) SocialPostMedia.fromPath(p)];
+  }
+
+  bool get hasVideoMedia => effectiveMedia.any((m) => m.isVideo);
+
   factory SocialPost.fromJson(Map<String, dynamic> json) {
+    final legacyPaths =
+        (json['media_paths'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+    final richMedia = (json['media'] as List<dynamic>?)
+        ?.whereType<Map>()
+        .map((e) => SocialPostMedia.fromJson(Map<String, dynamic>.from(e)))
+        .where((m) => m.storagePath.isNotEmpty)
+        .toList();
     return SocialPost(
       id: json['id'] as String? ?? '',
       authorLearnerId: json['author_learner_id'] as String? ?? '',
@@ -308,11 +527,10 @@ class SocialPost {
       viewerHasReacted: json['viewer_has_reacted'] as bool? ?? false,
       viewerHasSaved: json['viewer_has_saved'] as bool? ?? false,
       viewerHasShared: json['viewer_has_shared'] as bool? ?? false,
-      mediaPaths:
-          (json['media_paths'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
+      mediaPaths: legacyPaths,
+      media:
+          richMedia ??
+          [for (final p in legacyPaths) SocialPostMedia.fromPath(p)],
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -321,8 +539,52 @@ class SocialPost {
               Map<String, dynamic>.from(json['resource_lesson'] as Map),
             )
           : null,
+      authorKind: json['author_kind'] as String? ?? 'learner',
+      authorIsDemo: json['author_is_demo'] as bool? ?? false,
+      authorFollowersCount:
+          (json['author_followers_count'] as num?)?.toInt() ?? 0,
+      viewerReactionType: json['viewer_reaction_type'] as String?,
+      viewerIsFollowingAuthor:
+          json['viewer_is_following_author'] as bool? ?? false,
     );
   }
+
+  SocialPost copyWith({
+    int? likesCount,
+    bool? viewerHasReacted,
+    bool? viewerHasSaved,
+    bool? viewerHasShared,
+    String? viewerReactionType,
+  }) => SocialPost(
+    id: id,
+    authorLearnerId: authorLearnerId,
+    authorDisplayName: authorDisplayName,
+    authorAvatarPreset: authorAvatarPreset,
+    communityId: communityId,
+    subjectId: subjectId,
+    subjectName: subjectName,
+    topicId: topicId,
+    postType: postType,
+    title: title,
+    content: content,
+    tags: tags,
+    likesCount: likesCount ?? this.likesCount,
+    commentsCount: commentsCount,
+    bookmarksCount: bookmarksCount,
+    sharesCount: sharesCount,
+    viewerHasReacted: viewerHasReacted ?? this.viewerHasReacted,
+    viewerHasSaved: viewerHasSaved ?? this.viewerHasSaved,
+    viewerHasShared: viewerHasShared ?? this.viewerHasShared,
+    mediaPaths: mediaPaths,
+    media: media,
+    createdAt: createdAt,
+    resourceLesson: resourceLesson,
+    authorKind: authorKind,
+    authorIsDemo: authorIsDemo,
+    authorFollowersCount: authorFollowersCount,
+    viewerReactionType: viewerReactionType ?? this.viewerReactionType,
+    viewerIsFollowingAuthor: viewerIsFollowingAuthor,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -345,8 +607,14 @@ class SocialPost {
     'shares_count': sharesCount,
     'viewer_has_shared': viewerHasShared,
     'media_paths': mediaPaths,
+    'media': media.map((m) => m.toJson()).toList(),
     'created_at': createdAt.toIso8601String(),
     'resource_lesson': resourceLesson?.toJson(),
+    'author_kind': authorKind,
+    'author_is_demo': authorIsDemo,
+    'author_followers_count': authorFollowersCount,
+    'viewer_reaction_type': viewerReactionType,
+    'viewer_is_following_author': viewerIsFollowingAuthor,
   };
 }
 
@@ -586,6 +854,9 @@ class Community {
   final bool canManage;
   final bool isBanned;
   final int pendingRequestCount;
+  final bool isDemo;
+  final int livePostsCount;
+  final DateTime? lastPostAt;
 
   const Community({
     required this.id,
@@ -610,6 +881,9 @@ class Community {
     this.canManage = false,
     this.isBanned = false,
     this.pendingRequestCount = 0,
+    this.isDemo = false,
+    this.livePostsCount = 0,
+    this.lastPostAt,
   });
 
   factory Community.fromJson(Map<String, dynamic> json) {
@@ -637,6 +911,11 @@ class Community {
       isBanned: json['is_banned'] as bool? ?? false,
       pendingRequestCount:
           (json['pending_request_count'] as num?)?.toInt() ?? 0,
+      isDemo: json['is_demo'] as bool? ?? false,
+      livePostsCount: (json['live_posts_count'] as num?)?.toInt() ?? 0,
+      lastPostAt: json['last_post_at'] != null
+          ? DateTime.tryParse(json['last_post_at'].toString())
+          : null,
     );
   }
 
@@ -663,6 +942,9 @@ class Community {
     'can_manage': canManage,
     'is_banned': isBanned,
     'pending_request_count': pendingRequestCount,
+    'is_demo': isDemo,
+    'live_posts_count': livePostsCount,
+    'last_post_at': lastPostAt?.toIso8601String(),
   };
 }
 
