@@ -69,6 +69,9 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
         viewerLearnerId: widget.viewerLearnerId,
         sessionToken: widget.sessionToken,
         signedUrl: _signedUrl(items.single.storagePath),
+        thumbnailSignedUrl: items.single.thumbnailStoragePath == null
+            ? null
+            : _signedUrl(items.single.thumbnailStoragePath!),
         onRetry: () => _retry(items.single.storagePath),
         onOpenViewer: () => _openViewer(0),
       );
@@ -265,7 +268,10 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _VideoPoster(thumbnailSignedUrl: widget.thumbnailSignedUrl),
+              _VideoPoster(
+                thumbnailSignedUrl: widget.thumbnailSignedUrl,
+                videoUrl: url,
+              ),
               Container(color: Colors.black.withValues(alpha: 0.25)),
               const Center(
                 child: Icon(
@@ -324,11 +330,69 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
 }
 
 /// Poster layer for a video tile: the server-approved thumbnail when one
-/// exists, otherwise a neutral placeholder.
-class _VideoPoster extends StatelessWidget {
+/// exists. Videos posted before thumbnail capture (or uploaded where poster
+/// extraction failed, e.g. web) have no stored thumbnail, so fall back to
+/// the video's own first frame: a muted, paused player seeked to ~100 ms.
+class _VideoPoster extends StatefulWidget {
   final Future<String?>? thumbnailSignedUrl;
+  final String? videoUrl;
 
-  const _VideoPoster({this.thumbnailSignedUrl});
+  const _VideoPoster({this.thumbnailSignedUrl, this.videoUrl});
+
+  @override
+  State<_VideoPoster> createState() => _VideoPosterState();
+}
+
+class _VideoPosterState extends State<_VideoPoster> {
+  VideoPlayerController? _controller;
+  int _initToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.thumbnailSignedUrl == null) _initFirstFrame();
+  }
+
+  Future<void> _initFirstFrame() async {
+    final url = widget.videoUrl;
+    if (url == null) return;
+    final token = ++_initToken;
+    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    if (!mounted) {
+      await controller.dispose();
+      return;
+    }
+    setState(() => _controller = controller);
+    try {
+      await controller.initialize();
+      if (!mounted || token != _initToken) return;
+      await controller.setVolume(0);
+      await controller.seekTo(const Duration(milliseconds: 100));
+      if (mounted && token == _initToken) setState(() {});
+    } catch (_) {
+      // No usable first frame (codec/init failure): keep placeholder.
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _VideoPoster oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.videoUrl != widget.videoUrl ||
+        (oldWidget.thumbnailSignedUrl == null &&
+            widget.thumbnailSignedUrl != null)) {
+      _controller?.dispose();
+      _controller = null;
+      _initToken++;
+      if (widget.thumbnailSignedUrl == null) _initFirstFrame();
+    }
+  }
+
+  @override
+  void dispose() {
+    _initToken++;
+    _controller?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -338,17 +402,34 @@ class _VideoPoster extends StatelessWidget {
         child: Icon(Icons.videocam_outlined, size: 48, color: Colors.white70),
       ),
     );
-    final future = thumbnailSignedUrl;
-    if (future == null) return placeholder;
-    return FutureBuilder<String?>(
-      future: future,
-      builder: (context, snapshot) {
-        final url = snapshot.data;
-        if (url == null) return placeholder;
-        return Image.network(
-          url,
+    final future = widget.thumbnailSignedUrl;
+    if (future != null) {
+      return FutureBuilder<String?>(
+        future: future,
+        builder: (context, snapshot) {
+          final url = snapshot.data;
+          if (url == null) return placeholder;
+          return Image.network(
+            url,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => placeholder,
+          );
+        },
+      );
+    }
+    final controller = _controller;
+    if (controller == null) return placeholder;
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        if (!value.isInitialized || value.hasError) return placeholder;
+        return FittedBox(
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => placeholder,
+          child: SizedBox(
+            width: value.size.width,
+            height: value.size.height,
+            child: VideoPlayer(controller),
+          ),
         );
       },
     );

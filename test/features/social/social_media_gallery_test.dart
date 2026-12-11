@@ -242,7 +242,43 @@ void main() {
       await tester.pump();
       expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
       expect(find.text('1:05'), findsOneWidget);
+      // Regression: the single-item branch must request the stored
+      // thumbnail, otherwise the poster renders as a black placeholder.
+      expect(repo.requested, contains('learners/a1/t.jpg'));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('single video without thumbnail shows play affordance', (
+      tester,
+    ) async {
+      final repo = _SigningStubRepository({
+        'learners/a1/v.mp4': 'https://example.invalid/v.mp4',
+      });
+      await tester.pumpWidget(
+        harness(
+          repo,
+          const SocialMediaGallery(
+            media: [
+              SocialPostMedia(
+                storagePath: 'learners/a1/v.mp4',
+                kind: SocialMediaKind.video,
+                verifiedMime: 'video/mp4',
+                durationSeconds: 65,
+                width: 1280,
+                height: 720,
+              ),
+            ],
+            viewerLearnerId: 'viewer-1',
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
+      expect(find.text('1:05'), findsOneWidget);
+      // No stored thumbnail path: only the video itself is signed. The
+      // poster falls back to the video's first frame.
+      expect(repo.requested, contains('learners/a1/v.mp4'));
+      expect(repo.requested.where((p) => p.endsWith('.jpg')), isEmpty);
     });
 
     testWidgets('unavailable media shows retry state', (tester) async {

@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/config/app_environment.dart';
@@ -16,6 +15,7 @@ import '../../learning/learning_models.dart';
 import '../../learning/learning_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import '../video_thumbnail_extractor.dart';
 import '../widgets/social_media_gallery.dart';
 import '../widgets/social_post_widgets.dart';
 import 'moderation_report_dialog.dart';
@@ -993,13 +993,10 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
     Uint8List? thumb;
     if (kind == SocialMediaKind.video) {
       // Best-effort poster extraction; failures degrade to no thumbnail.
+      // On web, file.path is a blob object URL and the extractor uses the
+      // browser video/canvas APIs (video_thumbnail is native-only).
       try {
-        thumb = await VideoThumbnail.thumbnailData(
-          video: file.path,
-          imageFormat: ImageFormat.JPEG,
-          maxWidth: 640,
-          quality: 60,
-        );
+        thumb = await extractVideoThumbnail(file.path);
       } catch (_) {
         thumb = null;
       }
