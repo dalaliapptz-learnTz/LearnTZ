@@ -908,15 +908,63 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
 
   Future<void> _pickImages() async {
     final picker = ImagePicker();
-    final files = await picker.pickMultiImage();
+    List<XFile> files;
+    try {
+      files = await picker.pickMultiImage();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _mediaError = 'Could not open your photo library.');
+      }
+      return;
+    }
     for (final file in files) {
       await _enqueue(file, SocialMediaKind.image);
     }
   }
 
-  Future<void> _pickVideo() async {
+  Future<void> _takePhoto() async {
     final picker = ImagePicker();
-    final file = await picker.pickVideo(source: ImageSource.gallery);
+    XFile? file;
+    try {
+      file = await picker.pickImage(source: ImageSource.camera);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _mediaError =
+              'Camera is not available. Please allow camera access or add '
+              'a photo from your gallery.',
+        );
+      }
+      return;
+    }
+    if (file == null) return;
+    await _enqueue(file, SocialMediaKind.image);
+  }
+
+  Future<void> _pickVideo() async {
+    await _pickVideoFrom(ImageSource.gallery);
+  }
+
+  Future<void> _recordVideo() async {
+    await _pickVideoFrom(ImageSource.camera);
+  }
+
+  Future<void> _pickVideoFrom(ImageSource source) async {
+    final picker = ImagePicker();
+    XFile? file;
+    try {
+      file = await picker.pickVideo(source: source);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _mediaError = source == ImageSource.camera
+              ? 'Camera is not available. Please allow camera access or add '
+                    'a video from your gallery.'
+              : 'Could not open your video library.',
+        );
+      }
+      return;
+    }
     if (file == null) return;
     await _enqueue(file, SocialMediaKind.video);
   }
@@ -1471,9 +1519,29 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      icon: const Icon(Icons.videocam_outlined),
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: const Text('Take photo'),
+                      onPressed: _isSubmitting ? null : _takePhoto,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.video_library_outlined),
                       label: const Text('Add video'),
                       onPressed: _isSubmitting ? null : _pickVideo,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: const Text('Record video'),
+                      onPressed: _isSubmitting ? null : _recordVideo,
                     ),
                   ),
                 ],

@@ -29,11 +29,37 @@ final _pngBytes = Uint8List.fromList(const [
 
 class _FakePickerPlatform extends ImagePickerPlatform {
   List<XFile> picked = const [];
+  XFile? cameraImage;
+  Object? cameraImageError;
+  XFile? video;
+  final List<ImageSource> imageSources = [];
+  final List<ImageSource> videoSources = [];
 
   @override
   Future<List<XFile>> getMultiImageWithOptions({
     MultiImagePickerOptions options = const MultiImagePickerOptions(),
   }) async => picked;
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async {
+    imageSources.add(source);
+    final error = cameraImageError;
+    if (error != null) throw error;
+    return cameraImage;
+  }
+
+  @override
+  Future<XFile?> getVideo({
+    required ImageSource source,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    Duration? maxDuration,
+  }) async {
+    videoSources.add(source);
+    return video;
+  }
 }
 
 /// Repository double recording the media pipeline call order.
@@ -308,5 +334,77 @@ void main() {
 
     expect(repo.calls, ['createPost']);
     expect(find.text('Share with Educational Community'), findsNothing);
+  });
+
+  testWidgets('camera photo is enqueued after capture and publishes', (
+    tester,
+  ) async {
+    final repo = _ComposerStubRepository();
+    picker.cameraImage = XFile.fromData(
+      _pngBytes,
+      name: 'capture.png',
+      mimeType: 'image/png',
+    );
+
+    await tester.pumpWidget(_buildFeed(repo));
+    await tester.pumpAndSettle();
+    await _openComposer(tester);
+    await _fillForm(tester);
+
+    await tester.ensureVisible(find.text('Take photo'));
+    await tester.tap(find.text('Take photo'));
+    await tester.pumpAndSettle();
+
+    expect(picker.imageSources, [ImageSource.camera]);
+    expect(find.text('Photo ready'), findsOneWidget);
+
+    await _publish(tester);
+    expect(repo.calls, [
+      'upload',
+      'verify:$_storagePath',
+      'createPost',
+      'attach:post-1:media-1',
+    ]);
+  });
+
+  testWidgets('unavailable camera shows fallback error, composer stays open', (
+    tester,
+  ) async {
+    final repo = _ComposerStubRepository();
+    picker.cameraImageError = StateError('no camera');
+
+    await tester.pumpWidget(_buildFeed(repo));
+    await tester.pumpAndSettle();
+    await _openComposer(tester);
+    await _fillForm(tester);
+
+    await tester.ensureVisible(find.text('Take photo'));
+    await tester.tap(find.text('Take photo'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Camera is not available'), findsOneWidget);
+    expect(find.text('Photo ready'), findsNothing);
+    expect(repo.calls, isEmpty);
+  });
+
+  testWidgets('record video uses the camera source', (tester) async {
+    final repo = _ComposerStubRepository();
+    picker.video = XFile.fromData(
+      Uint8List.fromList(const [0, 0, 0, 24]),
+      name: 'clip.mp4',
+      mimeType: 'video/mp4',
+    );
+
+    await tester.pumpWidget(_buildFeed(repo));
+    await tester.pumpAndSettle();
+    await _openComposer(tester);
+    await _fillForm(tester);
+
+    await tester.ensureVisible(find.text('Record video'));
+    await tester.tap(find.text('Record video'));
+    await tester.pumpAndSettle();
+
+    expect(picker.videoSources, [ImageSource.camera]);
+    expect(find.text('Video ready'), findsOneWidget);
   });
 }
