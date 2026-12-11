@@ -7,6 +7,7 @@ class ModerationReportDialog extends ConsumerStatefulWidget {
   final String targetType; // 'post' | 'comment' | 'channel_message' | 'learner_profile'
   final String targetId;
   final String? targetTitle;
+  final String? sessionToken;
 
   const ModerationReportDialog({
     super.key,
@@ -14,6 +15,7 @@ class ModerationReportDialog extends ConsumerStatefulWidget {
     required this.targetType,
     required this.targetId,
     this.targetTitle,
+    this.sessionToken,
   });
 
   @override
@@ -44,6 +46,7 @@ class _ModerationReportDialogState
             details: _detailsController.text.trim().isEmpty
                 ? null
                 : _detailsController.text.trim(),
+            sessionToken: widget.sessionToken,
           );
 
       if (mounted) {

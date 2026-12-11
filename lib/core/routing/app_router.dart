@@ -68,6 +68,7 @@ import '../../features/social/screens/contact_matching_screen.dart';
 import '../../features/social/screens/learner_social_profile_screen.dart';
 import '../../features/social/screens/people_you_may_know_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
+import '../../features/social/screens/blocked_muted_learners_screen.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
 
@@ -145,6 +146,7 @@ abstract final class AppRoutes {
   static const notifications = '/social/notifications';
   static const peopleYouMayKnow = '/social/people';
   static const contactMatching = '/social/contact-matching';
+  static const blockedMuted = '/social/blocked-muted';
   static const socialProfile = '/social/profile';
   static String socialProfileFor(String learnerId) =>
       '/social/profile?learnerId=$learnerId';
@@ -222,13 +224,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (isChildMode && !isSignedIn) {
         // Phase 4: session learners may use own-data social surfaces
-        // (feed, challenges, own notifications) — the RPCs authorize the
-        // session server-side; parent-only surfaces stay blocked below.
+        // (feed, communities, discovery, challenges, own notifications) —
+        // the RPCs authorize the session server-side; parent-only surfaces
+        // stay blocked below.
         if (isSocialRoute &&
             path != AppRoutes.socialProfile &&
             path != AppRoutes.communityFeed &&
+            path != AppRoutes.communities &&
             path != AppRoutes.challenges &&
-            path != AppRoutes.notifications) {
+            path != AppRoutes.peopleYouMayKnow &&
+            path != AppRoutes.notifications &&
+            path != AppRoutes.blockedMuted) {
           return AppRoutes.learnerDashboard;
         }
         final isParentAdminRoute =
@@ -657,6 +663,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.notifications,
             builder: (context, state) => const NotificationsCenterScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.blockedMuted,
+            builder: (context, state) => const BlockedMutedLearnersScreen(),
           ),
           GoRoute(
             path: '/account/learners/:learnerId',

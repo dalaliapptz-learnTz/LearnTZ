@@ -179,7 +179,7 @@ void main() {
   });
 
   testWidgets(
-    'independent learner feed is read-only but comments are visible',
+    'independent learner feed is writable and comments are visible',
     (tester) async {
       final post = SocialPost(
         id: 'post-1',
@@ -245,20 +245,20 @@ void main() {
 
       expect(
         find.text('Social feed is read-only for independent learner sessions.'),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.widgetWithText(TextButton, '5'), findsNothing);
-      expect(find.byTooltip('Save for revision'), findsNothing);
-      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(find.widgetWithText(TextButton, '5'), findsOneWidget);
+      expect(find.byTooltip('Save for revision'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
       expect(find.widgetWithText(TextButton, '2'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(TextButton, '2'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
       expect(
         find.text('Social feed is read-only for independent learner sessions.'),
-        findsNWidgets(2),
+        findsNothing,
       );
     },
   );

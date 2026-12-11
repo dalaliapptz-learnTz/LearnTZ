@@ -29,6 +29,7 @@ enum LearnerFeature {
   mockExams('mock_exams', 'Mock Exams'),
   studyLibrary('study_library', 'Study Library'),
   rafikiAi('rafiki_ai', 'Rafiki AI'),
+  community('community', 'Community'),
   aiHomeworkAssistant('ai_homework_assistant', 'AI Homework Assistant');
 
   const LearnerFeature(this.key, this.label);

@@ -193,25 +193,31 @@ class SocialRepository {
   }
 
   /// Unblocks a learner previously blocked by [blockerLearnerId].
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> unblockLearner({
     required String blockerLearnerId,
     required String blockedLearnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'unblock_learner',
       params: {
         'p_blocker_learner_id': blockerLearnerId,
         'p_blocked_learner_id': blockedLearnerId,
+        ?'p_session_token': sessionToken,
       },
     );
     return response as bool? ?? false;
   }
 
   /// Lists learners blocked by [learnerId] (blocker-owned view).
-  Future<List<RelationshipSummary>> getBlockedLearners(String learnerId) async {
+  Future<List<RelationshipSummary>> getBlockedLearners(
+    String learnerId, {
+    String? sessionToken,
+  }) async {
     final response = await _supabase.rpc(
       'get_blocked_learners',
-      params: {'p_learner_id': learnerId},
+      params: {'p_learner_id': learnerId, ?'p_session_token': sessionToken},
     );
     if (response is List) {
       return response
@@ -227,10 +233,12 @@ class SocialRepository {
   }
 
   /// Mutes a learner (viewer-local filter; author is not notified).
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> muteLearner({
     required String muterLearnerId,
     required String mutedLearnerId,
     String? reason,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'mute_learner',
@@ -238,29 +246,37 @@ class SocialRepository {
         'p_muter_learner_id': muterLearnerId,
         'p_muted_learner_id': mutedLearnerId,
         'p_reason': ?reason,
+        ?'p_session_token': sessionToken,
       },
     );
     return response as bool? ?? false;
   }
 
+  /// Unmutes a learner previously muted by [muterLearnerId].
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> unmuteLearner({
     required String muterLearnerId,
     required String mutedLearnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'unmute_learner',
       params: {
         'p_muter_learner_id': muterLearnerId,
         'p_muted_learner_id': mutedLearnerId,
+        ?'p_session_token': sessionToken,
       },
     );
     return response as bool? ?? false;
   }
 
-  Future<List<RelationshipSummary>> getMutedLearners(String learnerId) async {
+  Future<List<RelationshipSummary>> getMutedLearners(
+    String learnerId, {
+    String? sessionToken,
+  }) async {
     final response = await _supabase.rpc(
       'get_muted_learners',
-      params: {'p_learner_id': learnerId},
+      params: {'p_learner_id': learnerId, ?'p_session_token': sessionToken},
     );
     if (response is List) {
       return response
@@ -275,36 +291,56 @@ class SocialRepository {
     return const [];
   }
 
+  /// Mutes a community for [learnerId] (viewer-local feed filter).
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> muteCommunity({
     required String learnerId,
     required String communityId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'mute_community',
-      params: {'p_learner_id': learnerId, 'p_community_id': communityId},
+      params: {
+        'p_learner_id': learnerId,
+        'p_community_id': communityId,
+        ?'p_session_token': sessionToken,
+      },
     );
     return response as bool? ?? false;
   }
 
+  /// Removes a community mute for [learnerId].
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> unmuteCommunity({
     required String learnerId,
     required String communityId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'unmute_community',
-      params: {'p_learner_id': learnerId, 'p_community_id': communityId},
+      params: {
+        'p_learner_id': learnerId,
+        'p_community_id': communityId,
+        ?'p_session_token': sessionToken,
+      },
     );
     return response as bool? ?? false;
   }
 
   /// Toggles an internal share of a visible post.
+  /// [sessionToken] authorizes an independent learner session.
   Future<Map<String, dynamic>> sharePost({
     required String postId,
     required String learnerId,
+    String? sessionToken,
   }) async {
     final response = await _guardedRpc(
       'share_post',
-      params: {'p_post_id': postId, 'p_learner_id': learnerId},
+      params: {
+        'p_post_id': postId,
+        'p_learner_id': learnerId,
+        ?'p_session_token': sessionToken,
+      },
       action: 'post_share',
     );
     if (response is Map<String, dynamic>) return response;
@@ -313,10 +349,12 @@ class SocialRepository {
   }
 
   /// Submits a moderation appeal for a resolved-with-action report.
+  /// [sessionToken] authorizes an independent learner session.
   Future<Map<String, dynamic>> submitModerationAppeal({
     required String reportId,
     required String learnerId,
     required String grounds,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'submit_moderation_appeal',
@@ -324,6 +362,7 @@ class SocialRepository {
         'p_report_id': reportId,
         'p_learner_id': learnerId,
         'p_grounds': grounds,
+        ?'p_session_token': sessionToken,
       },
     );
     if (response is Map<String, dynamic>) return response;
@@ -353,13 +392,20 @@ class SocialRepository {
   }
 
   /// Prepares a media upload: returns the server-minted storage path.
+  /// [sessionToken] authorizes an independent learner session; omitted calls
+  /// fall back to parent auth via `is_authorized_learner_parent`.
   Future<Map<String, dynamic>> prepareSocialMediaUpload({
     required String learnerId,
     required String declaredMime,
+    String? sessionToken,
   }) async {
     final response = await _guardedRpc(
       'prepare_social_media_upload',
-      params: {'p_learner_id': learnerId, 'p_declared_mime': declaredMime},
+      params: {
+        'p_learner_id': learnerId,
+        'p_declared_mime': declaredMime,
+        ?'p_session_token': sessionToken,
+      },
       action: 'media_prepare',
     );
     if (response is Map<String, dynamic>) return response;
@@ -369,14 +415,18 @@ class SocialRepository {
 
   /// Uploads bytes to the prepared path, then asks the edge verifier to
   /// sniff/approve. Returns the verifier status map.
+  /// [sessionToken] authorizes an independent learner session for the
+  /// preparation RPC; the storage insert and verifier remain server-checked.
   Future<Map<String, dynamic>> uploadAndVerifySocialMedia({
     required String learnerId,
     required List<int> bytes,
     required String declaredMime,
+    String? sessionToken,
   }) async {
     final prepared = await prepareSocialMediaUpload(
       learnerId: learnerId,
       declaredMime: declaredMime,
+      sessionToken: sessionToken,
     );
     final path = prepared['storage_path'] as String?;
     if (path == null) {
@@ -391,7 +441,11 @@ class SocialRepository {
         );
     final verified = await _supabase.functions.invoke(
       'verify-social-media',
-      body: {'storage_path': path, 'declared_mime': declaredMime},
+      body: {
+        'storage_path': path,
+        'declared_mime': declaredMime,
+        ?'session_token': sessionToken,
+      },
     );
     final data = verified.data;
     if (data is Map<String, dynamic>) return data;
@@ -399,11 +453,34 @@ class SocialRepository {
     throw StateError('Invalid media verification response: $data');
   }
 
+  /// Resolves an approved media path the viewer may see, then mints a
+  /// short-lived signed URL via the sign-social-media edge function.
+  /// Returns null when the viewer cannot view the media.
+  Future<String?> getSignedMediaUrl({
+    required String storagePath,
+    required String viewerLearnerId,
+    String? sessionToken,
+  }) async {
+    final response = await _supabase.functions.invoke(
+      'sign-social-media',
+      body: {
+        'storage_path': storagePath,
+        'viewer_learner_id': viewerLearnerId,
+        ?'session_token': sessionToken,
+      },
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data['url'] as String?;
+    if (data is Map) return data['url'] as String?;
+    return null;
+  }
+
   /// Attaches an approved media item to the author's own post.
   Future<bool> attachMediaToPost({
     required String postId,
     required String learnerId,
     required String mediaId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'attach_media_to_post',
@@ -411,12 +488,15 @@ class SocialRepository {
         'p_post_id': postId,
         'p_learner_id': learnerId,
         'p_media_id': mediaId,
+        ?'p_session_token': sessionToken,
       },
     );
     return response as bool? ?? false;
   }
 
   /// Creates a structured educational post (question, concept explanation, tip).
+  /// [sessionToken] authorizes an independent learner session; omitted calls
+  /// fall back to parent auth via `is_authorized_learner_parent`.
   Future<SocialPost> createPost({
     required String authorLearnerId,
     required String postType,
@@ -426,6 +506,7 @@ class SocialRepository {
     String? topicId,
     List<String> tags = const [],
     String? communityId,
+    String? sessionToken,
   }) async {
     final response = await _guardedRpc(
       'create_social_post',
@@ -438,6 +519,7 @@ class SocialRepository {
         'p_topic_id': ?topicId,
         'p_tags': tags,
         'p_community_id': ?communityId,
+        ?'p_session_token': sessionToken,
       },
       action: 'post_create',
     );
@@ -451,10 +533,12 @@ class SocialRepository {
   }
 
   /// Toggles an educational reaction (helpful, insightful, brilliant, curious, clap).
+  /// [sessionToken] authorizes an independent learner session.
   Future<Map<String, dynamic>> toggleReaction({
     required String postId,
     required String learnerId,
     required String reactionType,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'toggle_post_reaction',
@@ -462,6 +546,7 @@ class SocialRepository {
         'p_post_id': postId,
         'p_learner_id': learnerId,
         'p_reaction_type': reactionType,
+        ?'p_session_token': sessionToken,
       },
     );
 
@@ -497,11 +582,13 @@ class SocialRepository {
   }
 
   /// Adds a comment or nested reply to a post.
+  /// [sessionToken] authorizes an independent learner session.
   Future<PostComment> addComment({
     required String postId,
     required String authorLearnerId,
     required String content,
     String? parentCommentId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'add_post_comment',
@@ -510,6 +597,7 @@ class SocialRepository {
         'p_author_learner_id': authorLearnerId,
         'p_content': content,
         'p_parent_comment_id': ?parentCommentId,
+        ?'p_session_token': sessionToken,
       },
     );
 
@@ -522,28 +610,37 @@ class SocialRepository {
   }
 
   /// Toggles saving/bookmarking a post for future revision.
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> toggleSavePost({
     required String postId,
     required String learnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'toggle_save_post',
-      params: {'p_post_id': postId, 'p_learner_id': learnerId},
+      params: {
+        'p_post_id': postId,
+        'p_learner_id': learnerId,
+        ?'p_session_token': sessionToken,
+      },
     );
 
     return response as bool? ?? false;
   }
 
   /// Follows or unfollows a learner.
+  /// [sessionToken] authorizes an independent learner session.
   Future<Map<String, dynamic>> toggleFollow({
     required String followerLearnerId,
     required String targetLearnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'toggle_follow_learner',
       params: {
         'p_follower_learner_id': followerLearnerId,
         'p_target_learner_id': targetLearnerId,
+        ?'p_session_token': sessionToken,
       },
     );
 
@@ -553,10 +650,12 @@ class SocialRepository {
   }
 
   /// Blocks a learner to exclude their posts and comments.
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> blockLearner({
     required String blockerLearnerId,
     required String blockedLearnerId,
     String? reason,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'block_learner',
@@ -564,6 +663,7 @@ class SocialRepository {
         'p_blocker_learner_id': blockerLearnerId,
         'p_blocked_learner_id': blockedLearnerId,
         'p_reason': ?reason,
+        ?'p_session_token': sessionToken,
       },
     );
 
@@ -617,27 +717,39 @@ class SocialRepository {
     return const [];
   }
 
-  /// Joins a discoverable community (e.g. subject club).
+  /// Joins (requests membership of) a discoverable community (e.g. subject club).
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> joinCommunity({
     required String communityId,
     required String learnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'join_community',
-      params: {'p_community_id': communityId, 'p_learner_id': learnerId},
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        ?'p_session_token': sessionToken,
+      },
     );
 
     return response as bool? ?? false;
   }
 
   /// Leaves an optional community.
+  /// [sessionToken] authorizes an independent learner session.
   Future<bool> leaveCommunity({
     required String communityId,
     required String learnerId,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'leave_community',
-      params: {'p_community_id': communityId, 'p_learner_id': learnerId},
+      params: {
+        'p_community_id': communityId,
+        'p_learner_id': learnerId,
+        ?'p_session_token': sessionToken,
+      },
     );
 
     return response as bool? ?? false;
@@ -699,10 +811,12 @@ class SocialRepository {
   }
 
   /// Sends a child-safe educational message in a channel.
+  /// [sessionToken] authorizes an independent learner session.
   Future<ChannelMessage> sendChannelMessage({
     required String channelId,
     required String authorLearnerId,
     required String content,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'send_channel_message',
@@ -710,6 +824,7 @@ class SocialRepository {
         'p_channel_id': channelId,
         'p_author_learner_id': authorLearnerId,
         'p_content': content,
+        ?'p_session_token': sessionToken,
       },
     );
 
@@ -1164,12 +1279,14 @@ class SocialRepository {
   }
 
   /// Reports inappropriate educational content for staff moderation.
+  /// [sessionToken] authorizes an independent learner session.
   Future<SocialModerationReport> reportContent({
     required String reporterLearnerId,
     required String targetType,
     required String targetId,
     required String reasonCategory,
     String? details,
+    String? sessionToken,
   }) async {
     final response = await _supabase.rpc(
       'report_social_content',
@@ -1179,6 +1296,7 @@ class SocialRepository {
         'p_target_id': targetId,
         'p_reason_category': reasonCategory,
         'p_details': ?details,
+        ?'p_session_token': sessionToken,
       },
     );
 

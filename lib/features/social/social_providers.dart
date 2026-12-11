@@ -282,21 +282,27 @@ final socialFeedV2Provider =
     >((arg) => SocialFeedNotifier(arg));
 
 final blockedLearnersProvider =
-    FutureProvider.family<List<RelationshipSummary>, String>((
-      ref,
-      learnerId,
-    ) async {
+    FutureProvider.family<
+      List<RelationshipSummary>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
       final repo = ref.watch(socialRepositoryProvider);
-      return repo.getBlockedLearners(learnerId);
+      return repo.getBlockedLearners(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
     });
 
 final mutedLearnersProvider =
-    FutureProvider.family<List<RelationshipSummary>, String>((
-      ref,
-      learnerId,
-    ) async {
+    FutureProvider.family<
+      List<RelationshipSummary>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
       final repo = ref.watch(socialRepositoryProvider);
-      return repo.getMutedLearners(learnerId);
+      return repo.getMutedLearners(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
     });
 
 final postCommentsProvider =

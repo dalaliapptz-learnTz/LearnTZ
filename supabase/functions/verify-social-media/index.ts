@@ -16,7 +16,45 @@ function serviceClient() {
 }
 
 Deno.serve(async (req) => {
+  // Caller gate (config.toml verify_jwt=false): allow the service-role
+  // key, a session learner token in the body (verified below against the
+  // pending row's owner), or a valid user JWT. Bare anon-key calls with
+  // no token are rejected — the handler deletes objects on rejection.
+  const url0 = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  let authorized = bearer !== "" && bearer === serviceKey;
   const supabase = serviceClient();
+  let sessionToken: string | null = null;
+  let payloadPath: string | null = null;
+  try {
+    const body = await req.clone().json();
+    if (typeof body?.session_token === "string") sessionToken = body.session_token;
+    if (typeof body?.storage_path === "string") payloadPath = body.storage_path;
+  } catch { /* handler will return invalid_json */ }
+  if (!authorized && sessionToken && payloadPath) {
+    const { data, error } = await supabase.rpc("can_upload_social_media_object", {
+      p_storage_path: payloadPath,
+      p_session_token: sessionToken,
+    }).single();
+    if (!error && data === true) authorized = true;
+  }
+  if (!authorized && bearer && bearer !== anonKey && url0) {
+    const userClient = createClient(url0, anonKey, {
+      auth: { persistSession: false },
+      global: { headers: { Authorization: `Bearer ${bearer}` } },
+    });
+    const { data } = await userClient.auth.getUser(bearer);
+    if (data?.user) authorized = true;
+  }
+  if (!authorized) {
+    return new Response(JSON.stringify({ error: "unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const deps: MediaVerifierDeps = {
     downloadObject: async (path) => {
       const { data, error } = await supabase.storage

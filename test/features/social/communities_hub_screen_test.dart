@@ -56,7 +56,7 @@ Widget _buildScreen({required bool isSessionBased}) {
 }
 
 void main() {
-  testWidgets('independent learner sessions can read but not send messages', (
+  testWidgets('independent learner sessions can read and send messages', (
     tester,
   ) async {
     await tester.pumpWidget(_buildScreen(isSessionBased: true));
@@ -69,9 +69,9 @@ void main() {
       find.text(
         'Read-only mode. Social actions are unavailable in independent learner sessions.',
       ),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('parent-managed community members retain the message composer', (

@@ -589,6 +589,20 @@ class LearnerDashboardScreen extends ConsumerWidget {
                             onTap: () =>
                                 context.push(AppRoutes.resourceLibrary),
                           ),
+                          _buildEntitledHub(
+                            entitled: true,
+                            feature: LearnerFeature.community,
+                            title: 'LearnTZ Community',
+                            description: 'Feed, communities, challenges & friends',
+                            tag: 'Community',
+                            imageAsset: 'assets/images/welcome/hub_learn.jpg',
+                            icon: Icons.groups_rounded,
+                            color: const Color(0xFF2563EB),
+                            tint: const Color(0xFFEFF6FF),
+                            border: const Color(0xFFBFDBFE),
+                            isCompact: isCompact,
+                            onTap: () => context.push(AppRoutes.communityFeed),
+                          ),
                         ];
 
                         return GridView.builder(

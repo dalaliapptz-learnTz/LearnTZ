@@ -5,6 +5,7 @@ import '../../learners/providers/learner_auth_providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import 'moderation_report_dialog.dart';
 
 class LearnerSocialProfileScreen extends ConsumerStatefulWidget {
   final String? learnerId;
@@ -147,6 +148,8 @@ class _LearnerSocialProfileScreenState
                 profile,
                 canEdit: isOwner,
                 sessionToken: sessionToken,
+                viewerId: identity?.learnerId,
+                viewerToken: identity?.sessionToken,
               ),
       ),
     );
@@ -155,7 +158,7 @@ class _LearnerSocialProfileScreenState
   Widget _buildProfileContent(
     BuildContext context,
     LearnerSocialProfile profile,
-    {required bool canEdit, String? sessionToken}
+    {required bool canEdit, String? sessionToken, String? viewerId, String? viewerToken}
   ) {
     final theme = Theme.of(context);
     final avatar = getAvatarPreset(profile.avatarPreset);
@@ -360,6 +363,13 @@ class _LearnerSocialProfileScreenState
               ),
               onPressed: () =>
                   _showEditDialog(context, profile, sessionToken: sessionToken),
+            ),
+          if (!canEdit && viewerId != null)
+            _OtherLearnerActions(
+              viewerId: viewerId,
+              viewerToken: viewerToken,
+              targetId: profile.learnerId,
+              targetName: profile.displayName,
             ),
         ],
       ),
@@ -797,6 +807,39 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OtherLearnerActions extends ConsumerStatefulWidget {
+  final String viewerId, targetId, targetName;
+  final String? viewerToken;
+  const _OtherLearnerActions({required this.viewerId, required this.targetId, required this.targetName, this.viewerToken});
+  @override
+  ConsumerState<_OtherLearnerActions> createState() => _OtherLearnerActionsState();
+}
+
+class _OtherLearnerActionsState extends ConsumerState<_OtherLearnerActions> {
+  bool _busy = false;
+  Future<void> _run(Future<void> Function() fn, String ok) async {
+    setState(() => _busy = true);
+    try { await fn(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok))); }
+    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e'))); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) {
+    final repo = ref.read(socialRepositoryProvider);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(icon: const Icon(Icons.person_add_outlined), label: const Text('Follow'), onPressed: _busy ? null : () => _run(() async { await repo.toggleFollow(followerLearnerId: widget.viewerId, targetLearnerId: widget.targetId, sessionToken: widget.viewerToken); }, 'Follow updated.')),
+        OutlinedButton.icon(icon: const Icon(Icons.volume_off_outlined), label: const Text('Mute'), onPressed: _busy ? null : () => _run(() async { await repo.muteLearner(muterLearnerId: widget.viewerId, mutedLearnerId: widget.targetId, sessionToken: widget.viewerToken); }, 'Muted.')),
+        OutlinedButton.icon(icon: const Icon(Icons.block_outlined), label: const Text('Block'), onPressed: _busy ? null : () => _run(() async { await repo.blockLearner(blockerLearnerId: widget.viewerId, blockedLearnerId: widget.targetId, sessionToken: widget.viewerToken); }, 'Blocked.')),
+        OutlinedButton.icon(icon: const Icon(Icons.flag_outlined), label: const Text('Report'), onPressed: _busy ? null : () async {
+          await showDialog<bool>(context: context, builder: (_) => ModerationReportDialog(reporterLearnerId: widget.viewerId, targetType: 'learner_profile', targetId: widget.targetId, targetTitle: widget.targetName, sessionToken: widget.viewerToken));
+        }),
+      ]),
     );
   }
 }

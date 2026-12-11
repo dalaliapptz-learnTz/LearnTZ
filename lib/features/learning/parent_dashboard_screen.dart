@@ -520,6 +520,12 @@ class _ParentLearnerCard extends ConsumerWidget {
                 icon: const Icon(Icons.devices_outlined, size: 16),
                 label: const Text('Devices'),
               ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    context.push(AppRoutes.communityFeed),
+                icon: const Icon(Icons.groups_outlined, size: 16),
+                label: const Text('Community'),
+              ),
               OutlinedButton(
                 onPressed: () =>
                     context.push(AppRoutes.learnerProfile(learner.learnerId)),

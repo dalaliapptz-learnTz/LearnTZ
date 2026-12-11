@@ -2,7 +2,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../learning/learning_models.dart';
@@ -111,21 +110,19 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
           ),
         ],
       ),
-      floatingActionButton: activeLearner.isSessionBased
-          ? null
-          : FloatingActionButton.extended(
-              icon: const Icon(Icons.add_comment_outlined),
-              label: const Text('Ask / Share'),
-              onPressed: () =>
-                  _showCreatePostDialog(context, activeLearner.learnerId),
-            ),
+      // Create-post is available to every learner identity: parent-supervised
+      // and independent session learners alike. The create_social_post RPC
+      // authorizes the caller server-side (parent auth or the learner's own
+      // validated session token) and re-validates age/safety rules, so no
+      // client-side gating is needed.
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add_comment_outlined),
+        label: const Text('Ask / Share'),
+        onPressed: () =>
+            _showCreatePostDialog(context, activeLearner.learnerId),
+      ),
       body: Column(
         children: [
-          if (activeLearner.isSessionBased)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(l10n.socialFeedReadOnly, textAlign: TextAlign.center),
-            ),
           // Scope Chips (Phase 3 server-side sections)
           if (widget.communityId == null)
             SingleChildScrollView(
@@ -265,7 +262,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                         post: post,
                         viewerLearnerId: activeLearner.learnerId,
                         sessionToken: activeLearner.sessionToken,
-                        isReadOnly: activeLearner.isSessionBased,
+                        isReadOnly: false,
                         onReactionChanged: notifier.refresh,
                         onAuthorBlockedOrMuted: () =>
                             notifier.removeAuthorPosts(post.authorLearnerId),
@@ -464,7 +461,11 @@ class _PostCard extends ConsumerWidget {
             // Approved media (signed URLs; pending/removed never included)
             for (final path in post.mediaPaths) ...[
               const SizedBox(height: 10),
-              _PostMediaImage(storagePath: path),
+              _PostMediaImage(
+                storagePath: path,
+                viewerLearnerId: viewerLearnerId,
+                sessionToken: sessionToken,
+              ),
             ],
             // Phase 4: recipient-gated shared lesson. Server only includes
             // it while the lesson is published and this viewer can access
@@ -490,6 +491,7 @@ class _PostCard extends ConsumerWidget {
                               postId: post.id,
                               learnerId: viewerLearnerId,
                               reactionType: 'helpful',
+                              sessionToken: sessionToken,
                             );
                         onReactionChanged();
                       } catch (e) {
@@ -532,6 +534,7 @@ class _PostCard extends ConsumerWidget {
                             .sharePost(
                               postId: post.id,
                               learnerId: viewerLearnerId,
+                              sessionToken: sessionToken,
                             );
                         onReactionChanged();
                       } on SocialRateLimitedException catch (e) {
@@ -564,6 +567,7 @@ class _PostCard extends ConsumerWidget {
                             .toggleSavePost(
                               postId: post.id,
                               learnerId: viewerLearnerId,
+                              sessionToken: sessionToken,
                             );
                         onReactionChanged();
                       } catch (e) {
@@ -587,6 +591,7 @@ class _PostCard extends ConsumerWidget {
                             targetType: 'post',
                             targetId: post.id,
                             targetTitle: post.title,
+                            sessionToken: sessionToken,
                           ),
                         );
                       } else if (val == 'mute') {
@@ -595,6 +600,7 @@ class _PostCard extends ConsumerWidget {
                             .muteLearner(
                               muterLearnerId: viewerLearnerId,
                               mutedLearnerId: post.authorLearnerId,
+                              sessionToken: sessionToken,
                             );
                         onAuthorBlockedOrMuted?.call();
                         if (context.mounted) {
@@ -633,6 +639,7 @@ class _PostCard extends ConsumerWidget {
                               .blockLearner(
                                 blockerLearnerId: viewerLearnerId,
                                 blockedLearnerId: post.authorLearnerId,
+                                sessionToken: sessionToken,
                               );
                           onAuthorBlockedOrMuted?.call();
                         }
@@ -738,23 +745,36 @@ class _SharedLessonCard extends StatelessWidget {
 }
 
 /// Renders an approved social-media object via a short-lived signed URL.
-class _PostMediaImage extends StatelessWidget {
+/// Session learners hold no auth JWT, so signing goes through the
+/// sign-social-media edge function (server-side visibility check).
+class _PostMediaImage extends ConsumerWidget {
   final String storagePath;
+  final String viewerLearnerId;
+  final String? sessionToken;
 
-  const _PostMediaImage({required this.storagePath});
+  const _PostMediaImage({
+    required this.storagePath,
+    required this.viewerLearnerId,
+    this.sessionToken,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<String>(
-      future: Supabase.instance.client.storage
-          .from('social-media')
-          .createSignedUrl(storagePath, 60),
+  Widget build(BuildContext context, WidgetRef ref) {
+    return FutureBuilder<String?>(
+      future: ref.read(socialRepositoryProvider).getSignedMediaUrl(
+        storagePath: storagePath,
+        viewerLearnerId: viewerLearnerId,
+        sessionToken: sessionToken,
+      ),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox(
             height: 120,
             child: Center(child: CircularProgressIndicator()),
           );
+        }
+        if (!snapshot.hasData || snapshot.data == null) {
+          return const SizedBox.shrink();
         }
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
@@ -887,6 +907,7 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
         content: _contentController.text.trim(),
         subjectId: _selectedSubjectId,
         communityId: widget.communityId,
+        sessionToken: widget.sessionToken,
       );
       // Media attaches only after server approval (verifier sniffs bytes).
       if (_pickedImage != null) {
@@ -896,6 +917,7 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
           learnerId: widget.authorLearnerId,
           bytes: bytes,
           declaredMime: mime,
+          sessionToken: widget.sessionToken,
         );
         if (result['status'] == 'approved') {
           final mediaId = result['media_id'] as String?;
@@ -904,6 +926,7 @@ class _CreatePostSheetState extends ConsumerState<_CreatePostSheet> {
               postId: created.id,
               learnerId: widget.authorLearnerId,
               mediaId: mediaId,
+              sessionToken: widget.sessionToken,
             );
           }
         } else {
@@ -1289,6 +1312,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
             postId: widget.postId,
             authorLearnerId: widget.viewerLearnerId,
             content: text,
+            sessionToken: widget.sessionToken,
           );
 
       _commentController.clear();

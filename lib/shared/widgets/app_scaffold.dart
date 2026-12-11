@@ -42,6 +42,7 @@ class AppScaffold extends ConsumerWidget {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final destinations = [
       (AppRoutes.welcome, l10n.navigationHome, Icons.home_outlined),
+      (AppRoutes.communityFeed, 'Community', Icons.groups_outlined),
       (AppRoutes.about, l10n.navigationAbout, Icons.info_outline),
       (AppRoutes.country, l10n.navigationCountry, Icons.public),
       (AppRoutes.help, l10n.navigationHelp, Icons.help_outline),

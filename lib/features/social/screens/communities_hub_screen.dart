@@ -91,7 +91,7 @@ class _CommunitiesHubScreenState extends ConsumerState<CommunitiesHubScreen>
           _DiscoverCommunitiesTab(
             learnerId: identity.learnerId,
             sessionToken: identity.sessionToken,
-            readOnly: identity.isSessionBased,
+            readOnly: false,
           ),
         ],
       ),
@@ -486,6 +486,7 @@ class _CommunityCard extends ConsumerWidget {
                                     .joinCommunity(
                                       communityId: community.id,
                                       learnerId: learnerId,
+                                      sessionToken: sessionToken,
                                     );
                                 ref.invalidate(
                                   learnerCommunitiesProvider((
@@ -712,7 +713,7 @@ class _CommunityDetailScreenState
                   sessionToken: widget.sessionToken,
                   communityId: widget.community.id,
                   canManage: widget.community.canManage && !isSessionBased,
-                  readOnly: isSessionBased,
+                  readOnly: false,
                 ),
               ),
             ],
@@ -788,6 +789,7 @@ class _ChannelChatViewState extends ConsumerState<_ChannelChatView> {
             channelId: widget.channel.id,
             authorLearnerId: widget.learnerId,
             content: text,
+            sessionToken: widget.sessionToken,
           );
       _messageController.clear();
       ref.invalidate(
