@@ -5,6 +5,12 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // server-side via get_social_media_signed_path, then mints a short-lived
 // signed URL with the service role. config.toml sets verify_jwt=false.
 // Try `deno check` after deploy if jsr resolution differs.
+//
+// Parent-managed viewers pass no session token: the gate must then run AS
+// the signed-in parent (can_access_social_learner checks auth.uid() via
+// is_authorized_learner_parent / has_role), so that branch calls the RPC
+// with the caller's JWT instead of the service client — otherwise auth.uid()
+// is the service role and every parent-managed sign call 403s.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -51,15 +57,48 @@ Deno.serve(async (req) => {
   const supabase = createClient(url, serviceKey, {
     auth: { persistSession: false },
   });
-  const { data, error } = await supabase
-    .rpc("get_social_media_signed_path", {
-      p_storage_path: path,
-      p_viewer_learner_id: viewer,
-      p_session_token: token,
-    })
-    .single();
-  if (error) return json(403, { error: "forbidden", detail: error.message });
-  const approvedPath = data as string | null;
+  let approvedPath: string | null = null;
+  if (token) {
+    // Learner session token: validate_learner_session does not depend on
+    // auth.uid(), so the service client can evaluate the gate.
+    const { data, error } = await supabase
+      .rpc("get_social_media_signed_path", {
+        p_storage_path: path,
+        p_viewer_learner_id: viewer,
+        p_session_token: token,
+      })
+      .single();
+    if (error) return json(403, { error: "forbidden", detail: error.message });
+    approvedPath = data as string | null;
+  } else {
+    // Parent/admin viewer: run the gate as the caller so auth.uid() inside
+    // can_access_social_learner is the signed-in parent. The apikey must be
+    // the publishable/anon key (a service/secret apikey makes PostgREST
+    // evaluate auth.uid() as service_role); the caller JWT stays in
+    // Authorization. Same pattern as verify-social-media's rpcAsUser.
+    const bearer = authHeader.slice("Bearer ".length);
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? serviceKey;
+    try {
+      const res = await fetch(`${url}/rest/v1/rpc/get_social_media_signed_path`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${bearer}`,
+          apikey: anonKey,
+        },
+        body: JSON.stringify({
+          p_storage_path: path,
+          p_viewer_learner_id: viewer,
+          p_session_token: null,
+        }),
+      });
+      if (!res.ok) return json(403, { error: "forbidden" });
+      const data = await res.json() as unknown;
+      approvedPath = typeof data === "string" ? data : null;
+    } catch {
+      return json(403, { error: "forbidden" });
+    }
+  }
   if (!approvedPath) return json(403, { error: "forbidden" });
 
   // Per-kind expiry: 60s is fine for images/thumbnails; videos need longer
