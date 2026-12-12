@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_navigator.dart';
 import '../../../core/routing/app_router.dart';
 import '../../content_studio/widgets/searchable_curriculum_dropdown.dart';
 import '../exam_v2_models.dart';
@@ -51,8 +52,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
     String? countryCode,
     List<ExamV2CountryOption> countries,
   ) {
-    final match =
-        countries.where((c) => c.countryCode == countryCode).firstOrNull;
+    final match = countries
+        .where((c) => c.countryCode == countryCode)
+        .firstOrNull;
     setState(() {
       _selectedCountry = match;
       _selectedLevel = null;
@@ -449,9 +451,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
               'Examination Centre 2.0',
               style: (isDesktop ? LearnTzTypography.h2 : LearnTzTypography.h3)
                   .copyWith(
-                fontWeight: FontWeight.w800,
-                color: LearnTzColors.textPrimary,
-              ),
+                    fontWeight: FontWeight.w800,
+                    color: LearnTzColors.textPrimary,
+                  ),
             ),
             const AppBadge(
               label: 'Phase 1 • Curriculum-Driven',
@@ -484,13 +486,10 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
               ),
               IconButton(
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go(AppRoutes.examCentre);
-                  }
-                },
+                onPressed: () => AppNavigator.goBack(
+                  context,
+                  fallback: AppRoutes.examCentre,
+                ),
               ),
               const Spacer(),
               if (_selectedCountry != null)
@@ -515,13 +514,8 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
       children: [
         IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(AppRoutes.examCentre);
-            }
-          },
+          onPressed: () =>
+              AppNavigator.goBack(context, fallback: AppRoutes.examCentre),
         ),
         const SizedBox(width: 4),
         Expanded(child: titleWidget),
@@ -561,7 +555,11 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.account_tree_outlined, color: Colors.white, size: 18),
+          const Icon(
+            Icons.account_tree_outlined,
+            color: Colors.white,
+            size: 18,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -733,10 +731,7 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
                   label: 'Under Review',
                   value: '${dash.underReviewCount}',
                 ),
-                _ContextPill(
-                  label: 'Drafts',
-                  value: '${dash.draftCount}',
-                ),
+                _ContextPill(label: 'Drafts', value: '${dash.draftCount}'),
                 _ContextPill(
                   label: 'Candidates',
                   value: '${dash.totalCandidates}',
@@ -964,9 +959,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
                                       MaterialPageRoute<void>(
                                         builder: (_) =>
                                             ExamV2PaperBuilderScreen(
-                                          examinationId: item.examinationId,
-                                          selection: item.toSelectionKey(),
-                                        ),
+                                              examinationId: item.examinationId,
+                                              selection: item.toSelectionKey(),
+                                            ),
                                       ),
                                     );
                                   },
@@ -1062,7 +1057,8 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
             )),
           );
 
-    final subjectsAsync = (_selectedCountry == null ||
+    final subjectsAsync =
+        (_selectedCountry == null ||
             _selectedLevel == null ||
             _selectedGrade == null)
         ? const AsyncValue<List<ExamV2SubjectOption>>.data([])
@@ -1162,8 +1158,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
             isDisabled: _selectedCountry == null,
             disabledReason: 'Select Country first',
             isLoading: levelsAsync.isLoading,
-            errorMessage:
-                levelsAsync.hasError ? levelsAsync.error.toString() : null,
+            errorMessage: levelsAsync.hasError
+                ? levelsAsync.error.toString()
+                : null,
             emptyMessage: 'No education levels configured for this country.',
             onSelected: (val) =>
                 _onLevelChanged(val, levelsAsync.value ?? const []),
@@ -1191,8 +1188,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
             isDisabled: _selectedLevel == null,
             disabledReason: 'Select Education Level first',
             isLoading: gradesAsync.isLoading,
-            errorMessage:
-                gradesAsync.hasError ? gradesAsync.error.toString() : null,
+            errorMessage: gradesAsync.hasError
+                ? gradesAsync.error.toString()
+                : null,
             emptyMessage: 'No grades configured for this education level.',
             onSelected: (val) =>
                 _onGradeChanged(val, gradesAsync.value ?? const []),
@@ -1221,8 +1219,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
             isDisabled: _selectedGrade == null,
             disabledReason: 'Select Grade / Form / Class first',
             isLoading: subjectsAsync.isLoading,
-            errorMessage:
-                subjectsAsync.hasError ? subjectsAsync.error.toString() : null,
+            errorMessage: subjectsAsync.hasError
+                ? subjectsAsync.error.toString()
+                : null,
             emptyMessage: 'No published subjects found for this grade.',
             onSelected: (val) =>
                 _onSubjectChanged(val, subjectsAsync.value ?? const []),
@@ -1394,10 +1393,8 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => ExamV2QuestionDialog(
-        selection: selection,
-        summary: summary,
-      ),
+      builder: (_) =>
+          ExamV2QuestionDialog(selection: selection, summary: summary),
     );
     if (created == true && mounted) {
       ref.invalidate(examV2QuestionsListProvider(selection));
@@ -1453,8 +1450,7 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
                 icon: Icons.add,
                 variant: AppButtonVariant.outlined,
                 size: AppButtonSize.sm,
-                onPressed: () =>
-                    _openCreateQuestionDialog(selection, summary),
+                onPressed: () => _openCreateQuestionDialog(selection, summary),
               ),
             ],
           ),
@@ -1599,10 +1595,8 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => ExamV2CreationDialog(
-        selection: selection,
-        summary: summary,
-      ),
+      builder: (_) =>
+          ExamV2CreationDialog(selection: selection, summary: summary),
     );
     if (created == true && mounted) {
       ref.invalidate(examV2ExaminationsListProvider(selection));
@@ -1725,11 +1719,12 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
                   else
                     ...result.items.map((exam) {
                       final badgeVariant = switch (exam.status) {
-                        'published' || 'active' || 'results_released' =>
-                          AppBadgeVariant.success,
+                        'published' ||
+                        'active' ||
+                        'results_released' => AppBadgeVariant.success,
                         'approved' => AppBadgeVariant.primary,
-                        'submitted_for_review' || 'under_review' =>
-                          AppBadgeVariant.warning,
+                        'submitted_for_review' ||
+                        'under_review' => AppBadgeVariant.warning,
                         'revision_requested' => AppBadgeVariant.error,
                         _ => AppBadgeVariant.neutral,
                       };
@@ -1899,10 +1894,7 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
             runSpacing: 8,
             children: [
               _ContextPill(label: 'Country', value: ctx.countryName),
-              _ContextPill(
-                label: 'Curriculum',
-                value: ctx.curriculumName,
-              ),
+              _ContextPill(label: 'Curriculum', value: ctx.curriculumName),
               _ContextPill(
                 label: 'Education Level',
                 value: ctx.educationLevelName,
@@ -1961,8 +1953,8 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
         final cols = constraints.maxWidth >= 820
             ? 4
             : constraints.maxWidth >= 460
-                ? 2
-                : 1;
+            ? 2
+            : 1;
         final w = (constraints.maxWidth - (cols - 1) * 12) / cols;
         return Wrap(
           spacing: 12,
@@ -2128,8 +2120,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF15803D)
-                                          .withValues(alpha: 0.12),
+                                      color: const Color(
+                                        0xFF15803D,
+                                      ).withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(5),
                                     ),
                                     child: Text(
@@ -2147,9 +2140,9 @@ class _ExamCentreV2ScreenState extends ConsumerState<ExamCentreV2Screen> {
                                       sc.title,
                                       style: LearnTzTypography.bodySmall
                                           .copyWith(
-                                        color: LearnTzColors.textPrimary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                            color: LearnTzColors.textPrimary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                 ],

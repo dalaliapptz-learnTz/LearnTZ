@@ -38,6 +38,22 @@ For Android, configure the Supabase redirect allowlist and build with `--dart-de
 
 Provide separate project URLs and client keys for development, staging, and production. Staging and production endpoints must use HTTPS. The app rejects unknown environment names, incomplete URL/key pairs, and non-HTTPS staging/production endpoints.
 
+For a dedicated staging Supabase project, generate the ignored local `config/staging.json` and run the guarded deployment helper described in [`docs/staging_deployment.md`](docs/staging_deployment.md):
+
+```sh
+export STAGING_SUPABASE_PROJECT_REF='<staging-ref>'
+export STAGING_SUPABASE_URL="https://${STAGING_SUPABASE_PROJECT_REF}.supabase.co"
+export STAGING_SUPABASE_PUBLISHABLE_KEY='<staging-publishable-key>'
+export STAGING_DB_PASSWORD='<staging-database-password>'
+scripts/deploy_staging.sh --dry-run
+scripts/deploy_staging.sh --migrations
+scripts/deploy_staging.sh --functions
+scripts/deploy_staging.sh --verify
+scripts/deploy_staging.sh --build-web
+```
+
+The helper refuses the production project ref and targets the staging project explicitly with `--remote=<ref>` rather than changing this repository's linked project.
+
 **Dart compile-time values are embedded in client builds and are not a secret store.** A Supabase publishable key is intended for client use only when every exposed table and operation is protected by correct Row Level Security policies. Never pass a service-role key, database password, signing key, or other privileged secret to Flutter, Web, or Android builds. Keep local environment files out of source control; `.gitignore` excludes `.env` files.
 
 No Supabase credentials or hosted project are configured in this repository. Backend initialization and connectivity therefore remain disabled by default. Local migrations and pgTAP tests require Docker and the Supabase CLI. Supabase Auth manages persistent sessions and refresh; verify this with a real local or hosted project before release.

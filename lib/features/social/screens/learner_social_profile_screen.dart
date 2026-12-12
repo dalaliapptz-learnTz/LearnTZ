@@ -1,18 +1,31 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
-import '../../learners/providers/learner_auth_providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../gamification/gamification_providers.dart';
+import '../../learners/providers/learner_auth_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import '../widgets/social_achievement_widgets.dart';
+import '../widgets/social_curriculum_widgets.dart';
+import '../widgets/social_profile_header.dart';
+import '../widgets/social_profile_tabs.dart';
+import '../widgets/social_sheet_chrome.dart';
+import 'moderation_report_dialog.dart';
 
+/// FB-inspired social profile: cover header, identity, follow/block/report
+/// actions, role-aware tabs (Posts / Achievements / About / Communities),
+/// and a responsive layout (single column on mobile/tablet, supporting
+/// sidebar on desktop). Data still comes from the existing profile RPCs
+/// ([learnerSocialProfileProvider] for the owner,
+/// [publicLearnerSocialProfileProvider] for others) — visibility and RLS
+/// are enforced server-side exactly as before.
 class LearnerSocialProfileScreen extends ConsumerStatefulWidget {
   final String? learnerId;
 
-  const LearnerSocialProfileScreen({
-    super.key,
-    this.learnerId,
-  });
+  const LearnerSocialProfileScreen({super.key, this.learnerId});
 
   @override
   ConsumerState<LearnerSocialProfileScreen> createState() =>
@@ -36,6 +49,8 @@ class _LearnerSocialProfileScreenState
     'Art & Design',
   ];
 
+  String _selectedTabId = 'posts';
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -45,9 +60,7 @@ class _LearnerSocialProfileScreenState
 
     if (profileLearnerId == null) {
       if (learnerSession.isLoading) {
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
       return Scaffold(
         appBar: AppBar(title: Text(l10n.socialProfileTitle)),
@@ -56,8 +69,9 @@ class _LearnerSocialProfileScreenState
     }
 
     final isOwner = profileLearnerId == identity?.learnerId;
-    final sessionToken =
-        identity?.learnerId == profileLearnerId ? identity?.sessionToken : null;
+    final sessionToken = identity?.learnerId == profileLearnerId
+        ? identity?.sessionToken
+        : null;
     final profileAsync = isOwner
         ? ref
               .watch(
@@ -75,6 +89,14 @@ class _LearnerSocialProfileScreenState
             )),
           );
 
+    void invalidate() => _invalidateProfile(
+      isOwner: isOwner,
+      profileLearnerId: profileLearnerId,
+      sessionToken: sessionToken,
+      viewerId: identity?.learnerId,
+      viewerToken: identity?.sessionToken,
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.socialProfileTitle),
@@ -82,24 +104,7 @@ class _LearnerSocialProfileScreenState
           IconButton(
             tooltip: l10n.socialProfileRetry,
             icon: const Icon(Icons.refresh),
-            onPressed: () {
-              if (isOwner) {
-                ref.invalidate(
-                  learnerSocialProfileProvider((
-                    learnerId: profileLearnerId,
-                    sessionToken: sessionToken,
-                  )),
-                );
-              } else {
-                ref.invalidate(
-                  publicLearnerSocialProfileProvider((
-                    targetId: profileLearnerId,
-                    viewerId: identity?.learnerId,
-                    sessionToken: identity?.sessionToken,
-                  )),
-                );
-              }
-            },
+            onPressed: invalidate,
           ),
         ],
       ),
@@ -107,33 +112,20 @@ class _LearnerSocialProfileScreenState
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: LearnTzSpacing.allLg,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                const SizedBox(height: 16),
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: LearnTzColors.error,
+                ),
+                const SizedBox(height: LearnTzSpacing.md),
                 Text(l10n.socialProfileLoadError),
-                const SizedBox(height: 16),
+                const SizedBox(height: LearnTzSpacing.md),
                 ElevatedButton(
-                  onPressed: () {
-                    if (isOwner) {
-                      ref.invalidate(
-                        learnerSocialProfileProvider((
-                          learnerId: profileLearnerId,
-                          sessionToken: sessionToken,
-                        )),
-                      );
-                    } else {
-                      ref.invalidate(
-                        publicLearnerSocialProfileProvider((
-                          targetId: profileLearnerId,
-                          viewerId: identity?.learnerId,
-                          sessionToken: identity?.sessionToken,
-                        )),
-                      );
-                    }
-                  },
+                  onPressed: invalidate,
                   child: Text(l10n.socialProfileRetry),
                 ),
               ],
@@ -142,296 +134,55 @@ class _LearnerSocialProfileScreenState
         ),
         data: (profile) => profile == null
             ? Center(child: Text(l10n.socialProfileUnavailable))
-            : _buildProfileContent(
-                context,
-                profile,
-                canEdit: isOwner,
+            : _ProfileBody(
+                profile: profile,
+                isOwner: isOwner,
                 sessionToken: sessionToken,
+                viewerId: identity?.learnerId,
+                viewerToken: identity?.sessionToken,
+                selectedTabId: _selectedTabId,
+                onTabSelected: (id) => setState(() => _selectedTabId = id),
+                onEdit: () =>
+                    _showEditProfile(profile, sessionToken: sessionToken),
               ),
       ),
     );
   }
 
-  Widget _buildProfileContent(
-    BuildContext context,
-    LearnerSocialProfile profile,
-    {required bool canEdit, String? sessionToken}
-  ) {
-    final theme = Theme.of(context);
-    final avatar = getAvatarPreset(profile.avatarPreset);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Child Safety Notice Card
-          Card(
-            color: LearnTzColors.primary50,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: LearnTzRadii.borderMd,
-              side: const BorderSide(color: LearnTzColors.primary200),
-            ),
-            child: Padding(
-              padding: LearnTzSpacing.allMd,
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.security,
-                    color: LearnTzColors.primary600,
-                    size: 28,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Child-Safe Academic Identity',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: LearnTzColors.primary700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Personal details (real full names, phone numbers, exact birth dates, and locations) are strictly protected and never shown publicly.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: LearnTzColors.primary800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Main Academic Identity Card
-          Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 46,
-                    backgroundColor: avatar.primaryColor,
-                    child: Icon(
-                      avatar.icon,
-                      size: 48,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    profile.displayName,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    avatar.name,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: avatar.primaryColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (profile.bio != null && profile.bio!.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      profile.bio!,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  const Divider(),
-                  const SizedBox(height: 16),
-
-                  // Stats Row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildStatItem(
-                        context,
-                        icon: Icons.star_rounded,
-                        color: Colors.amber.shade700,
-                        value: '${profile.points}',
-                        label: 'Points',
-                      ),
-                      _buildStatItem(
-                        context,
-                        icon: Icons.military_tech_rounded,
-                        color: Colors.indigo,
-                        value: '${profile.badgesCount}',
-                        label: 'Badges',
-                      ),
-                      _buildStatItem(
-                        context,
-                        icon: _getVisibilityIcon(profile.profileVisibility),
-                        color: Colors.teal,
-                        value: _formatVisibility(profile.profileVisibility),
-                        label: 'Privacy',
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Academic Interests
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.psychology, color: Colors.blueGrey),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Academic Interests',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (profile.academicInterests.isEmpty)
-                    Text(
-                      'No interests added yet. Customize below!',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey.shade600,
-                      ),
-                    )
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: profile.academicInterests.map((interest) {
-                        return Chip(
-                          label: Text(interest),
-                          backgroundColor:
-                              theme.colorScheme.primary.withValues(alpha: 0.1),
-                          labelStyle: TextStyle(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Edit Profile Button
-          if (canEdit)
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.edit),
-              label: const Text(
-                'Edit Profile & Privacy Settings',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              onPressed: () =>
-                  _showEditDialog(context, profile, sessionToken: sessionToken),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(
-    BuildContext context, {
-    required IconData icon,
-    required Color color,
-    required String value,
-    required String label,
+  void _invalidateProfile({
+    required bool isOwner,
+    required String profileLearnerId,
+    required String? sessionToken,
+    required String? viewerId,
+    required String? viewerToken,
   }) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        Icon(icon, color: color, size: 28),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Colors.grey.shade600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  IconData _getVisibilityIcon(String visibility) {
-    switch (visibility) {
-      case 'public':
-        return Icons.public;
-      case 'school_only':
-        return Icons.school;
-      case 'private':
-        return Icons.lock;
-      default:
-        return Icons.visibility;
+    if (isOwner) {
+      ref.invalidate(
+        learnerSocialProfileProvider((
+          learnerId: profileLearnerId,
+          sessionToken: sessionToken,
+        )),
+      );
+    } else {
+      ref.invalidate(
+        publicLearnerSocialProfileProvider((
+          targetId: profileLearnerId,
+          viewerId: viewerId,
+          sessionToken: viewerToken,
+        )),
+      );
     }
   }
 
-  String _formatVisibility(String visibility) {
-    switch (visibility) {
-      case 'public':
-        return 'Public';
-      case 'school_only':
-        return 'School Only';
-      case 'private':
-        return 'Private';
-      default:
-        return visibility;
-    }
-  }
-
-  void _showEditDialog(
-    BuildContext context,
-    LearnerSocialProfile profile,
-    {String? sessionToken}
-  ) {
-    showModalBottomSheet(
+  void _showEditProfile(
+    LearnerSocialProfile profile, {
+    required String? sessionToken,
+  }) {
+    showSocialSheet<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => _EditProfileSheet(
+      title: 'Edit Academic Profile',
+      padding: EdgeInsets.zero,
+      builder: (_) => _EditProfileSheet(
         profile: profile,
         availableInterests: _availableInterests,
         sessionToken: sessionToken,
@@ -448,6 +199,320 @@ class _LearnerSocialProfileScreenState
   }
 }
 
+/// Profile content: header + stats + tab strip + tab body. On desktop the
+/// Achievements/About/Communities sections form a supporting sidebar next
+/// to the Posts column; on mobile/tablet everything stacks (Phase D).
+class _ProfileBody extends ConsumerWidget {
+  const _ProfileBody({
+    required this.profile,
+    required this.isOwner,
+    required this.sessionToken,
+    required this.viewerId,
+    required this.viewerToken,
+    required this.selectedTabId,
+    required this.onTabSelected,
+    required this.onEdit,
+  });
+
+  final LearnerSocialProfile profile;
+  final bool isOwner;
+  final String? sessionToken;
+  final String? viewerId;
+  final String? viewerToken;
+  final String selectedTabId;
+  final ValueChanged<String> onTabSelected;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tabs = socialProfileTabsFor(profile);
+    final effectiveTab = tabs.any((t) => t.id == selectedTabId)
+        ? selectedTabId
+        : tabs.first.id;
+
+    final contentColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SocialProfileHeader(
+          profile: profile,
+          child: _headerActions(context, ref),
+        ),
+        const SizedBox(height: LearnTzSpacing.sm),
+        SocialProfileStats(
+          followersCount: profile.followersCount,
+          followingCount: profile.followingCount,
+        ),
+        const SizedBox(height: LearnTzSpacing.sm),
+        const _ChildSafetyNotice(),
+        const SizedBox(height: LearnTzSpacing.md),
+        SocialProfileTabs(
+          tabs: tabs,
+          selectedId: effectiveTab,
+          onSelected: onTabSelected,
+        ),
+        const SizedBox(height: LearnTzSpacing.md),
+        _tabBody(context, ref, effectiveTab),
+      ],
+    );
+
+    final isWide =
+        LearnTzBreakpoints.isDesktop(context) ||
+        LearnTzBreakpoints.isWideDesktop(context);
+    if (!isWide) {
+      return _scroll(contentColumn);
+    }
+
+    // Desktop: posts column + optional supporting sidebar.
+    return _scroll(
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: contentColumn),
+          const SizedBox(width: LearnTzSpacing.lg),
+          SizedBox(
+            width: 320,
+            child: Column(
+              children: [
+                if (profile.showAchievements) ...[
+                  _profileAchievements(context, ref, compact: true),
+                  const SizedBox(height: LearnTzSpacing.md),
+                ],
+                SocialProfileAboutSection(profile: profile),
+                if (profile.showCommunities) ...[
+                  const SizedBox(height: LearnTzSpacing.md),
+                  SocialProfileCommunitiesSection(
+                    profile: profile,
+                    viewerLearnerId: viewerId ?? profile.learnerId,
+                    viewerToken: viewerToken,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _scroll(Widget child) {
+    return SingleChildScrollView(
+      padding: LearnTzSpacing.allMd,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: LearnTzSpacing.maxContentWidth,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _headerActions(BuildContext context, WidgetRef ref) {
+    if (isOwner) {
+      // Full-width so the long label wraps instead of overflowing the
+      // centered header on narrow screens (preserves the previous
+      // ElevatedButton behaviour, tokenized).
+      return SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: LearnTzColors.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.md),
+            shape: RoundedRectangleBorder(borderRadius: LearnTzRadii.borderMd),
+          ),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text(
+            'Edit Profile & Privacy Settings',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
+          onPressed: onEdit,
+        ),
+      );
+    }
+    if (viewerId == null) return const SizedBox.shrink();
+    final repo = ref.read(socialRepositoryProvider);
+    return SocialProfileActions(
+      isFollowing: profile.viewerIsFollowing,
+      onFollow: () async {
+        final res = await repo.toggleFollow(
+          followerLearnerId: viewerId!,
+          targetLearnerId: profile.learnerId,
+          sessionToken: viewerToken,
+        );
+        return res['is_following'] as bool? ?? !profile.viewerIsFollowing;
+      },
+      onMute: () => repo.muteLearner(
+        muterLearnerId: viewerId!,
+        mutedLearnerId: profile.learnerId,
+        sessionToken: viewerToken,
+      ),
+      onBlock: () => repo.blockLearner(
+        blockerLearnerId: viewerId!,
+        blockedLearnerId: profile.learnerId,
+        sessionToken: viewerToken,
+      ),
+      onReport: () => showDialog<bool>(
+        context: context,
+        builder: (_) => ModerationReportDialog(
+          reporterLearnerId: viewerId!,
+          targetType: 'learner_profile',
+          targetId: profile.learnerId,
+          targetTitle: profile.displayName,
+          sessionToken: viewerToken,
+        ),
+      ),
+    );
+  }
+
+  /// True only for the parent-managed owner view, which is the single
+  /// audience the catalogue RPC (`get_learner_gamification_overview`)
+  /// authorizes. Session-based owners and all other viewers degrade to the
+  /// counts-only summary — the RPC is never attempted for them.
+  bool get _canReadCatalogue => isOwner && sessionToken == null;
+
+  Widget _profileAchievements(
+    BuildContext context,
+    WidgetRef ref, {
+    bool compact = false,
+  }) {
+    if (!_canReadCatalogue) {
+      return SocialProfileAchievementsSummary(profile: profile);
+    }
+    final overviewAsync = ref.watch(
+      learnerGamificationOverviewProvider(profile.learnerId),
+    );
+    return overviewAsync.when(
+      loading: () => const SocialAchievementsSkeleton(),
+      error: (error, _) => SocialAchievementsErrorState(
+        onRetry: () => ref.invalidate(
+          learnerGamificationOverviewProvider(profile.learnerId),
+        ),
+      ),
+      data: (overview) {
+        if (overview == null) {
+          return SocialProfileAchievementsSummary(profile: profile);
+        }
+        if (compact) {
+          // Sidebar mirrors the tab but stays scannable: showcase items
+          // only, every badge gets a top gap, and the catalogue's filter
+          // chips are left to the tab body.
+          return Column(
+            key: const Key('achievements-compact'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SocialAchievementsOverviewHeader(
+                points: overview.totalXp,
+                earnedCount: overview.earnedBadgesCount,
+                inProgressCount: overview.badges
+                    .where((b) => b.isInProgress)
+                    .length,
+                totalCount: overview.badges.length,
+              ),
+              const SizedBox(height: LearnTzSpacing.md),
+              SocialAchievementsShowcase(overview: overview),
+            ],
+          );
+        }
+        return SocialAchievementsCatalog(
+          overview: overview,
+          onRetry: () => ref.invalidate(
+            learnerGamificationOverviewProvider(profile.learnerId),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tabBody(BuildContext context, WidgetRef ref, String tabId) {
+    switch (tabId) {
+      case 'achievements':
+        return _profileAchievements(context, ref);
+      case 'about':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SocialProfileAboutSection(profile: profile),
+            const SizedBox(height: LearnTzSpacing.md),
+            SocialProfileCurriculumRows(profile: profile),
+            if (isOwner) ...[
+              const SizedBox(height: LearnTzSpacing.md),
+              const SocialCurriculumPrivacyNote(),
+            ],
+          ],
+        );
+      case 'communities':
+        return SocialProfileCommunitiesSection(
+          profile: profile,
+          viewerLearnerId: viewerId ?? profile.learnerId,
+          viewerToken: viewerToken,
+        );
+      case 'posts':
+      default:
+        if (viewerId == null) {
+          return const AppEmptyState(
+            icon: Icons.article_outlined,
+            title: 'No posts yet',
+            message: 'Sign in to see posts shared with the community.',
+          );
+        }
+        return SocialProfilePostList(
+          profile: profile,
+          viewerLearnerId: viewerId!,
+          viewerToken: viewerToken,
+          isReadOnly: false,
+        );
+    }
+  }
+}
+
+/// Child-safety explainer preserved from the previous profile (Phase E).
+class _ChildSafetyNotice extends StatelessWidget {
+  const _ChildSafetyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      backgroundColor: LearnTzColors.primary50,
+      borderColor: LearnTzColors.primary200,
+      padding: LearnTzSpacing.allMd,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.security, color: LearnTzColors.primary600, size: 28),
+          const SizedBox(width: LearnTzSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Child-Safe Academic Identity',
+                  style: LearnTzTypography.bodyRegular.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: LearnTzColors.primary700,
+                  ),
+                ),
+                const SizedBox(height: LearnTzSpacing.xxs),
+                Text(
+                  'Personal details (real full names, phone numbers, exact birth dates, and locations) are strictly protected and never shown publicly.',
+                  style: LearnTzTypography.bodySmall.copyWith(
+                    color: LearnTzColors.primary800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Profile editor. Behaviour, validators and repository calls are preserved
+/// verbatim from the previous implementation; only the presentation now uses
+/// [showSocialSheet] chrome and DS tokens.
 class _EditProfileSheet extends ConsumerStatefulWidget {
   final LearnerSocialProfile profile;
   final List<String> availableInterests;
@@ -480,8 +545,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   @override
   void initState() {
     super.initState();
-    _nameController =
-        TextEditingController(text: widget.profile.displayName);
+    _nameController = TextEditingController(text: widget.profile.displayName);
     _bioController = TextEditingController(text: widget.profile.bio ?? '');
     _selectedAvatar = widget.profile.avatarPreset;
     _visibility = widget.profile.profileVisibility;
@@ -499,7 +563,6 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   }
 
   bool _containsProhibitedInfo(String text) {
-    // Check for phone number patterns, @ emails, or http links
     final phoneRegex = RegExp(r'([0-9]{3,}.*[0-9]{4,})');
     final emailRegex = RegExp(r'@');
     final linkRegex = RegExp(r'https?://');
@@ -555,13 +618,12 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Padding(
-      padding: EdgeInsets.only(
-        top: 20,
-        left: 20,
-        right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      padding: EdgeInsets.fromLTRB(
+        LearnTzSpacing.md,
+        0,
+        LearnTzSpacing.md,
+        MediaQuery.of(context).viewInsets.bottom + LearnTzSpacing.md,
       ),
       child: Form(
         key: _formKey,
@@ -571,75 +633,71 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Edit Academic Profile',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Avatar preset selector
-              Text(
                 'Choose Safe Educational Avatar',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: LearnTzTypography.h4.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: LearnTzSpacing.sm),
               SizedBox(
-                height: 90,
+                height: 92,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: kAvatarPresets.length,
                   separatorBuilder: (context, index) =>
-                      const SizedBox(width: 12),
+                      const SizedBox(width: LearnTzSpacing.sm),
                   itemBuilder: (context, index) {
                     final preset = kAvatarPresets[index];
                     final isSelected = _selectedAvatar == preset.key;
-                    return GestureDetector(
-                      onTap: () => setState(() => _selectedAvatar = preset.key),
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
+                    return Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: preset.name,
+                      child: InkWell(
+                        borderRadius: LearnTzRadii.borderFull,
+                        onTap: () =>
+                            setState(() => _selectedAvatar = preset.key),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(LearnTzSpacing.xxs),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? preset.primaryColor
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
+                              ),
+                              child: AppAvatar(
+                                presetIcon: preset.icon,
+                                size: AppAvatarSize.lg,
+                                backgroundColor: preset.primaryColor,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: LearnTzSpacing.xxs),
+                            Text(
+                              preset.name.split(' ').first,
+                              style: LearnTzTypography.caption.copyWith(
                                 color: isSelected
-                                    ? preset.primaryColor
-                                    : Colors.transparent,
-                                width: 2,
+                                    ? LearnTzColors.textPrimary
+                                    : LearnTzColors.textSecondary,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
                               ),
                             ),
-                            child: CircleAvatar(
-                              radius: 26,
-                              backgroundColor: preset.primaryColor,
-                              child: Icon(
-                                preset.icon,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            preset.name.split(' ').first,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 10,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 16),
-
-              // Display Name
+              const SizedBox(height: LearnTzSpacing.md),
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(
@@ -662,9 +720,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                   return null;
                 },
               ),
-              const SizedBox(height: 16),
-
-              // Bio
+              const SizedBox(height: LearnTzSpacing.md),
               TextFormField(
                 controller: _bioController,
                 maxLength: 160,
@@ -682,19 +738,18 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                   return null;
                 },
               ),
-              const SizedBox(height: 16),
-
-              // Academic Interests
+              const SizedBox(height: LearnTzSpacing.md),
               Text(
                 'Academic Interests',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: LearnTzTypography.h4.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: LearnTzSpacing.xs),
               Wrap(
-                spacing: 8,
-                runSpacing: 4,
+                spacing: LearnTzSpacing.xs,
+                runSpacing: LearnTzSpacing.xxs,
                 children: widget.availableInterests.map((interest) {
                   final isSelected = _selectedInterests.contains(interest);
                   return FilterChip(
@@ -712,16 +767,15 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 16),
-
-              // Privacy Controls
+              const SizedBox(height: LearnTzSpacing.md),
               Text(
                 'Privacy & Community Visibility',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: LearnTzTypography.h4.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: LearnTzSpacing.xs),
               DropdownButtonFormField<String>(
                 initialValue: _visibility,
                 decoration: const InputDecoration(
@@ -746,8 +800,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                   if (val != null) setState(() => _visibility = val);
                 },
               ),
-              const SizedBox(height: 12),
-
+              const SizedBox(height: LearnTzSpacing.sm),
               SwitchListTile(
                 title: const Text('Allow Follower Requests'),
                 subtitle: const Text(
@@ -772,26 +825,14 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                 value: _showCommunities,
                 onChanged: (val) => setState(() => _showCommunities = val),
               ),
-              const SizedBox(height: 20),
-
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
+              const SizedBox(height: LearnTzSpacing.lg),
+              AppButton(
+                label: 'Save Academic Profile',
+                variant: AppButtonVariant.primary,
+                size: AppButtonSize.lg,
+                isFullWidth: true,
+                isLoading: _isSaving,
                 onPressed: _isSaving ? null : _handleSave,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Save Academic Profile',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
               ),
             ],
           ),

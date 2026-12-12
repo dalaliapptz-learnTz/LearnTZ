@@ -12,6 +12,7 @@ import '../../../core/state/app_providers.dart';
 import '../admin_models.dart';
 import '../admin_providers.dart';
 import '../services/demo_accounts_service.dart';
+import 'progression_admin_screen.dart';
 
 /// LearnTZ — Enterprise Super Admin Control Centre
 /// Central multi-module administration interface across all 6 East African nations.
@@ -38,6 +39,7 @@ class _SuperAdminControlCentreScreenState
   int _demoTab = 0;
   String _demoCountryFilter = 'ALL';
   bool _isDemoActionBusy = false;
+  String? _analyticsCountryCode;
 
   @override
   void initState() {
@@ -119,6 +121,11 @@ class _SuperAdminControlCentreScreenState
             route: 'examinations',
             label: 'Examination Management',
             icon: Icons.assignment_outlined,
+          ),
+          AdminNavItem(
+            route: 'progression',
+            label: 'Annual Progression',
+            icon: Icons.trending_up_outlined,
           ),
         ],
       ),
@@ -276,6 +283,7 @@ class _SuperAdminControlCentreScreenState
           'support' => 'Customer Support',
           'security' => 'Security & Sessions',
           'audit-logs' => 'Immutable Audit Trail',
+          'progression' => 'Annual Learner Progression',
           'demo-sandbox' => 'Demo Sandbox & Test Data',
           _ => _activeModule.toUpperCase(),
         };
@@ -316,6 +324,7 @@ class _SuperAdminControlCentreScreenState
       'support' => _buildSupportModule(stats),
       'security' => _buildSecurityModule(),
       'audit-logs' => _buildAuditLogsModule(),
+      'progression' => const ProgressionAdminScreen(),
       'demo-sandbox' => (ref.watch(appEnvironmentProvider).name ==
               AppEnvironmentName.development)
           ? _buildDemoSandboxModule()
@@ -692,8 +701,9 @@ class _SuperAdminControlCentreScreenState
     );
   }
 
-  // 6. Analytics Module
+  // 6. Analytics Module — live learner-progression analytics
   Widget _buildAnalyticsModule(SuperAdminControlCentreStats stats) {
+    final analyticsAsync = ref.watch(adminProgressionAnalyticsProvider(_analyticsCountryCode));
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -701,21 +711,44 @@ class _SuperAdminControlCentreScreenState
         children: [
           const Text('Platform Telemetry & Engagement', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          const Text('Cross-country curriculum usage, topic mastery and exam attempts.', style: TextStyle(color: LearnTzColors.neutral600)),
+          const Text('Live progression, mastery and engagement from the same source of truth as learner/parent dashboards.', style: TextStyle(color: LearnTzColors.neutral600)),
+          const SizedBox(height: 16),
+          Wrap(spacing: 8, children: [
+            ChoiceChip(label: const Text('All countries'), selected: _analyticsCountryCode == null, onSelected: (_) => setState(() => _analyticsCountryCode = null)),
+            for (final c in ['TZ', 'KE', 'UG', 'RW', 'BI', 'SS'])
+              ChoiceChip(label: Text(c), selected: _analyticsCountryCode == c, onSelected: (_) => setState(() => _analyticsCountryCode = c)),
+          ]),
           const SizedBox(height: 24),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          analyticsAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, _) => Text('Error loading progression analytics: $err', style: const TextStyle(color: LearnTzColors.error)),
+            data: (a) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 16, runSpacing: 16, children: [
+                SizedBox(width: 200, child: AppStatCard(label: 'Active Learners (7d)', value: '${a.activeLearners7d}', icon: Icons.school_outlined, iconColor: LearnTzColors.primary, iconBackgroundColor: LearnTzColors.primary50)),
+                SizedBox(width: 200, child: AppStatCard(label: 'Avg Mastery', value: '${a.averageMasteryPercent.toStringAsFixed(1)}%', icon: Icons.trending_up_outlined, iconColor: const Color(0xFF15803D), iconBackgroundColor: const Color(0xFFDCFCE7))),
+                SizedBox(width: 200, child: AppStatCard(label: 'Completion Rate', value: '${a.completionRatePercent.toStringAsFixed(1)}%', icon: Icons.task_alt_outlined, iconColor: const Color(0xFFB45309), iconBackgroundColor: const Color(0xFFFEF3C7))),
+                SizedBox(width: 200, child: AppStatCard(label: 'At-Risk Learners', value: '${a.atRiskCount}', icon: Icons.warning_amber_outlined, iconColor: LearnTzColors.error, iconBackgroundColor: LearnTzColors.error.withValues(alpha: 0.1))),
+              ]),
+              const SizedBox(height: 24),
+              AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Key Academic Insights', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
-                const Text('• 87% average lesson completion rate across Tanzanian primary syllabi.'),
+                Text('• ${a.completionRatePercent.toStringAsFixed(1)}% average lesson completion rate (${a.activeLearners30d} active learners in 30 days).'),
                 const SizedBox(height: 8),
-                const Text('• Physics and Mathematics question bank activity up 34% this month.'),
+                Text('• Average mastery ${a.averageMasteryPercent.toStringAsFixed(1)}% • Average streak ${a.averageStreakDays.toStringAsFixed(1)} days${a.countryCode != null ? ' • ${a.countryCode}' : ''}.'),
                 const SizedBox(height: 8),
-                const Text('• Over 4,200 national mock exam sessions evaluated via Mock Intelligence engine.'),
-              ],
-            ),
+                Text('• ${a.masteryDistribution.mastered} learners mastered (≥90%), ${a.masteryDistribution.proficient} proficient, ${a.atRiskCount} at risk.'),
+                if (a.subjectMastery.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text('Top subject: ${a.subjectMastery.first.subjectName} at ${a.subjectMastery.first.averageMasteryPercent.toStringAsFixed(1)}% average mastery.'),
+                ],
+                if (a.atRiskLearners.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Text('At-risk learners', style: TextStyle(fontWeight: FontWeight.bold)),
+                  for (final r in a.atRiskLearners.take(5)) Text('• ${r.fullName} (${r.countryCode ?? ''}) — ${r.riskReason}, mastery ${r.masteryPercent.toStringAsFixed(1)}%'),
+                ],
+              ])),
+            ]),
           ),
         ],
       ),

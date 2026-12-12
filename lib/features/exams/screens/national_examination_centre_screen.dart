@@ -64,21 +64,21 @@ class _NationalExaminationCentreScreenState
                       icon: Icons.insights_outlined,
                       variant: AppButtonVariant.outlined,
                       size: AppButtonSize.md,
-                      onPressed: () => context.go(AppRoutes.mockIntelligence),
+                      onPressed: () => context.push(AppRoutes.mockIntelligence),
                     ),
                     AppButton(
                       label: 'Question Bank',
                       icon: Icons.quiz_outlined,
                       variant: AppButtonVariant.outlined,
                       size: AppButtonSize.md,
-                      onPressed: () => context.go(AppRoutes.examBank),
+                      onPressed: () => context.push(AppRoutes.examBank),
                     ),
                     AppButton(
                       key: const Key('upload-mock-exam-btn'),
                       label: 'Upload Mock Exam',
                       icon: Icons.cloud_upload_outlined,
                       size: AppButtonSize.md,
-                      onPressed: () => context.go(AppRoutes.examUpload),
+                      onPressed: () => context.push(AppRoutes.examUpload),
                     ),
                   ],
                 );
@@ -92,8 +92,8 @@ class _NationalExaminationCentreScreenState
                           selectedCountry.countryCode == 'TZ'
                               ? '🇹🇿'
                               : selectedCountry.countryCode == 'KE'
-                                  ? '🇰🇪'
-                                  : '🇺🇬',
+                              ? '🇰🇪'
+                              : '🇺🇬',
                           style: const TextStyle(fontSize: 28),
                         ),
                         const SizedBox(width: 8),
@@ -132,11 +132,7 @@ class _NationalExaminationCentreScreenState
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    headerInfo,
-                    const SizedBox(height: 16),
-                    actions,
-                  ],
+                  children: [headerInfo, const SizedBox(height: 16), actions],
                 );
               },
             ),
@@ -263,7 +259,8 @@ class _NationalExaminationCentreScreenState
                       Expanded(
                         child: AppTextField(
                           controller: _searchController,
-                          hint: 'Search by subject, examination title, region...',
+                          hint:
+                              'Search by subject, examination title, region...',
                           prefixIcon: Icons.search,
                           onChanged: (val) {
                             ref
@@ -279,9 +276,7 @@ class _NationalExaminationCentreScreenState
                           tooltip: 'Clear search',
                           onPressed: () {
                             _searchController.clear();
-                            ref
-                                .read(examFilterProvider.notifier)
-                                .setSearch('');
+                            ref.read(examFilterProvider.notifier).setSearch('');
                           },
                         ),
                     ],
@@ -293,13 +288,25 @@ class _NationalExaminationCentreScreenState
                     children: [
                       _buildTierChip('all', 'All Tiers', filter.tier == null),
                       _buildTierChip(
-                          'national', 'Official National', filter.tier == 'national'),
+                        'national',
+                        'Official National',
+                        filter.tier == 'national',
+                      ),
                       _buildTierChip(
-                          'regional', 'Regional Mocks', filter.tier == 'regional'),
+                        'regional',
+                        'Regional Mocks',
+                        filter.tier == 'regional',
+                      ),
                       _buildTierChip(
-                          'district', 'District Mocks', filter.tier == 'district'),
+                        'district',
+                        'District Mocks',
+                        filter.tier == 'district',
+                      ),
                       _buildTierChip(
-                          'school', 'School Mocks', filter.tier == 'school'),
+                        'school',
+                        'School Mocks',
+                        filter.tier == 'school',
+                      ),
                     ],
                   ),
                 ],
@@ -326,8 +333,7 @@ class _NationalExaminationCentreScreenState
                 title: 'Unable to Load Papers',
                 message: err.toString(),
                 actionLabel: 'Retry',
-                onAction: () =>
-                    ref.refresh(filteredExaminationPapersProvider),
+                onAction: () => ref.refresh(filteredExaminationPapersProvider),
               ),
               data: (papers) {
                 if (papers.isEmpty) {
@@ -377,9 +383,9 @@ class _NationalExaminationCentreScreenState
       label: Text(label),
       selected: isSelected,
       onSelected: (_) {
-        ref.read(examFilterProvider.notifier).setTier(
-              tierKey == 'all' ? null : tierKey,
-            );
+        ref
+            .read(examFilterProvider.notifier)
+            .setTier(tierKey == 'all' ? null : tierKey);
       },
     );
   }
@@ -396,8 +402,8 @@ class _ExaminationPaperCard extends StatelessWidget {
     final tierVariant = isNational
         ? AppBadgeVariant.primary
         : paper.tier == 'regional'
-            ? AppBadgeVariant.success
-            : AppBadgeVariant.neutral;
+        ? AppBadgeVariant.success
+        : AppBadgeVariant.neutral;
 
     final locationSubtitle = [
       if (paper.region != null && paper.region!.isNotEmpty) paper.region,
@@ -474,8 +480,11 @@ class _ExaminationPaperCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.timer_outlined,
-                      size: 16, color: LearnTzColors.textSecondary),
+                  const Icon(
+                    Icons.timer_outlined,
+                    size: 16,
+                    color: LearnTzColors.textSecondary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     '${paper.durationMinutes} min',
@@ -485,8 +494,11 @@ class _ExaminationPaperCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Icon(Icons.grade_outlined,
-                      size: 16, color: LearnTzColors.textSecondary),
+                  const Icon(
+                    Icons.grade_outlined,
+                    size: 16,
+                    color: LearnTzColors.textSecondary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     '${paper.totalMarks.toInt()} Marks',

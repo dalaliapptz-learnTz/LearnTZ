@@ -43,6 +43,7 @@ import '../../features/exams/screens/national_examination_centre_screen.dart';
 import '../../features/exams/screens/timed_examination_runner_screen.dart';
 import '../../features/help/help_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/learners/learner_providers.dart';
 import '../../features/learners/learner_screens.dart';
 import '../../features/learners/providers/learner_auth_providers.dart';
 import '../../features/learners/screens/child_device_management_screen.dart';
@@ -60,11 +61,16 @@ import '../../features/onboarding/screens/onboarding_confirm_screen.dart';
 import '../../features/onboarding/screens/onboarding_country_screen.dart';
 import '../../features/onboarding/screens/onboarding_otp_screen.dart';
 import '../../features/onboarding/screens/onboarding_register_screen.dart';
+import '../../features/progression/screens/parent_progression_notifications_screen.dart';
 import '../../features/social/screens/community_feed_screen.dart';
 import '../../features/social/screens/communities_hub_screen.dart';
+import '../../features/social/screens/saved_posts_screen.dart';
 import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
+import '../../features/social/screens/contact_matching_screen.dart';
 import '../../features/social/screens/learner_social_profile_screen.dart';
+import '../../features/social/screens/people_you_may_know_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
+import '../../features/social/screens/blocked_muted_learners_screen.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
 
@@ -92,6 +98,8 @@ abstract final class AppRoutes {
   static const subscriptions = '/account/subscriptions';
   static const planSelection = '/account/plans';
   static const parentDashboard = '/account/parent-dashboard';
+  static const parentProgressionNotifications =
+      '/account/progression-notifications';
   static const curriculumExplorer = '/curriculum/explorer';
   static const learn = '/learn';
   static const revisionCentre = '/learn/revision';
@@ -119,6 +127,7 @@ abstract final class AppRoutes {
   static const adminSupport = '/admin/support';
   static const adminSecurity = '/admin/security';
   static const adminAuditLogs = '/admin/audit-logs';
+  static const adminProgression = '/admin/progression';
   static const adminSettings = '/admin/settings';
   static const curriculumAdmin = '/admin/curriculum';
   static const examCentre = '/exams/centre';
@@ -137,7 +146,11 @@ abstract final class AppRoutes {
   static const communities = '/social/communities';
   static const communityFeed = '/social/feed';
   static const notifications = '/social/notifications';
+  static const peopleYouMayKnow = '/social/people';
+  static const contactMatching = '/social/contact-matching';
+  static const blockedMuted = '/social/blocked-muted';
   static const socialProfile = '/social/profile';
+  static const socialSaved = '/social/saved';
   static String socialProfileFor(String learnerId) =>
       '/social/profile?learnerId=$learnerId';
   static String learnerProfile(String learnerId) =>
@@ -170,6 +183,9 @@ final _routerAuthListenerProvider = Provider<_RouterAuthListener>((ref) {
     listener.refresh();
   });
   ref.listen(activeLearnerSessionProvider, (previous, next) {
+    listener.refresh();
+  });
+  ref.listen(activeLearnerProvider, (previous, next) {
     listener.refresh();
   });
   ref.listen(adminSessionMfaVerifiedProvider, (previous, next) {
@@ -213,9 +229,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (isChildMode && !isSignedIn) {
+        // Phase 4: session learners may use own-data social surfaces
+        // (feed, communities, discovery, challenges, own notifications) —
+        // the RPCs authorize the session server-side; parent-only surfaces
+        // stay blocked below.
         if (isSocialRoute &&
             path != AppRoutes.socialProfile &&
-            path != AppRoutes.communityFeed) {
+            path != AppRoutes.communityFeed &&
+            path != AppRoutes.socialSaved &&
+            path != AppRoutes.communities &&
+            path != AppRoutes.challenges &&
+            path != AppRoutes.peopleYouMayKnow &&
+            path != AppRoutes.notifications &&
+            path != AppRoutes.blockedMuted) {
           return AppRoutes.learnerDashboard;
         }
         final isParentAdminRoute =
@@ -328,6 +354,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: AppRoutes.signIn,
           queryParameters: {'next': path},
         ).toString();
+      }
+
+      // Learner-scoped social surfaces authorize against a learner
+      // identity, not the parent auth session. A signed-in parent with no
+      // active learner landing here (e.g. a deep link or refresh) would see
+      // the dead-end "select an active learner" gate; send them to the
+      // parent dashboard, where the per-learner Community buttons activate
+      // a learner first. Contact matching is parent-scoped, and a profile
+      // deep link naming a learner is viewable as a public profile.
+      final hasActiveLearner =
+          ref.read(activeLearnerProvider) != null ||
+          learnerSession.asData?.value != null;
+      final isProfileDeepLink =
+          path == AppRoutes.socialProfile &&
+          (state.uri.queryParameters['learnerId']?.isNotEmpty ?? false);
+      if (isSocialRoute &&
+          isSignedIn &&
+          !isChildMode &&
+          !learnerSession.isLoading &&
+          !hasActiveLearner &&
+          path != AppRoutes.contactMatching &&
+          !isProfileDeepLink) {
+        return AppRoutes.parentDashboard;
       }
 
       final isAuthenticationRoute = {
@@ -466,6 +515,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ParentDashboardScreen(),
           ),
           GoRoute(
+            path: AppRoutes.parentProgressionNotifications,
+            builder: (context, state) =>
+                const ParentProgressionNotificationsScreen(),
+          ),
+          GoRoute(
             path: AppRoutes.curriculumExplorer,
             builder: (context, state) => const CurriculumExplorerScreen(),
           ),
@@ -590,6 +644,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: AppRoutes.adminProgression,
+            builder: (context, state) => const SuperAdminControlCentreScreen(
+              initialModule: 'progression',
+            ),
+          ),
+          GoRoute(
             path: AppRoutes.adminSettings,
             builder: (context, state) =>
                 const SuperAdminControlCentreScreen(initialModule: 'security'),
@@ -610,7 +670,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.communityFeed,
-            builder: (context, state) => const CommunityFeedScreen(),
+            builder: (context, state) => CommunityFeedScreen(
+              communityId: state.uri.queryParameters['communityId'],
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.socialSaved,
+            builder: (context, state) => const SavedPostsScreen(),
           ),
           GoRoute(
             path: AppRoutes.communities,
@@ -621,8 +687,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ChallengesAndLeaderboardScreen(),
           ),
           GoRoute(
+            path: AppRoutes.peopleYouMayKnow,
+            builder: (context, state) => const PeopleYouMayKnowScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.contactMatching,
+            builder: (context, state) => const ContactMatchingScreen(),
+          ),
+          GoRoute(
             path: AppRoutes.notifications,
             builder: (context, state) => const NotificationsCenterScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.blockedMuted,
+            builder: (context, state) => const BlockedMutedLearnersScreen(),
           ),
           GoRoute(
             path: '/account/learners/:learnerId',

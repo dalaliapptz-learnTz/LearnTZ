@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
 import '../exam_models.dart';
 import '../exam_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class ExamQuestionReviewCockpitScreen extends ConsumerStatefulWidget {
   const ExamQuestionReviewCockpitScreen({super.key});
@@ -89,7 +89,10 @@ class _ExamQuestionReviewCockpitScreenState
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go(AppRoutes.examBank),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: AppRoutes.examBank,
+                  ),
                   tooltip: 'Back to Question Bank',
                 ),
                 const SizedBox(width: 8),
@@ -230,7 +233,8 @@ class _ExamQuestionReviewCockpitScreenState
                   AppTextField(
                     controller: _notesController,
                     label: 'Audit Notes',
-                    hint: 'E.g. Verified against NECTA Form 4 Physics syllabus 2024...',
+                    hint:
+                        'E.g. Verified against NECTA Form 4 Physics syllabus 2024...',
                     maxLines: 2,
                   ),
                 ],
@@ -331,8 +335,8 @@ class _ExamQuestionReviewCockpitScreenState
                       variant: q.isApproved
                           ? AppBadgeVariant.success
                           : q.isVerified
-                              ? AppBadgeVariant.info
-                              : AppBadgeVariant.warning,
+                          ? AppBadgeVariant.info
+                          : AppBadgeVariant.warning,
                     ),
                     AppBadge(
                       label: 'BLOOM: ${q.bloomLevel.toUpperCase()}',
@@ -395,10 +399,12 @@ class _ExamQuestionReviewCockpitScreenState
                     ),
                   ),
                   const SizedBox(height: 6),
-                  ...q.rubricGuide.map((step) => Text(
-                        '• Step ${step.step} (${step.marksAwarded}m): ${step.description}',
-                        style: LearnTzTypography.caption,
-                      )),
+                  ...q.rubricGuide.map(
+                    (step) => Text(
+                      '• Step ${step.step} (${step.marksAwarded}m): ${step.description}',
+                      style: LearnTzTypography.caption,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -417,10 +423,8 @@ class _ExamQuestionReviewCockpitScreenState
                 variant: AppButtonVariant.secondary,
                 size: AppButtonSize.sm,
                 isLoading: _isSubmitting,
-                onPressed: () => _handleDecision(
-                  questionId: q.id,
-                  decision: 'verified',
-                ),
+                onPressed: () =>
+                    _handleDecision(questionId: q.id, decision: 'verified'),
               ),
               AppButton(
                 label: '2. Approve & Publish',
@@ -428,10 +432,8 @@ class _ExamQuestionReviewCockpitScreenState
                 variant: AppButtonVariant.primary,
                 size: AppButtonSize.sm,
                 isLoading: _isSubmitting,
-                onPressed: () => _handleDecision(
-                  questionId: q.id,
-                  decision: 'approved',
-                ),
+                onPressed: () =>
+                    _handleDecision(questionId: q.id, decision: 'approved'),
               ),
               AppButton(
                 label: 'Request Changes',

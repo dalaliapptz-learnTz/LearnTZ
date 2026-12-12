@@ -27,6 +27,17 @@ environment:
 # dependencies can be manually updated by changing the version numbers below to
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
+# LearnTZ Phase 8 (Android release build recovery): video_thumbnail 0.5.6 is
+# the latest pub.dev release, but its android/build.gradle cannot be
+# evaluated by Gradle 9.5 / AGP 9.1.1 (removed jcenter(), dead AGP 4.1.0
+# buildscript). The vendored copy under third_party/ is byte-identical to
+# upstream except for a modernized android/build.gradle; Dart API and
+# native sources are unchanged. Remove this override when upstream ships a
+# Gradle-9-compatible release. See third_party/video_thumbnail/README_LEARNTZ.md.
+dependency_overrides:
+  video_thumbnail:
+    path: third_party/video_thumbnail
+
 dependencies:
   flutter:
     sdk: flutter
@@ -38,6 +49,7 @@ dependencies:
   supabase_flutter: ^2.18.3
   http: ^1.6.0
   flutter_secure_storage: ^9.2.4
+  image_picker: ^1.2.0
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2
@@ -47,6 +59,9 @@ dependencies:
 
   cupertino_ui: any
   material_ui: any
+  video_player: ^2.14.1
+  video_thumbnail: ^0.5.6
+  web: ^1.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -57,6 +72,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  image_picker_platform_interface: ^2.11.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

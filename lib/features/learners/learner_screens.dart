@@ -14,7 +14,9 @@ import '../billing/widgets/entitlement_widgets.dart';
 import 'learner_models.dart';
 import 'learner_providers.dart';
 import '../gamification/gamification_providers.dart';
-import '../gamification/widgets/gamification_widgets.dart';
+import '../social/widgets/social_achievement_widgets.dart';
+import '../social/widgets/social_curriculum_widgets.dart';
+import '../progression/widgets/learner_progression_card.dart';
 import 'learner_repository.dart';
 
 class LearnerFormScreen extends ConsumerWidget {
@@ -660,7 +662,7 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                     onPressed: _isSaving ? null : _save,
                   ),
                   TextButton(
-                    onPressed: () => context.go(AppRoutes.account),
+                    onPressed: () => context.push(AppRoutes.account),
                     child: Text(l10n.cancelAction),
                   ),
                 ],
@@ -897,12 +899,12 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
                     tooltip: 'Academic Identity & Social',
                     icon: const Icon(Icons.badge_outlined),
                     onPressed: () =>
-                        context.go(AppRoutes.socialProfileFor(learner.id)),
+                        context.push(AppRoutes.socialProfileFor(learner.id)),
                   ),
                   IconButton(
                     tooltip: l10n.editLearnerAction,
                     onPressed: isActive
-                        ? () => context.go(AppRoutes.editLearner(learner.id))
+                        ? () => context.push(AppRoutes.editLearner(learner.id))
                         : null,
                     icon: const Icon(Icons.edit_outlined),
                   ),
@@ -973,8 +975,18 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              // DS3 owner learning context (country/system/curriculum/
+              // level/grade/school from the authorized learner + catalog).
+              SocialCurriculumSection(learner: learner, catalog: catalog),
+              const SizedBox(height: 20),
+              LearnerProgressionCard(learner: learner, catalog: catalog),
+              const SizedBox(height: 20),
+              // DS3 achievements showcase (earned/in-progress stars &
+              // badges only — locked items never surface here). Same
+              // parent-gated overview provider as before; the legacy
+              // ProfileAchievementsView is retained for other surfaces.
               if (overview != null) ...[
-                ProfileAchievementsView(overview: overview),
+                SocialAchievementsShowcase(overview: overview),
                 const SizedBox(height: 20),
               ],
               _GuardianInvitationsSection(
@@ -1257,23 +1269,26 @@ class _GuardianInvitationsSection extends ConsumerWidget {
     // resolved state so parents are not sent into a guaranteed RPC denial.
     final entitlements =
         ref.watch(parentEntitlementsProvider).asData?.value ??
-            ref.watch(learnerEntitlementProvider).asData?.value;
+        ref.watch(learnerEntitlementProvider).asData?.value;
     final limits = entitlements?.limits;
     final canInviteAdult =
-        isActive && entitlements != null && limits != null && limits.canInviteAdult;
+        isActive &&
+        entitlements != null &&
+        limits != null &&
+        limits.canInviteAdult;
     final isFamily = entitlements?.isFamily ?? false;
     final adultLimitMessage = entitlements == null || limits == null
         ? null
         : !isFamily
-            ? l10n.familyAdultsLimitMessage(
-                limits.maxAdditionalAdults > 0 ? limits.maxAdditionalAdults : 2,
-              )
-            : !limits.canInviteAdult
-                ? l10n.familyAdultsAtLimitMessage(
-                    limits.maxAdditionalAdults,
-                    limits.currentAdditionalAdults,
-                  )
-                : null;
+        ? l10n.familyAdultsLimitMessage(
+            limits.maxAdditionalAdults > 0 ? limits.maxAdditionalAdults : 2,
+          )
+        : !limits.canInviteAdult
+        ? l10n.familyAdultsAtLimitMessage(
+            limits.maxAdditionalAdults,
+            limits.currentAdditionalAdults,
+          )
+        : null;
 
     return AppCard(
       child: Column(

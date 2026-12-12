@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'social_models.dart';
@@ -75,6 +78,287 @@ final socialFeedProvider =
       );
     });
 
+/// Phase 3 feed cache: per-learner secure-storage snapshot of the first
+/// feed page. Cache is a convenience only — server revalidates visibility
+/// on every fetch; refetch replaces the snapshot wholesale (revocation-safe).
+abstract interface class SocialFeedCacheStore {
+  Future<SocialFeedPage?> load(String learnerId, String scope);
+  Future<void> save(String learnerId, String scope, SocialFeedPage page);
+  Future<void> clear(String learnerId, String scope);
+}
+
+class SecureSocialFeedCacheStore implements SocialFeedCacheStore {
+  final FlutterSecureStorage _storage;
+
+  SecureSocialFeedCacheStore([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static String _key(String learnerId, String scope) =>
+      'learntz_social_feed_${learnerId}_$scope';
+
+  @override
+  Future<SocialFeedPage?> load(String learnerId, String scope) async {
+    try {
+      final raw = await _storage.read(key: _key(learnerId, scope));
+      if (raw == null) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return SocialFeedPage.fromJson(Map<String, dynamic>.from(decoded));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> save(String learnerId, String scope, SocialFeedPage page) async {
+    await _storage.write(
+      key: _key(learnerId, scope),
+      value: jsonEncode(page.toJson()),
+    );
+  }
+
+  @override
+  Future<void> clear(String learnerId, String scope) async {
+    await _storage.delete(key: _key(learnerId, scope));
+  }
+}
+
+final socialFeedCacheStoreProvider = Provider<SocialFeedCacheStore>((ref) {
+  return SecureSocialFeedCacheStore();
+});
+
+typedef SocialFeedArgs = ({
+  String viewerId,
+  String scope,
+  String? postType,
+  String? subjectId,
+  String? communityId,
+  String? sessionToken,
+  String? authorKind,
+  bool includeDemo,
+});
+
+class SocialFeedState {
+  final List<SocialPost> posts;
+  final bool hasMore;
+  final SocialFeedCursor? nextCursor;
+  final bool isLoadingMore;
+  final Object? loadMoreError;
+
+  const SocialFeedState({
+    this.posts = const [],
+    this.hasMore = false,
+    this.nextCursor,
+    this.isLoadingMore = false,
+    this.loadMoreError,
+  });
+
+  SocialFeedState copyWith({
+    List<SocialPost>? posts,
+    bool? hasMore,
+    SocialFeedCursor? nextCursor,
+    bool clearCursor = false,
+    bool? isLoadingMore,
+    Object? loadMoreError,
+    bool clearLoadMoreError = false,
+  }) {
+    return SocialFeedState(
+      posts: posts ?? this.posts,
+      hasMore: hasMore ?? this.hasMore,
+      nextCursor: clearCursor ? null : (nextCursor ?? this.nextCursor),
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      loadMoreError: clearLoadMoreError
+          ? null
+          : (loadMoreError ?? this.loadMoreError),
+    );
+  }
+}
+
+class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
+  static const _pageSize = 20;
+
+  final SocialFeedArgs arg;
+
+  SocialFeedNotifier(this.arg);
+
+  SocialRepository get _repo => ref.read(socialRepositoryProvider);
+  SocialFeedCacheStore get _cache => ref.read(socialFeedCacheStoreProvider);
+
+  @override
+  Future<SocialFeedState> build() async {
+    final page = await _fetch(cursor: null);
+    await _cache.save(arg.viewerId, _cacheScope(arg), page);
+    return _stateFrom(page);
+  }
+
+  String _cacheScope(SocialFeedArgs arg) =>
+      arg.communityId == null ? arg.scope : '${arg.scope}:${arg.communityId}';
+
+  Future<SocialFeedPage> _fetch({required SocialFeedCursor? cursor}) {
+    return _repo.getSocialFeedPage(
+      viewerLearnerId: arg.viewerId,
+      scope: arg.scope,
+      postType: arg.postType,
+      subjectId: arg.subjectId,
+      communityId: arg.communityId,
+      cursor: cursor,
+      limit: _pageSize,
+      sessionToken: arg.sessionToken,
+      authorKind: arg.authorKind,
+      includeDemo: arg.includeDemo,
+    );
+  }
+
+  SocialFeedState _stateFrom(SocialFeedPage page) => SocialFeedState(
+    posts: page.posts,
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+  );
+
+  /// Pull-to-refresh: refetch head; server response replaces cached posts
+  /// wholesale, evicting anything no longer visible (revocation-safe).
+  Future<void> refresh() async {
+    final page = await _fetch(cursor: null);
+    await _cache.save(arg.viewerId, _cacheScope(arg), page);
+    state = AsyncData(_stateFrom(page));
+  }
+
+  Future<void> loadMore() async {
+    final current = state.asData?.value;
+    if (current == null || current.isLoadingMore || !current.hasMore) return;
+    final cursor = current.nextCursor;
+    if (cursor == null) return;
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+    try {
+      final page = await _fetch(cursor: cursor);
+      final seen = current.posts.map((p) => p.id).toSet();
+      final merged = [
+        ...current.posts,
+        ...page.posts.where((p) => !seen.contains(p.id)),
+      ];
+      state = AsyncData(
+        current.copyWith(
+          posts: merged,
+          hasMore: page.hasMore,
+          nextCursor: page.nextCursor,
+          clearCursor: page.nextCursor == null,
+          isLoadingMore: false,
+          clearLoadMoreError: true,
+        ),
+      );
+    } catch (e) {
+      state = AsyncData(
+        current.copyWith(isLoadingMore: false, loadMoreError: e),
+      );
+    }
+  }
+
+  /// Removes posts by [authorLearnerId] locally after block/mute; the
+  /// server response remains authoritative on next refresh.
+  void removeAuthorPosts(String authorLearnerId) {
+    final current = state.asData?.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        posts: current.posts
+            .where((p) => p.authorLearnerId != authorLearnerId)
+            .toList(),
+      ),
+    );
+  }
+
+  /// Replaces one post in-place (optimistic reactions/saves/shares).
+  void replacePost(SocialPost updated) {
+    final current = state.asData?.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        posts: [
+          for (final p in current.posts) p.id == updated.id ? updated : p,
+        ],
+      ),
+    );
+  }
+
+  /// Optimistic reaction toggle: returns a revert closure (the ORIGINAL
+  /// [SocialPost] to restore on failure), or null when post not found.
+  SocialPost? applyOptimisticReaction(String postId, String reactionType) {
+    final current = state.asData?.value;
+    SocialPost? original;
+    if (current == null) return null;
+    final updated = [
+      for (final p in current.posts)
+        if (p.id == postId) ...[
+          () {
+            original = p;
+            final same = p.viewerReactionType == reactionType;
+            return p.copyWith(
+              likesCount: same
+                  ? p.likesCount - 1
+                  : p.likesCount + (p.viewerHasReacted ? 0 : 1),
+              viewerHasReacted: !same,
+              viewerReactionType: same ? null : reactionType,
+            );
+          }(),
+        ] else
+          p,
+    ];
+    state = AsyncData(current.copyWith(posts: updated));
+    return original;
+  }
+
+  /// Changes scope/filter: resets cursor and refetches from the head.
+  Future<void> refetch() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final page = await _fetch(cursor: null);
+      await _cache.save(arg.viewerId, _cacheScope(arg), page);
+      return _stateFrom(page);
+    });
+  }
+}
+
+final socialFeedV2Provider =
+    AsyncNotifierProvider.family<
+      SocialFeedNotifier,
+      SocialFeedState,
+      SocialFeedArgs
+    >((arg) => SocialFeedNotifier(arg));
+
+/// Saved (bookmarked) posts for the learner, newest first.
+final savedPostsProvider = FutureProvider.autoDispose
+    .family<List<SocialPost>, SocialFeedArgs>((ref, args) async {
+      final repo = ref.read(socialRepositoryProvider);
+      return repo.getSavedPosts(
+        learnerId: args.viewerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final blockedLearnersProvider =
+    FutureProvider.family<
+      List<RelationshipSummary>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getBlockedLearners(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final mutedLearnersProvider =
+    FutureProvider.family<
+      List<RelationshipSummary>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getMutedLearners(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
 final postCommentsProvider =
     FutureProvider.family<
       List<PostComment>,
@@ -140,36 +424,94 @@ final channelMessagesProvider =
     });
 
 final activeChallengesProvider =
-    FutureProvider.family<List<AcademicChallenge>, String>((
-      ref,
-      learnerId,
-    ) async {
-      final repo = ref.watch(socialRepositoryProvider);
-      return repo.getActiveChallenges(learnerId);
-    });
-
-final communityLeaderboardProvider =
     FutureProvider.family<
-      List<LeaderboardEntry>,
-      ({String scope, String scopeId, int limit})
+      List<AcademicChallenge>,
+      ({String learnerId, String? sessionToken})
     >((ref, args) async {
       final repo = ref.watch(socialRepositoryProvider);
+      return repo.getActiveChallenges(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+typedef LeaderboardArgs = ({
+  String viewerLearnerId,
+  String scope,
+  String? scopeId,
+  int limit,
+  String? sessionToken,
+  String? subjectId,
+  String? challengeId,
+});
+
+final communityLeaderboardProvider =
+    FutureProvider.family<List<LeaderboardEntry>, LeaderboardArgs>((
+      ref,
+      args,
+    ) async {
+      final repo = ref.watch(socialRepositoryProvider);
       return repo.getLeaderboard(
+        viewerLearnerId: args.viewerLearnerId,
         scope: args.scope,
         scopeId: args.scopeId,
         limit: args.limit,
+        sessionToken: args.sessionToken,
+        subjectId: args.subjectId,
+        challengeId: args.challengeId,
       );
     });
 
 final learnerNotificationsProvider =
     FutureProvider.family<
       List<SocialNotification>,
-      ({String learnerId, bool unreadOnly})
+      ({String learnerId, bool unreadOnly, String? sessionToken})
     >((ref, args) async {
       final repo = ref.watch(socialRepositoryProvider);
       return repo.getNotifications(
         learnerId: args.learnerId,
         unreadOnly: args.unreadOnly,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+// ----------------------------------------------------------------------------
+// Phase 4: notification preferences, unread count, own membership requests.
+// ----------------------------------------------------------------------------
+
+final socialNotificationPreferencesProvider =
+    FutureProvider.family<
+      SocialNotificationPreferences,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getNotificationPreferences(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final unreadNotificationCountProvider =
+    FutureProvider.family<int, ({String learnerId, String? sessionToken})>((
+      ref,
+      args,
+    ) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getUnreadNotificationCount(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final myMembershipRequestsProvider =
+    FutureProvider.family<
+      List<MyMembershipRequest>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getMyMembershipRequests(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
       );
     });
 
@@ -180,4 +522,188 @@ final moderationQueueProvider =
     ) async {
       final repo = ref.watch(socialRepositoryProvider);
       return repo.getModerationQueue(status: status);
+    });
+
+// ----------------------------------------------------------------------------
+// Phase 1: Discovery & connection lifecycle
+// ----------------------------------------------------------------------------
+
+final socialDiscoveryPreferencesProvider =
+    FutureProvider.family<
+      SocialDiscoveryPreferences,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getDiscoveryPreferences(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final peopleYouMayKnowProvider =
+    FutureProvider.family<
+      List<SuggestedLearner>,
+      ({String viewerId, String? sessionToken, int limit})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getPeopleYouMayKnow(
+        viewerLearnerId: args.viewerId,
+        sessionToken: args.sessionToken,
+        limit: args.limit,
+      );
+    });
+
+final pendingConnectionRequestsProvider =
+    FutureProvider.family<
+      List<SocialConnectionRequest>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getPendingConnectionRequests(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final sentConnectionRequestsProvider =
+    FutureProvider.family<
+      List<SocialConnectionRequest>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getSentConnectionRequests(
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+// ----------------------------------------------------------------------------
+// Phase 1.1: configurable administrative geography (never any GPS data).
+// Levels/areas come from the DB per-country; nothing is hardcoded client-side.
+// ----------------------------------------------------------------------------
+
+final administrativeAreaLevelsProvider =
+    FutureProvider.family<List<AdministrativeAreaLevel>, String>((
+      ref,
+      countryCode,
+    ) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getAdministrativeAreaLevels(countryCode);
+    });
+
+/// The learner's saved area assignments (incl. ancestors), used to preload
+/// the picker dropdowns. Pass the learner's session token for session-based
+/// (read-only) learners; parents pass null and rely on their auth session.
+final learnerAdministrativeAssignmentsProvider =
+    FutureProvider.family<
+      List<LearnerAdministrativeAssignment>,
+      ({String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getLearnerAdministrativeAssignments(
+        args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final administrativeAreasProvider =
+    FutureProvider.family<
+      List<AdministrativeArea>,
+      ({String countryCode, String? levelCode, String? parentId})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getAdministrativeAreas(
+        countryCode: args.countryCode,
+        levelCode: args.levelCode,
+        parentId: args.parentId,
+      );
+    });
+
+// ----------------------------------------------------------------------------
+// Phase 1.1 Task C: parent-only contact matching.
+// These providers are only meaningful under a real parent auth session
+// (auth.uid()); the RPCs reject learner session tokens server-side. The UI
+// checks `activeSocialLearnerIdentityProvider.isSessionBased` before showing
+// any contact-matching surface to a learner-session user.
+// ----------------------------------------------------------------------------
+
+final contactMatchingConsentProvider =
+    FutureProvider.autoDispose<ContactMatchingConsent>((ref) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getMyContactMatchingConsent();
+    });
+
+final contactMatchSuggestionsProvider =
+    FutureProvider.autoDispose<List<ContactMatchSuggestion>>((ref) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getContactMatchSuggestions();
+    });
+
+// ----------------------------------------------------------------------------
+// Phase 2: Community governance and safety.
+// Governance providers are manager-scoped server-side (can_manage_community);
+// the UI additionally gates on Community.canManage and parent-managed mode.
+// ----------------------------------------------------------------------------
+
+final communityRulesProvider =
+    FutureProvider.family<
+      List<CommunityRule>,
+      ({String communityId, String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getCommunityRules(
+        communityId: args.communityId,
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final communityMembersProvider =
+    FutureProvider.family<
+      List<CommunityMember>,
+      ({String communityId, String learnerId, String? sessionToken})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getCommunityMembers(
+        communityId: args.communityId,
+        learnerId: args.learnerId,
+        sessionToken: args.sessionToken,
+      );
+    });
+
+final communityMembershipRequestsProvider =
+    FutureProvider.family<
+      List<MembershipRequestItem>,
+      ({String communityId, String learnerId, String status})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getCommunityMembershipRequests(
+        communityId: args.communityId,
+        learnerId: args.learnerId,
+        status: args.status,
+      );
+    });
+
+final communityGovernanceObligationsProvider =
+    FutureProvider.family<
+      GovernanceObligations,
+      ({String communityId, String learnerId})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getCommunityGovernanceObligations(
+        communityId: args.communityId,
+        learnerId: args.learnerId,
+      );
+    });
+
+final communityGovernanceAuditLogProvider =
+    FutureProvider.family<
+      List<GovernanceAuditEntry>,
+      ({String communityId, String learnerId})
+    >((ref, args) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getCommunityGovernanceAuditLog(
+        communityId: args.communityId,
+        learnerId: args.learnerId,
+      );
     });

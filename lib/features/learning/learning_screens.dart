@@ -17,6 +17,7 @@ import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
+import '../../core/routing/app_navigator.dart';
 
 class MasteryProgressBar extends StatelessWidget {
   const MasteryProgressBar({required this.summary, super.key});
@@ -265,7 +266,7 @@ class _LearningHubScreenState extends ConsumerState<LearningHubScreen> {
                               onOpenProgress: () =>
                                   _selectTab(_LearnerHubTab.profile),
                               onOpenSaved: () =>
-                                  context.go(AppRoutes.resourceLibrary),
+                                  context.push(AppRoutes.resourceLibrary),
                             );
                           case _LearnerHubTab.subjects:
                             return _LearnerSubjectsTab(
@@ -648,6 +649,86 @@ class _LearnerHubBottomNav extends StatelessWidget {
   }
 }
 
+class _LearnerHomeProgressionSections extends ConsumerWidget {
+  const _LearnerHomeProgressionSections({
+    required this.learnerId,
+    required this.dashboardSubjects,
+  });
+  final String learnerId;
+  final List<ParentSubjectOverview> dashboardSubjects;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recs = ref.watch(learnerRecommendationsProvider(learnerId)).asData?.value ?? const <LearnerRecommendation>[];
+    final mastery = ref.watch(learnerMasteryReportProvider(learnerId)).asData?.value;
+    final widgets = <Widget>[];
+    if (mastery != null) {
+      widgets.addAll([
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('My Mastery', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
+              const SizedBox(height: 12),
+              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: mastery.readinessIndex.clamp(0, 100) / 100.0, minHeight: 8, backgroundColor: const Color(0xFFE2E8F0), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF15803D)))),
+              const SizedBox(height: 8),
+              Text('Readiness ${mastery.readinessIndex}% • ${mastery.masteredTopics} mastered, ${mastery.proficientTopics} proficient, ${mastery.inProgressTopics} in progress of ${mastery.totalTopics} topics', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF475569))),
+              const SizedBox(height: 12),
+              for (final s in mastery.subjectsBreakdown.take(6))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(children: [
+                    Row(children: [Expanded(child: Text(s.subjectName, style: const TextStyle(fontWeight: FontWeight.w600))), Text('${s.masteryPercent}%')]),
+                    const SizedBox(height: 4),
+                    ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: s.masteryPercent.clamp(0, 100) / 100.0, minHeight: 5, backgroundColor: const Color(0xFFE2E8F0), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F4C81)))),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    } else if (dashboardSubjects.isNotEmpty) {
+      widgets.addAll([
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Subject Progress', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
+            const SizedBox(height: 12),
+            for (final s in dashboardSubjects.take(6))
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(s.subjectName)), Text('${s.masteryPercent}%')])),
+          ]),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    }
+    if (recs.isNotEmpty) {
+      widgets.add(Text('Recommended for you', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))));
+      widgets.add(const SizedBox(height: 8));
+      for (final rec in recs.take(3)) {
+        widgets.add(Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFBFDBFE))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(rec.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (rec.reason.isNotEmpty) Text(rec.reason, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF475569))),
+            if (rec.lessonId != null) TextButton(onPressed: () => context.push(AppRoutes.lessonReader(rec.lessonId!)), child: Text(rec.lessonTitle ?? 'Start lesson')),
+          ]),
+        ));
+      }
+    }
+    if (widgets.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widgets);
+  }
+}
+
 class _LearnerHomeTab extends StatelessWidget {
   const _LearnerHomeTab({
     required this.learnerId,
@@ -691,6 +772,11 @@ class _LearnerHomeTab extends StatelessWidget {
           ),
           const SizedBox(height: 24),
         ],
+        _LearnerHomeProgressionSections(
+          learnerId: learnerId,
+          dashboardSubjects: dashboard?.subjectsOverview ?? const [],
+        ),
+        const SizedBox(height: 24),
         Text(
           'My Learning',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -977,7 +1063,7 @@ class _ContinueLearningHeroCard extends StatelessWidget {
                 FilledButton.icon(
                   key: const ValueKey('continue-learning-cta'),
                   onPressed: () =>
-                      context.go(AppRoutes.lessonReader(lesson!.lessonId)),
+                      context.push(AppRoutes.lessonReader(lesson!.lessonId)),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF0F4C81),
@@ -1210,7 +1296,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFF15803D),
           tintColor: const Color(0xFFDCFCE7),
           actionLabel: 'Start revision',
-          onTap: () => context.go(AppRoutes.revisionCentre),
+          onTap: () => context.push(AppRoutes.revisionCentre),
         ),
         const SizedBox(height: 12),
         _PracticeActionCard(
@@ -1220,7 +1306,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFF0F4C81),
           tintColor: const Color(0xFFE0F2FE),
           actionLabel: 'Open exams',
-          onTap: () => context.go(AppRoutes.examCentre),
+          onTap: () => context.push(AppRoutes.examCentre),
         ),
         const SizedBox(height: 12),
         _PracticeActionCard(
@@ -1230,7 +1316,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFFB45309),
           tintColor: const Color(0xFFFEF3C7),
           actionLabel: 'View challenges',
-          onTap: () => context.go(AppRoutes.challenges),
+          onTap: () => context.push(AppRoutes.challenges),
         ),
         const SizedBox(height: 20),
         _LearnerRecommendationsSection(learnerId: learnerId),
@@ -1456,7 +1542,7 @@ class _LearnerProfileTab extends ConsumerWidget {
                     Icons.arrow_forward_ios_rounded,
                     size: 16,
                   ),
-                  onTap: () => context.go(AppRoutes.socialProfile),
+                  onTap: () => context.push(AppRoutes.socialProfile),
                 ),
               if (showAdvancedProgress) const Divider(height: 1),
               ListTile(
@@ -1503,7 +1589,7 @@ class _SelectLearnerPrompt extends ConsumerWidget {
                 Text(l10n.noLearnersDescription),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: () => context.go(AppRoutes.addLearner),
+                  onPressed: () => context.push(AppRoutes.addLearner),
                   icon: const Icon(Icons.person_add_alt_1),
                   label: Text(l10n.addLearnerAction),
                 ),
@@ -1742,7 +1828,8 @@ class _SubjectSectionCardState extends State<_SubjectSectionCard> {
                       '${widget.progressByLesson[lesson.id]?.bestQuizScorePercent != null ? ' · ${l10n.bestScoreLabel(widget.progressByLesson[lesson.id]!.bestQuizScorePercent!)}' : ''}',
                     ),
                     trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
-                    onTap: () => context.go(AppRoutes.lessonReader(lesson.id)),
+                    onTap: () =>
+                        context.push(AppRoutes.lessonReader(lesson.id)),
                   ),
                 const SizedBox(height: 8),
               ],
@@ -1885,7 +1972,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
               Text(l10n.selectActiveLearnerTitle),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: () => context.go(AppRoutes.learn),
+                onPressed: () =>
+                    AppNavigator.goBack(context, fallback: AppRoutes.learn),
                 child: Text(l10n.learningHubTitle),
               ),
             ],
@@ -1908,7 +1996,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextButton.icon(
-                    onPressed: () => context.go(AppRoutes.learn),
+                    onPressed: () =>
+                        AppNavigator.goBack(context, fallback: AppRoutes.learn),
                     icon: const Icon(Icons.arrow_back),
                     label: Text(l10n.learningHubTitle),
                   ),
@@ -1981,7 +2070,7 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                               label: Text(l10n.markLessonCompletedAction),
                             ),
                             FilledButton.tonalIcon(
-                              onPressed: () => context.go(
+                              onPressed: () => context.push(
                                 AppRoutes.lessonQuiz(widget.lessonId),
                               ),
                               icon: const Icon(Icons.quiz_outlined),
@@ -2141,7 +2230,7 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
         padding: const EdgeInsets.all(24),
         child: AppCard(
           child: FilledButton(
-            onPressed: () => context.go(AppRoutes.learn),
+            onPressed: () => context.push(AppRoutes.learn),
             child: Text(l10n.learningHubTitle),
           ),
         ),
@@ -2194,7 +2283,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextButton.icon(
-          onPressed: () => context.go(AppRoutes.lessonReader(widget.lessonId)),
+          onPressed: () => AppNavigator.goBack(
+            context,
+            fallback: AppRoutes.lessonReader(widget.lessonId),
+          ),
           icon: const Icon(Icons.arrow_back),
           label: Text(l10n.backToLessonAction),
         ),
@@ -2238,7 +2330,8 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: () => context.go(AppRoutes.learn),
+                  onPressed: () =>
+                      AppNavigator.goBack(context, fallback: AppRoutes.learn),
                   child: Text(l10n.backToLearningHubAction),
                 ),
               ],
@@ -2599,8 +2692,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextButton.icon(
-              onPressed: () =>
-                  context.go(AppRoutes.lessonReader(widget.lessonId)),
+              onPressed: () => AppNavigator.goBack(
+                context,
+                fallback: AppRoutes.lessonReader(widget.lessonId),
+              ),
               icon: const Icon(Icons.arrow_back),
               label: Text(l10n.backToLessonAction),
             ),
@@ -2633,7 +2728,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: () => context.go(AppRoutes.learn),
+                      onPressed: () => AppNavigator.goBack(
+                        context,
+                        fallback: AppRoutes.learn,
+                      ),
                       child: Text(l10n.backToLearningHubAction),
                     ),
                   ],
@@ -3453,7 +3551,7 @@ class _RecommendationCardState extends ConsumerState<_RecommendationCard> {
             const SizedBox(height: 12),
             FilledButton.tonalIcon(
               onPressed: () =>
-                  context.go(AppRoutes.lessonReader(rec.lessonId!)),
+                  context.push(AppRoutes.lessonReader(rec.lessonId!)),
               icon: const Icon(Icons.play_arrow_outlined, size: 18),
               label: Text(l10n.startRecommendedLessonAction),
             ),

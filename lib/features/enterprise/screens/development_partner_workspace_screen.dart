@@ -5,20 +5,17 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
-  const DevelopmentPartnerWorkspaceScreen({
-    required this.orgId,
-    super.key,
-  });
+  const DevelopmentPartnerWorkspaceScreen({required this.orgId, super.key});
 
   final String orgId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detailsAsync = ref.watch(organizationDetailsProvider(orgId));
-    final kpisAsync =
-        ref.watch(developmentPartnerWorkspaceKpisProvider(orgId));
+    final kpisAsync = ref.watch(developmentPartnerWorkspaceKpisProvider(orgId));
 
     return Scaffold(
       backgroundColor: LearnTzColors.background,
@@ -32,7 +29,10 @@ class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -193,7 +193,8 @@ class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
                                   title: 'Digital Engagement / Student',
                                   value:
                                       '${kpis.sdg4Benchmarks['average_study_hours_monthly'] ?? "16.8"} hrs',
-                                  subtitle: 'Average monthly active platform use',
+                                  subtitle:
+                                      'Average monthly active platform use',
                                   icon: Icons.timer_outlined,
                                 ),
                               ],
@@ -228,8 +229,8 @@ class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
                             final item = kpis.interventions[index];
                             final progress =
                                 ((item['completion_pct'] as num?)?.toDouble() ??
-                                        0.0) /
-                                    100.0;
+                                    0.0) /
+                                100.0;
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Column(
@@ -244,25 +245,24 @@ class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
                                           item['name'] as String? ?? 'Program',
                                           style: LearnTzTypography.bodyLarge
                                               .copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                         ),
                                       ),
                                       Text(
                                         '${item['completion_pct'] ?? 0}% completed',
                                         style: LearnTzTypography.bodySmall
                                             .copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF15803D),
-                                        ),
+                                              fontWeight: FontWeight.bold,
+                                              color: const Color(0xFF15803D),
+                                            ),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'Region: ${item['target_region'] ?? "National"} • Beneficiaries: ${item['beneficiaries']} students',
-                                    style:
-                                        LearnTzTypography.bodySmall.copyWith(
+                                    style: LearnTzTypography.bodySmall.copyWith(
                                       color: LearnTzColors.textSecondary,
                                     ),
                                   ),
@@ -294,8 +294,11 @@ class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: LearnTzColors.error, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: LearnTzColors.error,
+                        size: 48,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Failed to load Development Partner workspace: $err',
@@ -309,7 +312,8 @@ class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.md,
                         onPressed: () => ref.invalidate(
-                            developmentPartnerWorkspaceKpisProvider(orgId)),
+                          developmentPartnerWorkspaceKpisProvider(orgId),
+                        ),
                       ),
                     ],
                   ),
@@ -409,10 +413,7 @@ class DevelopmentPartnerWorkspaceScreen extends ConsumerWidget {
                     color: LearnTzColors.textPrimary,
                   ),
                 ),
-                Text(
-                  subtitle,
-                  style: LearnTzTypography.caption,
-                ),
+                Text(subtitle, style: LearnTzTypography.caption),
               ],
             ),
           ),

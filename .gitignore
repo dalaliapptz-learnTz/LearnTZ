@@ -44,6 +44,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
 /android/key.properties
 *.jks
 *.keystore
@@ -52,6 +53,7 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+config/staging.json
 
 .vscode/
 devtools_options.yaml

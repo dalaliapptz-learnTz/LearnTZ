@@ -8,6 +8,7 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/state/app_providers.dart';
 import '../exam_models.dart';
 import '../exam_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class MockIntelligenceDashboardScreen extends ConsumerStatefulWidget {
   const MockIntelligenceDashboardScreen({super.key});
@@ -86,7 +87,10 @@ class _MockIntelligenceDashboardScreenState
                                   icon: Icons.assignment_outlined,
                                   variant: AppButtonVariant.secondary,
                                   size: AppButtonSize.sm,
-                                  onPressed: () => context.go(AppRoutes.examCentre),
+                                  onPressed: () => AppNavigator.goBack(
+                                    context,
+                                    fallback: AppRoutes.examCentre,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -96,7 +100,8 @@ class _MockIntelligenceDashboardScreenState
                                   icon: Icons.auto_stories,
                                   variant: AppButtonVariant.primary,
                                   size: AppButtonSize.sm,
-                                  onPressed: () => context.go(AppRoutes.examBank),
+                                  onPressed: () =>
+                                      context.push(AppRoutes.examBank),
                                 ),
                               ),
                             ],
@@ -150,13 +155,16 @@ class _MockIntelligenceDashboardScreenState
                               label: 'Exam Centre',
                               icon: Icons.assignment_outlined,
                               variant: AppButtonVariant.secondary,
-                              onPressed: () => context.go(AppRoutes.examCentre),
+                              onPressed: () => AppNavigator.goBack(
+                                context,
+                                fallback: AppRoutes.examCentre,
+                              ),
                             ),
                             AppButton(
                               label: 'Question Bank',
                               icon: Icons.auto_stories,
                               variant: AppButtonVariant.primary,
-                              onPressed: () => context.go(AppRoutes.examBank),
+                              onPressed: () => context.push(AppRoutes.examBank),
                             ),
                           ],
                         ),
@@ -165,220 +173,221 @@ class _MockIntelligenceDashboardScreenState
                   },
                 ),
 
-            const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-            // Filter Bar (Year Filter & Stats)
-            AppCard(
-              child: Row(
-                children: [
-                  Text(
-                    'Examination Year:',
-                    style: LearnTzTypography.caption.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: LearnTzColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Wrap(
-                    spacing: 8,
+                // Filter Bar (Year Filter & Stats)
+                AppCard(
+                  child: Row(
                     children: [
-                      _buildYearFilterChip(null, 'All Years'),
-                      _buildYearFilterChip(2026, '2026 (Live)'),
-                      _buildYearFilterChip(2025, '2025'),
-                      _buildYearFilterChip(2024, '2024 (Calibrated)'),
+                      Text(
+                        'Examination Year:',
+                        style: LearnTzTypography.caption.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: LearnTzColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          _buildYearFilterChip(null, 'All Years'),
+                          _buildYearFilterChip(2026, '2026 (Live)'),
+                          _buildYearFilterChip(2025, '2025'),
+                          _buildYearFilterChip(2024, '2024 (Calibrated)'),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Methodology Guideline
-            AppCard(
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: LearnTzColors.accent.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.science_outlined,
-                      color: LearnTzColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Predictive Validity Calibration Engine',
-                          style: LearnTzTypography.h4.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'The Predictive Validity Index evaluates: (1) Jaccard topic set overlap with the real national examination (60% weight), and (2) Bloom taxonomy cognitive difficulty alignment (40% weight).',
-                          style: LearnTzTypography.caption.copyWith(
-                            color: LearnTzColors.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Section 1: Regional Mock Predictive Validity Leaderboard
-            Text(
-              'Regional & District Mock Predictive Leaderboard',
-              style: LearnTzTypography.h3.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Rankings show which regional and district mocks provided the most accurate forecast for the real examination.',
-              style: LearnTzTypography.bodyRegular.copyWith(
-                color: LearnTzColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            leaderboardAsync.when(
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: CircularProgressIndicator(),
                 ),
-              ),
-              error: (err, _) => AppCard(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('Failed to load leaderboard: $err'),
-                  ),
-                ),
-              ),
-              data: (leaderboard) {
-                if (leaderboard == null || leaderboard.rankings.isEmpty) {
-                  return AppCard(
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
+
+                const SizedBox(height: 24),
+
+                // Methodology Guideline
+                AppCard(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: LearnTzColors.accent.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.science_outlined,
+                          color: LearnTzColors.accent,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
-                              Icons.assessment_outlined,
-                              size: 48,
-                              color: LearnTzColors.textSecondary,
-                            ),
-                            const SizedBox(height: 12),
                             Text(
-                              'No calibration models found for this filter.',
-                              style: LearnTzTypography.h4,
+                              'Predictive Validity Calibration Engine',
+                              style: LearnTzTypography.h4.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Select 2024 to inspect vetted regional comparisons.',
-                              style: LearnTzTypography.caption,
+                              'The Predictive Validity Index evaluates: (1) Jaccard topic set overlap with the real national examination (60% weight), and (2) Bloom taxonomy cognitive difficulty alignment (40% weight).',
+                              style: LearnTzTypography.caption.copyWith(
+                                color: LearnTzColors.textSecondary,
+                                height: 1.4,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  );
-                }
-
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: leaderboard.rankings.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final item = leaderboard.rankings[index];
-                    return _buildLeaderboardCard(item);
-                  },
-                );
-              },
-            ),
-
-            const SizedBox(height: 32),
-
-            // Section 2: Historical Topic Frequency & Recurring Concepts
-            Text(
-              'Historical Recurring Topic Frequency & Weighting',
-              style: LearnTzTypography.h3.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Recurring concepts across national examination papers to optimize high-yield revision focus.',
-              style: LearnTzTypography.bodyRegular.copyWith(
-                color: LearnTzColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            topicFrequencyAsync.when(
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
-              error: (err, _) => AppCard(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('Failed to load topic frequency: $err'),
+                    ],
                   ),
                 ),
-              ),
-              data: (data) {
-                if (data == null || data.topicFrequency.isEmpty) {
-                  return AppCard(
+
+                const SizedBox(height: 24),
+
+                // Section 1: Regional Mock Predictive Validity Leaderboard
+                Text(
+                  'Regional & District Mock Predictive Leaderboard',
+                  style: LearnTzTypography.h3.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Rankings show which regional and district mocks provided the most accurate forecast for the real examination.',
+                  style: LearnTzTypography.bodyRegular.copyWith(
+                    color: LearnTzColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                leaderboardAsync.when(
+                  loading: () => const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+                  error: (err, _) => AppCard(
                     child: Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
-                        child: Text(
-                          'No historical topic trends recorded yet.',
-                          style: LearnTzTypography.bodyRegular,
-                        ),
+                        padding: const EdgeInsets.all(24),
+                        child: Text('Failed to load leaderboard: $err'),
                       ),
                     ),
-                  );
-                }
-
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 420,
-                    mainAxisExtent: 160,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
                   ),
-                  itemCount: data.topicFrequency.length,
-                  itemBuilder: (context, index) {
-                    final item = data.topicFrequency[index];
-                    return _buildTopicFrequencyCard(item);
+                  data: (leaderboard) {
+                    if (leaderboard == null || leaderboard.rankings.isEmpty) {
+                      return AppCard(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 40),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.assessment_outlined,
+                                  size: 48,
+                                  color: LearnTzColors.textSecondary,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'No calibration models found for this filter.',
+                                  style: LearnTzTypography.h4,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Select 2024 to inspect vetted regional comparisons.',
+                                  style: LearnTzTypography.caption,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: leaderboard.rankings.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final item = leaderboard.rankings[index];
+                        return _buildLeaderboardCard(item);
+                      },
+                    );
                   },
-                );
-              },
+                ),
+
+                const SizedBox(height: 32),
+
+                // Section 2: Historical Topic Frequency & Recurring Concepts
+                Text(
+                  'Historical Recurring Topic Frequency & Weighting',
+                  style: LearnTzTypography.h3.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Recurring concepts across national examination papers to optimize high-yield revision focus.',
+                  style: LearnTzTypography.bodyRegular.copyWith(
+                    color: LearnTzColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                topicFrequencyAsync.when(
+                  loading: () => const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+                  error: (err, _) => AppCard(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text('Failed to load topic frequency: $err'),
+                      ),
+                    ),
+                  ),
+                  data: (data) {
+                    if (data == null || data.topicFrequency.isEmpty) {
+                      return AppCard(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 40),
+                            child: Text(
+                              'No historical topic trends recorded yet.',
+                              style: LearnTzTypography.bodyRegular,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 420,
+                            mainAxisExtent: 160,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                          ),
+                      itemCount: data.topicFrequency.length,
+                      itemBuilder: (context, index) {
+                        final item = data.topicFrequency[index];
+                        return _buildTopicFrequencyCard(item);
+                      },
+                    );
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
           ),
         ),
       ),

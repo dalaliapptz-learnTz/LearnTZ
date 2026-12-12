@@ -33,3 +33,13 @@ token_refresh = 150
 
 [functions.mobile-money-webhook]
 verify_jwt = false
+
+# Session learners hold no Supabase auth JWT (anon key only), so JWT
+# verification must stay off; the handler itself is unauthenticated-safe
+# (it only registers/rejects rows for known pending storage paths via
+# the service-role RPCs). See supabase/functions/verify-social-media.
+[functions.verify-social-media]
+verify_jwt = false
+
+[functions.sign-social-media]
+verify_jwt = false

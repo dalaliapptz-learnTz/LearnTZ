@@ -9,7 +9,7 @@ import '../auth/auth_screens.dart';
 import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
 import '../learners/learner_providers.dart';
-import '../learners/providers/learner_auth_providers.dart';
+import '../learners/services/parent_community_activation.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
 import 'widgets/learner_switcher.dart';
@@ -40,7 +40,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                         Row(
                           children: [
                             IconButton(
-                              onPressed: () => context.go(AppRoutes.account),
+                              onPressed: () => context.push(AppRoutes.account),
                               icon: const Icon(Icons.arrow_back),
                             ),
                             const SizedBox(width: 8),
@@ -50,13 +50,16 @@ class ParentDashboardScreen extends ConsumerWidget {
                                 children: [
                                   Text(
                                     l10n.parentDashboardTitle,
-                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                   Text(
                                     l10n.parentDashboardSubtitle,
-                                    style: Theme.of(context).textTheme.bodySmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
@@ -68,15 +71,20 @@ class ParentDashboardScreen extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: () => context.go(AppRoutes.accountSettings),
-                                icon: const Icon(Icons.settings_outlined, size: 16),
+                                onPressed: () =>
+                                    context.push(AppRoutes.accountSettings),
+                                icon: const Icon(
+                                  Icons.settings_outlined,
+                                  size: 16,
+                                ),
                                 label: const Text('Settings'),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: FilledButton.icon(
-                                onPressed: () => context.go(AppRoutes.addLearner),
+                                onPressed: () =>
+                                    context.push(AppRoutes.addLearner),
                                 icon: const Icon(Icons.add, size: 16),
                                 label: const Text('+ Add Child'),
                               ),
@@ -89,7 +97,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                   return Row(
                     children: [
                       IconButton(
-                        onPressed: () => context.go(AppRoutes.account),
+                        onPressed: () => context.push(AppRoutes.account),
                         icon: const Icon(Icons.arrow_back),
                       ),
                       const SizedBox(width: 8),
@@ -112,12 +120,26 @@ class ParentDashboardScreen extends ConsumerWidget {
                         spacing: 8,
                         children: [
                           OutlinedButton.icon(
-                            onPressed: () => context.go(AppRoutes.accountSettings),
+                            onPressed: () =>
+                                context.push(AppRoutes.accountSettings),
                             icon: const Icon(Icons.settings_outlined, size: 18),
                             label: const Text('Settings'),
                           ),
+                          OutlinedButton.icon(
+                            key: const ValueKey(
+                              'parent-dashboard-progression-notifications',
+                            ),
+                            onPressed: () => context.push(
+                              AppRoutes.parentProgressionNotifications,
+                            ),
+                            icon: const Icon(
+                              Icons.notifications_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l10n.progressionNotificationsTitle),
+                          ),
                           FilledButton.icon(
-                            onPressed: () => context.go(AppRoutes.addLearner),
+                            onPressed: () => context.push(AppRoutes.addLearner),
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('+ Add Child'),
                           ),
@@ -130,12 +152,19 @@ class ParentDashboardScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               // Family Subscription & Safety Status Banner
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.2),
                   ),
                 ),
                 child: Row(
@@ -157,7 +186,10 @@ class ParentDashboardScreen extends ConsumerWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.green.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(100),
@@ -194,7 +226,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 8),
                           FilledButton(
-                            onPressed: () => context.go(AppRoutes.addLearner),
+                            onPressed: () => context.push(AppRoutes.addLearner),
                             child: Text(l10n.registerChildAction),
                           ),
                         ],
@@ -208,8 +240,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                     children: [
                       LearnerSwitcher(
                         learners: learners,
-                        selectedLearnerId:
-                            ref.watch(activeLearnerProvider)?.id,
+                        selectedLearnerId: ref.watch(activeLearnerProvider)?.id,
                         onSelect: (selected) async {
                           await ref
                               .read(activeLearnerProvider.notifier)
@@ -223,9 +254,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
                               entry.key,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
+                              style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -265,7 +294,9 @@ class _ParentLearnerCard extends ConsumerWidget {
               CircleAvatar(
                 backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                 child: Text(
-                  learner.firstName.isNotEmpty ? learner.firstName[0].toUpperCase() : '?',
+                  learner.firstName.isNotEmpty
+                      ? learner.firstName[0].toUpperCase()
+                      : '?',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onPrimaryContainer,
                     fontWeight: FontWeight.bold,
@@ -322,7 +353,37 @@ class _ParentLearnerCard extends ConsumerWidget {
             '${learner.completedLessons} of ${learner.totalLessons} ${l10n.lessonsCompletedLabel} • ${l10n.averageQuizLabel}: ${learner.averageQuizScorePercent}%',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          ref.watch(parentChildrenGamificationSummaryProvider).maybeWhen(
+          if (learner.xp != null || learner.badgeCount != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (learner.xp != null)
+                  AppBadge(
+                    icon: Icons.bolt_rounded,
+                    label: '${learner.xp} XP',
+                    variant: AppBadgeVariant.info,
+                  ),
+                if (learner.badgeCount != null)
+                  AppBadge(
+                    icon: Icons.emoji_events_outlined,
+                    label: '${learner.badgeCount} badges',
+                    variant: AppBadgeVariant.accent,
+                  ),
+                if (learner.masteredTopics != null)
+                  AppBadge(
+                    icon: Icons.school_outlined,
+                    label:
+                        '${learner.masteredTopics}/${learner.totalTopics ?? 0} topics mastered',
+                    variant: AppBadgeVariant.success,
+                  ),
+              ],
+            ),
+          ],
+          ref
+              .watch(parentChildrenGamificationSummaryProvider)
+              .maybeWhen(
                 data: (summaries) {
                   final childSummary = summaries
                       .where((s) => s.learnerId == learner.learnerId)
@@ -337,7 +398,9 @@ class _ParentLearnerCard extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -372,17 +435,78 @@ class _ParentLearnerCard extends ConsumerWidget {
                     icon: subj.status == 'excelling'
                         ? Icons.trending_up
                         : subj.status == 'needs_practice'
-                            ? Icons.priority_high
-                            : Icons.check_circle_outline,
-                    label: '${subj.subjectName}: ${subj.averageQuizScore}% (${subj.completedLessons}/${subj.totalLessons})',
+                        ? Icons.priority_high
+                        : Icons.check_circle_outline,
+                    label:
+                        '${subj.subjectName}: ${subj.masteryPercent}% mastery • ${subj.averageQuizScore}% quiz (${subj.completedLessons}/${subj.totalLessons})',
                     variant: subj.status == 'excelling'
                         ? AppBadgeVariant.success
                         : subj.status == 'needs_practice'
-                            ? AppBadgeVariant.error
-                            : AppBadgeVariant.info,
+                        ? AppBadgeVariant.error
+                        : AppBadgeVariant.info,
                   ),
               ],
             ),
+          ],
+          if (learner.improvementAreas.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Areas to improve',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            for (final area in learner.improvementAreas.take(3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.trending_up_rounded,
+                      size: 18,
+                      color: Color(0xFFB45309),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${area.subjectName} — ${area.topicTitle}'
+                        '${area.quizzesAttempted > 0 ? ' (${area.accuracyRate.toStringAsFixed(0)}% accuracy)' : ''}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (learner.recentActivity.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Recent activity',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            for (final item in learner.recentActivity.take(5))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      item.status == 'completed'
+                          ? Icons.check_circle_outline
+                          : Icons.play_circle_outline,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${item.subjectName} — ${item.lessonTitle}'
+                        '${item.bestQuizScorePercent != null ? ' • ${item.bestQuizScorePercent}% quiz' : ''}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
           const SizedBox(height: 16),
           // Actions
@@ -392,32 +516,49 @@ class _ParentLearnerCard extends ConsumerWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () => context.go(AppRoutes.childDevices(learner.learnerId)),
+                onPressed: () =>
+                    context.push(AppRoutes.childDevices(learner.learnerId)),
                 icon: const Icon(Icons.devices_outlined, size: 16),
                 label: const Text('Devices'),
               ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  // The feed is learner-scoped: activate this learner first
+                  // (mirrors the Learning Hub button below) so
+                  // activeSocialLearnerIdentityProvider resolves instead of
+                  // showing "Sign in or select an active learner". Both steps
+                  // are needed: the identity provider prefers an active
+                  // learner session over the selected learner.
+                  try {
+                    await activateLearnerForCommunity(ref, learner);
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Could not open Community for this learner. '
+                            'Please try again.',
+                          ),
+                        ),
+                      );
+                    }
+                    return;
+                  }
+                  if (context.mounted) {
+                    context.push(AppRoutes.communityFeed);
+                  }
+                },
+                icon: const Icon(Icons.groups_outlined, size: 16),
+                label: const Text('Community'),
+              ),
               OutlinedButton(
-                onPressed: () => context.go(AppRoutes.learnerProfile(learner.learnerId)),
+                onPressed: () =>
+                    context.push(AppRoutes.learnerProfile(learner.learnerId)),
                 child: Text(l10n.learnerProfileTitle),
               ),
               FilledButton.icon(
                 onPressed: () async {
-                  await ref.read(activeLearnerProvider.notifier).select(learner.learnerId);
-                  await ref.read(activeLearnerSessionProvider.notifier).startParentManagedChildMode(
-                        learnerId: learner.learnerId,
-                        firstName: learner.fullName.split(' ').first,
-                        lastName: learner.fullName.split(' ').length > 1
-                            ? learner.fullName.split(' ').last
-                            : '',
-                        learnerCode: learner.learnerCode ??
-                            learner.learnerId.substring(0, 8).toUpperCase(),
-                        avatarPreset: learner.avatarPreset ?? 'lion_reader',
-                        countryCode: learner.countryCode,
-                        educationSystemId: learner.educationSystemId ?? '',
-                        curriculumId: learner.curriculumId ?? '',
-                        educationLevelId: learner.educationLevelId ?? '',
-                        gradeId: learner.gradeId ?? '',
-                      );
+                  await activateLearnerForCommunity(ref, learner);
                   if (context.mounted) {
                     context.go(AppRoutes.learnerDashboard);
                   }

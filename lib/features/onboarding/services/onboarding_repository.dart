@@ -17,12 +17,20 @@ class OnboardingRepository {
 
   User? get currentUser => _client.auth.currentUser;
 
-  /// Check whether a phone number is already registered in the system
-  Future<bool> checkPhoneRegistered(String phoneNumber) async {
+  /// Check whether a phone number is already registered in the system.
+  /// The server canonicalizes the number for the supplied country before
+  /// comparison; [countryCode] defaults to TZ for historical callers.
+  Future<bool> checkPhoneRegistered(
+    String phoneNumber, {
+    String countryCode = 'TZ',
+  }) async {
     try {
       final result = await _client.rpc(
         'check_phone_registered',
-        params: {'p_phone_number': phoneNumber.trim()},
+        params: {
+          'p_phone_number': phoneNumber.trim(),
+          'p_country_code': countryCode.toUpperCase(),
+        },
       );
       return result as bool? ?? false;
     } catch (_) {
@@ -101,23 +109,21 @@ class OnboardingRepository {
     }
   }
 
-  /// Verify Mobile OTP code
+  /// Verify Mobile OTP code. [countryCode] is passed to the DB fallback so
+  /// national-format numbers canonicalize identically at request and verify.
   Future<bool> verifyOtp({
     required String phoneNumber,
     required String token,
+    String countryCode = 'TZ',
   }) async {
     final trimmedToken = token.trim();
     if (trimmedToken.length < 4) {
       throw const AuthException('Invalid verification code length');
     }
 
-    final isDev = environmentName == AppEnvironmentName.development;
-    final isDevCode = isDev &&
-        (trimmedToken == '123456' ||
-            trimmedToken == '654321' ||
-            trimmedToken == '000000' ||
-            trimmedToken == '999999');
-
+    // R-7: no client-side acceptance of hard-coded codes in any
+    // environment. Server RPCs verify only against freshly issued,
+    // unexpired, unconsumed OTP records.
     // 1. Try Supabase Auth OTP verification if SMS provider configured
     var authVerified = false;
     try {
@@ -128,18 +134,25 @@ class OnboardingRepository {
       );
       authVerified = true;
     } catch (e) {
-      // In development / demo environments without active SMS gateway,
-      // standard development tokens are accepted; otherwise check db fallback RPC
-      if (!isDevCode) {
-        try {
-          await _client.rpc('verify_parent_phone_otp', params: {
-            'p_phone_number': phoneNumber.trim(),
-            'p_otp_code': trimmedToken,
-          });
-          authVerified = true;
-        } catch (_) {
-          rethrow;
+      try {
+        final result = await _client.rpc('verify_parent_phone_otp', params: {
+          'p_phone_number': phoneNumber.trim(),
+          'p_otp_code': trimmedToken,
+          'p_country_code': countryCode.toUpperCase(),
+        });
+        final verified = result is Map &&
+            result['success'] == true &&
+            result['verified'] == true;
+        if (!verified) {
+          final message = result is Map && result['message'] != null
+              ? result['message'].toString()
+              : 'Invalid verification code';
+          throw AuthException(message);
         }
+        authVerified = true;
+      } catch (rpcError) {
+        if (rpcError is AuthException) rethrow;
+        rethrow;
       }
     }
 
@@ -151,6 +164,7 @@ class OnboardingRepository {
           params: {
             'p_status': 'PHONE_VERIFIED',
             'p_phone_number': phoneNumber.trim(),
+            'p_country_code': countryCode.toUpperCase(),
           },
         );
       } catch (_) {
@@ -162,9 +176,7 @@ class OnboardingRepository {
           eventType: 'phone.verified',
           metadata: {
             'phone_masked': _maskPhone(phoneNumber.trim()),
-            'verification_mode': isDevCode
-                ? 'sandbox_test_token'
-                : (authVerified ? 'carrier_sms' : 'db_otp'),
+            'verification_mode': authVerified ? 'carrier_sms' : 'db_otp',
           },
         );
       } catch (_) {}
@@ -173,8 +185,12 @@ class OnboardingRepository {
     return true;
   }
 
-  /// Request OTP resend with rate-limiting check
-  Future<void> resendOtp({required String phoneNumber}) async {
+  /// Request OTP resend with rate-limiting check. The country code is
+  /// forwarded to the DB fallback request RPC for canonicalization.
+  Future<void> resendOtp({
+    required String phoneNumber,
+    String countryCode = 'TZ',
+  }) async {
     try {
       await _client.auth.resend(
         type: OtpType.sms,
@@ -185,7 +201,10 @@ class OnboardingRepository {
       try {
         await _client.rpc(
           'request_parent_phone_otp',
-          params: {'p_phone_number': phoneNumber.trim()},
+          params: {
+            'p_phone_number': phoneNumber.trim(),
+            'p_country_code': countryCode.toUpperCase(),
+          },
         );
       } catch (_) {}
     }

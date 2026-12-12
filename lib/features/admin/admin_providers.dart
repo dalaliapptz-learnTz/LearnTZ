@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/state/app_providers.dart';
 import 'admin_models.dart';
+import 'admin_progression_models.dart';
 import 'admin_repository.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository?>((ref) {
@@ -34,6 +35,14 @@ final adminControlCentreStatsProvider = FutureProvider<SuperAdminControlCentreSt
   final repository = ref.watch(adminRepositoryProvider);
   if (repository == null) throw const AuthNotConfiguredException();
   return repository.getControlCentreStats();
+});
+
+final adminProgressionAnalyticsProvider =
+    FutureProvider.family<AdminProgressionAnalytics, String?>((ref, country) async {
+  ref.watch(authStateChangesProvider);
+  final repository = ref.watch(adminRepositoryProvider);
+  if (repository == null) throw const AuthNotConfiguredException();
+  return repository.getProgressionAnalytics(countryCode: country);
 });
 
 final adminAccountRequestsProvider =

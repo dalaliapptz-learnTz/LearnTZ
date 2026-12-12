@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:learntz/core/config/app_environment.dart';
 import 'package:learntz/features/learners/models/learner_access_models.dart';
 import 'package:learntz/features/learners/providers/learner_auth_providers.dart';
 import 'package:learntz/features/social/screens/community_feed_screen.dart';
@@ -17,6 +18,16 @@ import 'package:learntz/l10n/generated/app_localizations.dart';
 class _NoSessionNotifier extends LearnerSessionNotifier {
   @override
   AsyncValue<LearnerSession?> build() => const AsyncValue.data(null);
+}
+
+/// Phase 3: static feed notifier for widget tests (no network).
+class _StaticFeedNotifier extends SocialFeedNotifier {
+  _StaticFeedNotifier(super.arg, this._posts);
+
+  final List<SocialPost> _posts;
+
+  @override
+  Future<SocialFeedState> build() async => SocialFeedState(posts: _posts);
 }
 
 class _ProfileRepository extends SocialRepository {
@@ -169,7 +180,7 @@ void main() {
   });
 
   testWidgets(
-    'independent learner feed is read-only but comments are visible',
+    'independent learner feed is writable and comments are visible',
     (tester) async {
       final post = SocialPost(
         id: 'post-1',
@@ -193,12 +204,31 @@ void main() {
               isSessionBased: true,
             )),
             activeLearnerSessionProvider.overrideWith(_NoSessionNotifier.new),
-            socialFeedProvider((
+            // Phase 3: feed screen reads the cursor notifier provider.
+            socialFeedV2Provider((
               viewerId: 'learner-1',
+              scope: 'for_you',
               postType: null,
               subjectId: null,
+              communityId: null,
               sessionToken: 'valid-session',
-            )).overrideWith((ref) async => [post]),
+              authorKind: null,
+              includeDemo: AppEnvironment.includeDemoInFeed,
+            )).overrideWith(
+              () => _StaticFeedNotifier(
+                (
+                  viewerId: 'learner-1',
+                  scope: 'for_you',
+                  postType: null,
+                  subjectId: null,
+                  communityId: null,
+                  sessionToken: 'valid-session',
+                  authorKind: null,
+                  includeDemo: AppEnvironment.includeDemoInFeed,
+                ),
+                [post],
+              ),
+            ),
             postCommentsProvider((
               postId: 'post-1',
               viewerId: 'learner-1',
@@ -220,20 +250,20 @@ void main() {
 
       expect(
         find.text('Social feed is read-only for independent learner sessions.'),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.widgetWithText(TextButton, '5'), findsNothing);
-      expect(find.byTooltip('Save for revision'), findsNothing);
-      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(find.widgetWithText(TextButton, '5'), findsOneWidget);
+      expect(find.byTooltip('Save for revision'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
       expect(find.widgetWithText(TextButton, '2'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(TextButton, '2'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
       expect(
         find.text('Social feed is read-only for independent learner sessions.'),
-        findsNWidgets(2),
+        findsNothing,
       );
     },
   );

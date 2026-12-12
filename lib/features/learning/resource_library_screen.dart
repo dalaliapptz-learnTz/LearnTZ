@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import '../learners/learner_providers.dart';
 import 'learning_providers.dart';
+import '../../core/routing/app_navigator.dart';
 
 class ResourceLibraryScreen extends ConsumerStatefulWidget {
   const ResourceLibraryScreen({super.key});
@@ -83,7 +84,8 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
               Row(
                 children: [
                   IconButton(
-                    onPressed: () => context.go(AppRoutes.learn),
+                    onPressed: () =>
+                        AppNavigator.goBack(context, fallback: AppRoutes.learn),
                     icon: const Icon(Icons.arrow_back),
                   ),
                   const SizedBox(width: 8),
@@ -103,8 +105,11 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                     ),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => context.go(AppRoutes.revisionCentre),
-                    icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
+                    onPressed: () => context.push(AppRoutes.revisionCentre),
+                    icon: const Icon(
+                      Icons.assignment_turned_in_outlined,
+                      size: 18,
+                    ),
                     label: Text(l10n.revisionCentreTitle),
                   ),
                 ],
@@ -178,8 +183,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                       selected: _selectedResourceType == 'revision_summary',
                       onSelected: (selected) {
                         setState(() {
-                          _selectedResourceType =
-                              selected ? 'revision_summary' : null;
+                          _selectedResourceType = selected
+                              ? 'revision_summary'
+                              : null;
                         });
                       },
                     ),
@@ -199,8 +205,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                       selected: _selectedResourceType == 'audio_lesson',
                       onSelected: (selected) {
                         setState(() {
-                          _selectedResourceType =
-                              selected ? 'audio_lesson' : null;
+                          _selectedResourceType = selected
+                              ? 'audio_lesson'
+                              : null;
                         });
                       },
                     ),
@@ -228,7 +235,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                     return r.title.toLowerCase().contains(_searchQuery) ||
                         r.description.toLowerCase().contains(_searchQuery) ||
                         r.subjectName.toLowerCase().contains(_searchQuery) ||
-                        r.authorOrPublisher.toLowerCase().contains(_searchQuery);
+                        r.authorOrPublisher.toLowerCase().contains(
+                          _searchQuery,
+                        );
                   }).toList();
 
                   if (filtered.isEmpty) {
@@ -264,8 +273,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                         const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final item = filtered[index];
-                      final isDownloaded =
-                          _downloadedResourceIds.contains(item.id);
+                      final isDownloaded = _downloadedResourceIds.contains(
+                        item.id,
+                      );
                       final icon = _iconForResourceType(item.resourceType);
 
                       return AppCard(
@@ -278,16 +288,16 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                                 width: 48,
                                 height: 48,
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Icon(
                                   icon,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
                                 ),
                               ),
                               const SizedBox(width: 16),
@@ -306,8 +316,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .surfaceContainerHighest,
-                                            borderRadius:
-                                                BorderRadius.circular(4),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                           ),
                                           child: Text(
                                             item.subjectName,
@@ -325,8 +336,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                                               vertical: 2,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: Colors.green
-                                                  .withValues(alpha: 0.12),
+                                              color: Colors.green.withValues(
+                                                alpha: 0.12,
+                                              ),
                                               borderRadius:
                                                   BorderRadius.circular(4),
                                             ),
@@ -354,9 +366,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                                           const SizedBox(width: 4),
                                           Text(
                                             '• ${_formatFileSize(item.fileSizeBytes)}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelSmall,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.labelSmall,
                                           ),
                                         ],
                                       ],
@@ -375,9 +387,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                                       const SizedBox(height: 4),
                                       Text(
                                         item.description,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
                                       ),
                                     ],
                                     const SizedBox(height: 8),
@@ -387,10 +399,9 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                                           .textTheme
                                           .labelSmall
                                           ?.copyWith(
-                                            color: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.color,
+                                            color: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall?.color,
                                           ),
                                     ),
                                   ],

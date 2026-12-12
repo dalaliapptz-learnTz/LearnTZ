@@ -11,6 +11,7 @@ import 'billing_models.dart';
 import 'billing_providers.dart';
 import 'entitlement_models.dart';
 import 'entitlement_providers.dart';
+import '../../core/routing/app_navigator.dart';
 
 /// Parent subscription surface backed by the entitlement engine:
 ///
@@ -96,7 +97,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextButton.icon(
-                onPressed: () => context.go(AppRoutes.account),
+                onPressed: () =>
+                    AppNavigator.goBack(context, fallback: AppRoutes.account),
                 icon: const Icon(Icons.arrow_back),
                 label: Text(l10n.accountTitle),
               ),
@@ -118,7 +120,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               _CurrentPlanCard(
                 entitlements:
                     ref.watch(parentEntitlementsProvider).asData?.value ??
-                        ref.watch(learnerEntitlementProvider).asData?.value,
+                    ref.watch(learnerEntitlementProvider).asData?.value,
               ),
               if (_lastCheckout != null) ...[
                 const SizedBox(height: 16),
@@ -156,7 +158,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () => context.go(AppRoutes.planSelection),
+                    onPressed: () => context.push(AppRoutes.planSelection),
                     icon: const Icon(Icons.compare_arrows_rounded),
                     label: Text(l10n.comparePlansAction),
                   ),
@@ -165,8 +167,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               const SizedBox(height: 12),
               plansAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (error, _) =>
-                    AuthInlineMessage(message: l10n.requestFailed, isError: true),
+                error: (error, _) => AuthInlineMessage(
+                  message: l10n.requestFailed,
+                  isError: true,
+                ),
                 data: (plans) => Column(
                   children: [
                     for (final plan in plans) ...[
@@ -179,8 +183,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                 Expanded(
                                   child: Text(
                                     plan.name,
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
                                   ),
                                 ),
                                 Chip(label: Text(plan.formattedPrice)),
@@ -201,14 +206,15 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                     ?.value;
                                 final isCurrentTier =
                                     currentEntitlements != null &&
-                                        currentEntitlements.planTier ==
-                                            plan.planTier;
+                                    currentEntitlements.planTier ==
+                                        plan.planTier;
                                 final isUpgrade =
                                     currentEntitlements == null ||
-                                        plan.planTier.rank >
-                                            currentEntitlements.planTier.rank;
+                                    plan.planTier.rank >
+                                        currentEntitlements.planTier.rank;
                                 return FilledButton.icon(
-                                  onPressed: _isSubmitting ||
+                                  onPressed:
+                                      _isSubmitting ||
                                           isCurrentTier ||
                                           !isUpgrade
                                       ? null
@@ -240,8 +246,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               const SizedBox(height: 12),
               subsAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (error, _) =>
-                    AuthInlineMessage(message: l10n.requestFailed, isError: true),
+                error: (error, _) => AuthInlineMessage(
+                  message: l10n.requestFailed,
+                  isError: true,
+                ),
                 data: (subs) => subs.isEmpty
                     ? AppCard(child: Text(l10n.noSubscriptionsYet))
                     : Column(
@@ -274,7 +282,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                       onPressed: _isSubmitting
                                           ? null
                                           : () => _cancelSubscription(sub.id),
-                                      child: Text(l10n.cancelSubscriptionAction),
+                                      child: Text(
+                                        l10n.cancelSubscriptionAction,
+                                      ),
                                     ),
                                 ],
                               ),
@@ -292,8 +302,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               const SizedBox(height: 12),
               txAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (error, _) =>
-                    AuthInlineMessage(message: l10n.requestFailed, isError: true),
+                error: (error, _) => AuthInlineMessage(
+                  message: l10n.requestFailed,
+                  isError: true,
+                ),
                 data: (txs) => txs.isEmpty
                     ? AppCard(child: Text(l10n.noPaymentTransactions))
                     : Column(
@@ -345,9 +357,9 @@ class _CurrentPlanCard extends StatelessWidget {
     final planLabel = ent.planName ?? ent.planTier.code.toUpperCase();
     final endDate = ent.currentPeriodEnd == null
         ? ''
-        : MaterialLocalizations.of(context).formatMediumDate(
-            ent.currentPeriodEnd!,
-          );
+        : MaterialLocalizations.of(
+            context,
+          ).formatMediumDate(ent.currentPeriodEnd!);
     final limits = ent.limits;
     return AppCard(
       child: Column(
