@@ -195,6 +195,8 @@ class WelcomeHeader extends ConsumerWidget {
                     ),
                     SizedBox(width: isNarrow ? 3 : 6),
                     PopupMenuButton<Locale>(
+                      // Stable test/debug handle; tooltips are localized and
+                      // must not be used as finders when two headers mount.
                       key: const Key('header-language-menu-btn'),
                       tooltip: l10n.language,
                       icon: Icon(

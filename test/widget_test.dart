@@ -48,10 +48,7 @@ void main() {
 
       expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
       expect(find.text('Learn Anywhere, Anytime'), findsWidgets);
-      expect(
-        find.byKey(const Key('hero-get-started-btn')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('hero-get-started-btn')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('nav-/country')));
       await tester.pumpAndSettle();
@@ -72,7 +69,10 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: LearnTzApp()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Change language'));
+    // Two language menus mount on the landing route (WelcomeHeader inside
+    // the shell AppBar's scaffold). Drive the visible page header by its
+    // stable key instead of the localized tooltip, which is ambiguous.
+    await tester.tap(find.byKey(const Key('header-language-menu-btn')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kiswahili'));
     await tester.pumpAndSettle();

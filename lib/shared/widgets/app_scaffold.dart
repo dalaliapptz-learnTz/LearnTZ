@@ -125,44 +125,53 @@ class AppScaffold extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           leading: canPopShell ? const AppBackButton() : null,
-          title: const _BrandMark(),
-          actions: [
-            if (isWide)
-              for (final (index, destination) in topDestinations.indexed)
-                TextButton(
-                  key: ValueKey('nav-${destination.$1}'),
-                  // The Community destination is learner-scoped: a signed-in
-                  // parent with no active learner would land on the
-                  // "select an active learner" gate. Activate first
-                  // (picker when the parent has several learners).
-                  onPressed: destination.$1 == AppRoutes.communityFeed
-                      ? () => openCommunityForParent(
-                          context,
-                          ref,
-                          route: destination.$1,
-                          useGo: true,
-                        )
-                      : () => context.go(destination.$1),
-                  style: TextButton.styleFrom(
-                    foregroundColor: index == topSelectedIndex
-                        ? Theme.of(context).colorScheme.primary
-                        : AppColors.muted,
+          // The public landing (WelcomeScreen) renders its own
+          // WelcomeHeader, which owns the `nav-<route>` key namespace and
+          // the visible header row. Suppress the shell title/actions there
+          // so the two headers don't duplicate keys/targets; other shell
+          // routes keep the full AppBar chrome.
+          title: location == AppRoutes.welcome
+              ? const SizedBox.shrink()
+              : const _BrandMark(),
+          actions: location == AppRoutes.welcome
+              ? const []
+              : [
+                  if (isWide)
+                    for (final (index, destination) in topDestinations.indexed)
+                      TextButton(
+                        key: ValueKey('nav-${destination.$1}'),
+                        // The Community destination is learner-scoped: a signed-in
+                        // parent with no active learner would land on the
+                        // "select an active learner" gate. Activate first
+                        // (picker when the parent has several learners).
+                        onPressed: destination.$1 == AppRoutes.communityFeed
+                            ? () => openCommunityForParent(
+                                context,
+                                ref,
+                                route: destination.$1,
+                                useGo: true,
+                              )
+                            : () => context.go(destination.$1),
+                        style: TextButton.styleFrom(
+                          foregroundColor: index == topSelectedIndex
+                              ? Theme.of(context).colorScheme.primary
+                              : AppColors.muted,
+                        ),
+                        child: Text(destination.$2),
+                      ),
+                  IconButton(
+                    key: const ValueKey('account-action'),
+                    tooltip: isSignedIn ? l10n.accountTitle : l10n.signInAction,
+                    onPressed: () => context.push(
+                      isSignedIn ? AppRoutes.account : AppRoutes.signIn,
+                    ),
+                    icon: const Icon(Icons.account_circle_outlined),
                   ),
-                  child: Text(destination.$2),
-                ),
-            IconButton(
-              key: const ValueKey('account-action'),
-              tooltip: isSignedIn ? l10n.accountTitle : l10n.signInAction,
-              onPressed: () => context.push(
-                isSignedIn ? AppRoutes.account : AppRoutes.signIn,
-              ),
-              icon: const Icon(Icons.account_circle_outlined),
-            ),
-            _LanguageMenu(
-              onSelected: ref.read(appLocaleProvider.notifier).setLocale,
-            ),
-            const SizedBox(width: 12),
-          ],
+                  _LanguageMenu(
+                    onSelected: ref.read(appLocaleProvider.notifier).setLocale,
+                  ),
+                  const SizedBox(width: 12),
+                ],
         ),
         body: SafeArea(
           top: false,
@@ -285,6 +294,9 @@ class _LanguageMenu extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return PopupMenuButton<Locale>(
+      // Stable test/debug handle; tooltips are localized and must not be
+      // used as finders when two headers mount (see WelcomeHeader).
+      key: const Key('shell-language-menu-btn'),
       tooltip: l10n.language,
       icon: const Icon(Icons.language),
       onSelected: onSelected,
