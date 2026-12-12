@@ -27,6 +27,17 @@ environment:
 # dependencies can be manually updated by changing the version numbers below to
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
+# LearnTZ Phase 8 (Android release build recovery): video_thumbnail 0.5.6 is
+# the latest pub.dev release, but its android/build.gradle cannot be
+# evaluated by Gradle 9.5 / AGP 9.1.1 (removed jcenter(), dead AGP 4.1.0
+# buildscript). The vendored copy under third_party/ is byte-identical to
+# upstream except for a modernized android/build.gradle; Dart API and
+# native sources are unchanged. Remove this override when upstream ships a
+# Gradle-9-compatible release. See third_party/video_thumbnail/README_LEARNTZ.md.
+dependency_overrides:
+  video_thumbnail:
+    path: third_party/video_thumbnail
+
 dependencies:
   flutter:
     sdk: flutter

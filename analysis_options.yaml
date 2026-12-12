@@ -13,6 +13,10 @@ analyzer:
     - android/**
     - web/**
     - lib/l10n/generated/**
+    # Vendored upstream copy (byte-identical except android/build.gradle);
+    # its Dart lints are upstream's, not LearnTZ's. See
+    # third_party/video_thumbnail/README_LEARNTZ.md.
+    - third_party/**
 include: package:flutter_lints/flutter.yaml
 
 linter:
