@@ -175,9 +175,7 @@ class ReactionButton extends ConsumerWidget {
           label: Text(
             label != null ? '$count · $label' : '$count',
             style: LearnTzTypography.bodySmall.copyWith(
-              color: active
-                  ? meta.color
-                  : LearnTzColors.textSecondary,
+              color: active ? meta.color : LearnTzColors.textSecondary,
               fontWeight: active ? FontWeight.w600 : FontWeight.normal,
             ),
           ),
@@ -250,13 +248,8 @@ class _ReactionPickerItem extends StatelessWidget {
         onTap: onTap,
         child: Container(
           width: 64,
-          padding: const EdgeInsets.symmetric(
-            vertical: LearnTzSpacing.xs,
-          ),
-          constraints: const BoxConstraints(
-            minWidth: 64,
-            minHeight: 64,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.xs),
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
           decoration: BoxDecoration(
             color: isSelected ? meta.color.withValues(alpha: 0.15) : null,
             borderRadius: BorderRadius.circular(LearnTzRadii.lg),
@@ -272,11 +265,8 @@ class _ReactionPickerItem extends StatelessWidget {
               Text(
                 meta.label,
                 style: LearnTzTypography.caption.copyWith(
-                  color: isSelected
-                      ? meta.color
-                      : LearnTzColors.textSecondary,
-                  fontWeight:
-                      isSelected ? FontWeight.bold : FontWeight.normal,
+                  color: isSelected ? meta.color : LearnTzColors.textSecondary,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
             ],
@@ -384,8 +374,11 @@ class SocialPhotoPreview extends StatelessWidget {
   }
 }
 
-/// Share sheet: quick plain share, copy link (in-app deep link), and
-/// share into one of the viewer's communities.
+/// DS3 share sheet: post preview, quick plain share, copy link (in-app
+/// deep link), and share into one of the viewer's communities. The
+/// `share_post` RPC is a toggle — failures keep the sheet open with an
+/// inline error, and the returned action is reported honestly. The RPC
+/// has no message/audience parameter, so none is offered.
 class SocialShareSheet extends ConsumerStatefulWidget {
   final String postId;
   final String postTitle;
@@ -408,12 +401,21 @@ class SocialShareSheet extends ConsumerStatefulWidget {
 
 class _SocialShareSheetState extends ConsumerState<SocialShareSheet> {
   bool _busy = false;
+  String? _busyTargetId;
+  String? _errorText;
 
   Future<void> _shareTo(String? communityId, String label) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _busyTargetId = communityId;
+      _errorText = null;
+    });
     try {
-      await ref
+      // `share_post` is a toggle: re-sharing deletes the row and returns
+      // action 'unshared'. Report the returned action honestly instead of
+      // always claiming a share (and points).
+      final result = await ref
           .read(socialRepositoryProvider)
           .sharePost(
             postId: widget.postId,
@@ -424,28 +426,27 @@ class _SocialShareSheetState extends ConsumerState<SocialShareSheet> {
       widget.onShared();
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Shared $label (+${communityId == null ? 2 : 5} pts)',
-            ),
-          ),
-        );
+        final action = result['action']?.toString();
+        final message = action == 'unshared'
+            ? 'Share removed'
+            : 'Shared $label (+${communityId == null ? 2 : 5} pts)';
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } on SocialRateLimitedException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Sharing paused: $e')));
-      }
+      // Keep the sheet open with an inline error so the learner can retry
+      // once the rate-limit window resets.
+      if (mounted) setState(() => _errorText = 'Sharing paused: $e');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Share error: $e')));
-      }
+      if (mounted) setState(() => _errorText = 'Share error: $e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyTargetId = null;
+        });
+      }
     }
   }
 
@@ -460,6 +461,56 @@ class _SocialShareSheetState extends ConsumerState<SocialShareSheet> {
     }
   }
 
+  Widget _destinationRow({
+    required Key rowKey,
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required bool isBusy,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      key: rowKey,
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: LearnTzColors.primary50,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: LearnTzColors.primary, size: 20),
+      ),
+      title: Text(
+        title,
+        style: LearnTzTypography.bodyRegular.copyWith(
+          color: LearnTzColors.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: LearnTzTypography.bodySmall.copyWith(
+                color: LearnTzColors.textSecondary,
+              ),
+            ),
+      trailing: isBusy
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                color: LearnTzColors.primary,
+                strokeWidth: 2,
+              ),
+            )
+          : const Icon(Icons.chevron_right, color: LearnTzColors.textSecondary),
+      enabled: !_busy,
+      onTap: onTap,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final communitiesAsync = ref.watch(
@@ -468,90 +519,138 @@ class _SocialShareSheetState extends ConsumerState<SocialShareSheet> {
         sessionToken: widget.sessionToken,
       )),
     );
-    return Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.share_outlined),
-              title: const Text('Share with classmates'),
-              subtitle: const Text('Appears in your shares (+2 pts)'),
-              enabled: !_busy,
-              onTap: () => _shareTo(null, 'with classmates'),
+    final previewTitle = widget.postTitle.trim().isEmpty
+        ? 'Shared post'
+        : widget.postTitle.trim();
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Post preview: the post this share applies to, stated before
+          // any destination is chosen.
+          Container(
+            key: const Key('share-post-preview'),
+            width: double.infinity,
+            padding: LearnTzSpacing.allSm,
+            decoration: BoxDecoration(
+              color: LearnTzColors.neutral50,
+              borderRadius: LearnTzRadii.borderMd,
+              border: Border.all(color: LearnTzColors.border),
             ),
-            ListTile(
-              leading: const Icon(Icons.link),
-              title: const Text('Copy link'),
-              enabled: !_busy,
-              onTap: _copyLink,
-            ),
-            const Divider(color: LearnTzColors.border),
-            Text(
-              'Share into a community',
-              style: LearnTzTypography.h4.copyWith(
-                color: LearnTzColors.textPrimary,
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: LearnTzSpacing.xs),
-            communitiesAsync.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: LearnTzSpacing.sm),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: LearnTzColors.primary,
-                    strokeWidth: 2,
-                  ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.article_outlined,
+                  color: LearnTzColors.primary,
                 ),
-              ),
-              error: (e, _) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.xs),
-                child: Text(
-                  'Could not load communities: $e',
-                  style: LearnTzTypography.bodySmall.copyWith(
-                    color: LearnTzColors.textSecondary,
-                  ),
-                ),
-              ),
-              data: (communities) {
-                if (communities.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.xs),
-                    child: Text(
-                      'Join a community to share posts there.',
-                      style: LearnTzTypography.bodySmall.copyWith(
-                        color: LearnTzColors.textSecondary,
-                      ),
+                const SizedBox(width: LearnTzSpacing.sm),
+                Expanded(
+                  child: Text(
+                    previewTitle,
+                    key: const Key('share-preview-title'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: LearnTzTypography.bodyRegular.copyWith(
+                      color: LearnTzColors.textPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
-                  );
-                }
-                return ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final c in communities)
-                        ListTile(
-                          leading: const Icon(Icons.group_outlined),
-                          title: Text(
-                            c.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: const Text('Members will see this post'),
-                          enabled: !_busy,
-                          onTap: () => _shareTo(c.id, 'to ${c.name}'),
-                        ),
-                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: LearnTzSpacing.sm),
+          _destinationRow(
+            rowKey: const Key('share-classmates'),
+            icon: Icons.share_outlined,
+            title: 'Share with classmates',
+            subtitle: 'Appears in your shares (+2 pts)',
+            isBusy: _busy && _busyTargetId == null,
+            onTap: () => _shareTo(null, 'with classmates'),
+          ),
+          _destinationRow(
+            rowKey: const Key('share-copy-link'),
+            icon: Icons.link,
+            title: 'Copy link',
+            isBusy: false,
+            onTap: _busy ? () {} : _copyLink,
+          ),
+          const Divider(color: LearnTzColors.border),
+          Text(
+            'Share into a community',
+            style: LearnTzTypography.h4.copyWith(
+              color: LearnTzColors.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: LearnTzSpacing.xs),
+          communitiesAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: LearnTzSpacing.sm),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: LearnTzColors.primary,
+                  strokeWidth: 2,
+                ),
+              ),
+            ),
+            error: (e, _) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.xs),
+              child: Text(
+                'Could not load communities: $e',
+                style: LearnTzTypography.bodySmall.copyWith(
+                  color: LearnTzColors.textSecondary,
+                ),
+              ),
+            ),
+            data: (communities) {
+              if (communities.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: LearnTzSpacing.xs,
+                  ),
+                  child: Text(
+                    'Join a community to share posts there.',
+                    style: LearnTzTypography.bodySmall.copyWith(
+                      color: LearnTzColors.textSecondary,
+                    ),
                   ),
                 );
-              },
+              }
+              return ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 280),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in communities)
+                      _destinationRow(
+                        rowKey: Key('share-community-${c.id}'),
+                        icon: Icons.group_outlined,
+                        title: c.name,
+                        subtitle: 'Members will see this post',
+                        isBusy: _busy && _busyTargetId == c.id,
+                        onTap: () => _shareTo(c.id, 'to ${c.name}'),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+          if (_errorText != null) ...[
+            const SizedBox(height: LearnTzSpacing.sm),
+            Text(
+              _errorText!,
+              key: const Key('share-error-text'),
+              style: LearnTzTypography.bodySmall.copyWith(
+                color: LearnTzColors.error,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
-        ),
+        ],
+      ),
     );
   }
 }
