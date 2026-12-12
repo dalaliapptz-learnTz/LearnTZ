@@ -14,7 +14,8 @@ import '../billing/widgets/entitlement_widgets.dart';
 import 'learner_models.dart';
 import 'learner_providers.dart';
 import '../gamification/gamification_providers.dart';
-import '../gamification/widgets/gamification_widgets.dart';
+import '../social/widgets/social_achievement_widgets.dart';
+import '../social/widgets/social_curriculum_widgets.dart';
 import '../progression/widgets/learner_progression_card.dart';
 import 'learner_repository.dart';
 
@@ -974,10 +975,18 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              // DS3 owner learning context (country/system/curriculum/
+              // level/grade/school from the authorized learner + catalog).
+              SocialCurriculumSection(learner: learner, catalog: catalog),
+              const SizedBox(height: 20),
               LearnerProgressionCard(learner: learner, catalog: catalog),
               const SizedBox(height: 20),
+              // DS3 achievements showcase (earned/in-progress stars &
+              // badges only — locked items never surface here). Same
+              // parent-gated overview provider as before; the legacy
+              // ProfileAchievementsView is retained for other surfaces.
               if (overview != null) ...[
-                ProfileAchievementsView(overview: overview),
+                SocialAchievementsShowcase(overview: overview),
                 const SizedBox(height: 20),
               ],
               _GuardianInvitationsSection(

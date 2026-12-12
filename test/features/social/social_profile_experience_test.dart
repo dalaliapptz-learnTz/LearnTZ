@@ -180,8 +180,12 @@ void main() {
   group('socialProfileTabsFor (privacy-derived tabs)', () {
     test('all tabs shown when achievements and communities are visible', () {
       final tabs = socialProfileTabsFor(_profile());
-      expect(tabs.map((t) => t.id),
-          ['posts', 'achievements', 'about', 'communities']);
+      expect(tabs.map((t) => t.id), [
+        'posts',
+        'achievements',
+        'about',
+        'communities',
+      ]);
     });
 
     test('hidden achievements/communities remove their tabs', () {
@@ -193,12 +197,18 @@ void main() {
   });
 
   group('role-specific profile experiences', () {
-    testWidgets('learner: kind chip + achievements + interests visible',
-        (tester) async {
+    testWidgets('learner: kind chip + achievements + interests visible', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile(accountKind: 'learner')
         ..feedPosts = [_post('p1', 'target-1', 'My question')];
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Learner'), findsOneWidget);
       expect(find.text('12'), findsOneWidget); // followers
@@ -209,40 +219,60 @@ void main() {
       await tester.tap(achievementsTab);
       await tester.pumpAndSettle();
       expect(find.text('150'), findsOneWidget);
-      expect(find.text('Badges'), findsWidgets);
+      // DS3 (Increment 6): the summary header labels the second stat
+      // 'Badges earned' and shows only authorized counts — no badge names.
+      expect(find.text('Badges earned'), findsOneWidget);
 
       final aboutTab = find.text('About');
       await tester.ensureVisible(aboutTab);
       await tester.tap(aboutTab);
       await tester.pumpAndSettle();
-      expect(find.text('Mathematics'), findsOneWidget);
-      expect(find.text('Grade 7 · Dar School · TZ'), findsOneWidget);
+      // 'Mathematics' appears twice: the About interests chips and the DS3
+      // curriculum-rows interests chips (both server-sent fields).
+      expect(find.text('Mathematics'), findsWidgets);
+      // DS3 (Increment 6): authorized grade/school/country render as
+      // separate curriculum rows (the legacy combined string is gone).
+      expect(find.text('Grade 7'), findsWidgets);
+      expect(find.text('Dar School'), findsWidgets);
+      expect(find.text('TZ'), findsWidgets);
     });
 
     testWidgets('parent: Parent kind chip, posts still shown', (tester) async {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile(accountKind: 'parent')
         ..feedPosts = [_post('p1', 'target-1', 'Parent tip')];
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Parent'), findsOneWidget);
       expect(find.text('Parent tip'), findsOneWidget);
     });
 
-    testWidgets('teacher: Teacher kind chip (no invented verification)',
-        (tester) async {
+    testWidgets('teacher: Teacher kind chip (no invented verification)', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile(accountKind: 'teacher')
         ..feedPosts = [_post('p1', 'target-1', 'Lesson explainer')];
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Teacher'), findsOneWidget);
       expect(find.text('Lesson explainer'), findsOneWidget);
       expect(find.textContaining('Verified'), findsNothing);
     });
 
-    testWidgets('creator-type resource_share post renders lesson card',
-        (tester) async {
+    testWidgets('creator-type resource_share post renders lesson card', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile(accountKind: 'teacher')
         ..feedPosts = [
@@ -262,7 +292,12 @@ void main() {
             createdAt: DateTime.utc(2026),
           ),
         ];
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Fractions Basics'), findsOneWidget);
       expect(find.textContaining('Tap to open lesson'), findsOneWidget);
@@ -270,22 +305,39 @@ void main() {
   });
 
   group('visibility and read-only states', () {
-    testWidgets('private profile (null) shows unavailable, no tabs/actions',
-        (tester) async {
+    testWidgets('private profile (null) shows unavailable, no tabs/actions', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()..publicProfile = null;
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
-      expect(find.text('This profile is private or unavailable.'), findsOneWidget);
+      expect(
+        find.text('This profile is private or unavailable.'),
+        findsOneWidget,
+      );
       expect(find.text('Follow'), findsNothing);
       expect(find.text('Posts'), findsNothing);
     });
 
-    testWidgets('hidden achievements/communities tabs are not rendered',
-        (tester) async {
+    testWidgets('hidden achievements/communities tabs are not rendered', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()
-        ..publicProfile =
-            _profile(showAchievements: false, showCommunities: false);
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+        ..publicProfile = _profile(
+          showAchievements: false,
+          showCommunities: false,
+        );
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Achievements'), findsNothing);
       expect(find.text('Communities'), findsNothing);
@@ -293,8 +345,11 @@ void main() {
       expect(find.text('About'), findsOneWidget);
     });
 
-    testWidgets('owner sees edit, not follow/mute/block/report', (tester) async {
-      final repo = _FakeProfileRepo()..ownerProfile = _profile(learnerId: 'me-1');
+    testWidgets('owner sees edit, not follow/mute/block/report', (
+      tester,
+    ) async {
+      final repo = _FakeProfileRepo()
+        ..ownerProfile = _profile(learnerId: 'me-1');
       await _pumpProfile(tester, repo, viewerId: 'me-1', targetId: 'me-1');
 
       expect(find.text('Edit Profile & Privacy Settings'), findsOneWidget);
@@ -304,10 +359,16 @@ void main() {
       expect(find.text('Report'), findsNothing);
     });
 
-    testWidgets('other learner sees follow/mute/block/report, not edit',
-        (tester) async {
+    testWidgets('other learner sees follow/mute/block/report, not edit', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()..publicProfile = _profile();
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Follow'), findsOneWidget);
       expect(find.text('Mute'), findsOneWidget);
@@ -323,7 +384,12 @@ void main() {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile(viewerIsFollowing: false)
         ..followingResult = true;
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.widgetWithText(AppButton, 'Follow'), findsOneWidget);
       await tester.tap(find.widgetWithText(AppButton, 'Follow'));
@@ -334,12 +400,18 @@ void main() {
       expect(find.text('Follow updated.'), findsOneWidget);
     });
 
-    testWidgets('server is_following=false keeps the Follow label',
-        (tester) async {
+    testWidgets('server is_following=false keeps the Follow label', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile(viewerIsFollowing: true)
         ..followingResult = false;
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.widgetWithText(AppButton, 'Following'), findsOneWidget);
       await tester.tap(find.widgetWithText(AppButton, 'Following'));
@@ -355,7 +427,12 @@ void main() {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile()
         ..feedPosts = const [];
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('No posts yet'), findsOneWidget);
     });
@@ -367,7 +444,12 @@ void main() {
           _post('p1', 'someone-else', 'Other person post'),
           _post('p2', 'target-1', 'Target own post'),
         ];
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Target own post'), findsOneWidget);
       expect(find.text('Other person post'), findsNothing);
@@ -377,7 +459,12 @@ void main() {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile()
         ..feedError = StateError('boom');
-      await _pumpProfile(tester, repo, viewerId: 'viewer-1', targetId: 'target-1');
+      await _pumpProfile(
+        tester,
+        repo,
+        viewerId: 'viewer-1',
+        targetId: 'target-1',
+      );
 
       expect(find.text('Could not load posts'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
@@ -425,8 +512,9 @@ void main() {
       expect(find.text('No posts yet'), findsOneWidget);
     });
 
-    testWidgets('read-only post list hides reaction and share actions',
-        (tester) async {
+    testWidgets('read-only post list hides reaction and share actions', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()
         ..feedPosts = [_post('p1', 'target-1', 'Read only post')];
       await tester.pumpWidget(
@@ -454,8 +542,9 @@ void main() {
 
   group('responsive layouts', () {
     for (final size in [const Size(400, 800), const Size(800, 1000)]) {
-      testWidgets('no overflow at ${size.width.toInt()}px width',
-          (tester) async {
+      testWidgets('no overflow at ${size.width.toInt()}px width', (
+        tester,
+      ) async {
         final repo = _FakeProfileRepo()
           ..publicProfile = _profile()
           ..feedPosts = [_post('p1', 'target-1', 'Responsive post')];
@@ -473,8 +562,9 @@ void main() {
       });
     }
 
-    testWidgets('desktop width shows supporting sidebar without overflow',
-        (tester) async {
+    testWidgets('desktop width shows supporting sidebar without overflow', (
+      tester,
+    ) async {
       final repo = _FakeProfileRepo()
         ..publicProfile = _profile()
         ..feedPosts = [_post('p1', 'target-1', 'Desktop post')];

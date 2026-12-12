@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../gamification/gamification_providers.dart';
 import '../../learners/providers/learner_auth_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import '../widgets/social_achievement_widgets.dart';
+import '../widgets/social_curriculum_widgets.dart';
 import '../widgets/social_profile_header.dart';
 import '../widgets/social_profile_tabs.dart';
 import '../widgets/social_sheet_chrome.dart';
@@ -57,9 +60,7 @@ class _LearnerSocialProfileScreenState
 
     if (profileLearnerId == null) {
       if (learnerSession.isLoading) {
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
       return Scaffold(
         appBar: AppBar(title: Text(l10n.socialProfileTitle)),
@@ -141,10 +142,8 @@ class _LearnerSocialProfileScreenState
                 viewerToken: identity?.sessionToken,
                 selectedTabId: _selectedTabId,
                 onTabSelected: (id) => setState(() => _selectedTabId = id),
-                onEdit: () => _showEditProfile(
-                  profile,
-                  sessionToken: sessionToken,
-                ),
+                onEdit: () =>
+                    _showEditProfile(profile, sessionToken: sessionToken),
               ),
       ),
     );
@@ -174,7 +173,6 @@ class _LearnerSocialProfileScreenState
       );
     }
   }
-
 
   void _showEditProfile(
     LearnerSocialProfile profile, {
@@ -253,7 +251,7 @@ class _ProfileBody extends ConsumerWidget {
           onSelected: onTabSelected,
         ),
         const SizedBox(height: LearnTzSpacing.md),
-        _tabBody(context, effectiveTab),
+        _tabBody(context, ref, effectiveTab),
       ],
     );
 
@@ -276,7 +274,7 @@ class _ProfileBody extends ConsumerWidget {
             child: Column(
               children: [
                 if (profile.showAchievements) ...[
-                  SocialProfileAchievementSection(profile: profile),
+                  _profileAchievements(context, ref, compact: true),
                   const SizedBox(height: LearnTzSpacing.md),
                 ],
                 SocialProfileAboutSection(profile: profile),
@@ -301,8 +299,9 @@ class _ProfileBody extends ConsumerWidget {
       padding: LearnTzSpacing.allMd,
       child: Center(
         child: ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: LearnTzSpacing.maxContentWidth),
+          constraints: const BoxConstraints(
+            maxWidth: LearnTzSpacing.maxContentWidth,
+          ),
           child: child,
         ),
       ),
@@ -321,9 +320,7 @@ class _ProfileBody extends ConsumerWidget {
             backgroundColor: LearnTzColors.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.md),
-            shape: RoundedRectangleBorder(
-              borderRadius: LearnTzRadii.borderMd,
-            ),
+            shape: RoundedRectangleBorder(borderRadius: LearnTzRadii.borderMd),
           ),
           icon: const Icon(Icons.edit_outlined),
           label: const Text(
@@ -370,12 +367,82 @@ class _ProfileBody extends ConsumerWidget {
     );
   }
 
-  Widget _tabBody(BuildContext context, String tabId) {
+  /// True only for the parent-managed owner view, which is the single
+  /// audience the catalogue RPC (`get_learner_gamification_overview`)
+  /// authorizes. Session-based owners and all other viewers degrade to the
+  /// counts-only summary — the RPC is never attempted for them.
+  bool get _canReadCatalogue => isOwner && sessionToken == null;
+
+  Widget _profileAchievements(
+    BuildContext context,
+    WidgetRef ref, {
+    bool compact = false,
+  }) {
+    if (!_canReadCatalogue) {
+      return SocialProfileAchievementsSummary(profile: profile);
+    }
+    final overviewAsync = ref.watch(
+      learnerGamificationOverviewProvider(profile.learnerId),
+    );
+    return overviewAsync.when(
+      loading: () => const SocialAchievementsSkeleton(),
+      error: (error, _) => SocialAchievementsErrorState(
+        onRetry: () => ref.invalidate(
+          learnerGamificationOverviewProvider(profile.learnerId),
+        ),
+      ),
+      data: (overview) {
+        if (overview == null) {
+          return SocialProfileAchievementsSummary(profile: profile);
+        }
+        if (compact) {
+          // Sidebar mirrors the tab but stays scannable: showcase items
+          // only, every badge gets a top gap, and the catalogue's filter
+          // chips are left to the tab body.
+          return Column(
+            key: const Key('achievements-compact'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SocialAchievementsOverviewHeader(
+                points: overview.totalXp,
+                earnedCount: overview.earnedBadgesCount,
+                inProgressCount: overview.badges
+                    .where((b) => b.isInProgress)
+                    .length,
+                totalCount: overview.badges.length,
+              ),
+              const SizedBox(height: LearnTzSpacing.md),
+              SocialAchievementsShowcase(overview: overview),
+            ],
+          );
+        }
+        return SocialAchievementsCatalog(
+          overview: overview,
+          onRetry: () => ref.invalidate(
+            learnerGamificationOverviewProvider(profile.learnerId),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tabBody(BuildContext context, WidgetRef ref, String tabId) {
     switch (tabId) {
       case 'achievements':
-        return SocialProfileAchievementSection(profile: profile);
+        return _profileAchievements(context, ref);
       case 'about':
-        return SocialProfileAboutSection(profile: profile);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SocialProfileAboutSection(profile: profile),
+            const SizedBox(height: LearnTzSpacing.md),
+            SocialProfileCurriculumRows(profile: profile),
+            if (isOwner) ...[
+              const SizedBox(height: LearnTzSpacing.md),
+              const SocialCurriculumPrivacyNote(),
+            ],
+          ],
+        );
       case 'communities':
         return SocialProfileCommunitiesSection(
           profile: profile,
@@ -414,11 +481,7 @@ class _ChildSafetyNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.security,
-            color: LearnTzColors.primary600,
-            size: 28,
-          ),
+          const Icon(Icons.security, color: LearnTzColors.primary600, size: 28),
           const SizedBox(width: LearnTzSpacing.sm),
           Expanded(
             child: Column(
