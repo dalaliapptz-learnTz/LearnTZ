@@ -16,8 +16,11 @@ import '../../learning/learning_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import '../video_thumbnail_extractor.dart';
+import '../widgets/social_comments_sheet.dart';
+import '../widgets/social_feed_layout.dart';
 import '../widgets/social_media_gallery.dart';
 import '../widgets/social_post_widgets.dart';
+import '../widgets/social_sheet_chrome.dart';
 import 'moderation_report_dialog.dart';
 
 class CommunityFeedScreen extends ConsumerStatefulWidget {
@@ -305,45 +308,48 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                 final notifier = ref.read(
                   socialFeedV2Provider(feedArgs).notifier,
                 );
-                return RefreshIndicator(
-                  onRefresh: notifier.refresh,
-                  child: ListView.separated(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
-                    itemCount:
-                        posts.length +
-                        (feedState.hasMore || feedState.isLoadingMore ? 1 : 0) +
-                        (feedState.loadMoreError != null ? 1 : 0),
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 16),
-                    itemBuilder: (context, index) {
-                      if (index == posts.length &&
-                          feedState.loadMoreError != null) {
-                        return OutlinedButton.icon(
-                          icon: const Icon(Icons.refresh),
-                          label: Text('Could not load more — retry'),
-                          onPressed: notifier.loadMore,
+                return SocialFeedResponsiveLayout(
+                  feed: RefreshIndicator(
+                    onRefresh: notifier.refresh,
+                    child: ListView.separated(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(16),
+                      itemCount:
+                          posts.length +
+                          (feedState.hasMore || feedState.isLoadingMore ? 1 : 0) +
+                          (feedState.loadMoreError != null ? 1 : 0),
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 16),
+                      itemBuilder: (context, index) {
+                        if (index == posts.length &&
+                            feedState.loadMoreError != null) {
+                          return OutlinedButton.icon(
+                            icon: const Icon(Icons.refresh),
+                            label: Text('Could not load more — retry'),
+                            onPressed: notifier.loadMore,
+                          );
+                        }
+                        if (index == posts.length) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final post = posts[index];
+                        return _PostCard(
+                          post: post,
+                          viewerLearnerId: activeLearner.learnerId,
+                          sessionToken: activeLearner.sessionToken,
+                          isReadOnly: false,
+                          feedNotifier: notifier,
+                          onReactionChanged: notifier.refresh,
+                          onAuthorBlockedOrMuted: () =>
+                              notifier.removeAuthorPosts(post.authorLearnerId),
                         );
-                      }
-                      if (index == posts.length) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
-                          child: Center(child: CircularProgressIndicator()),
-                        );
-                      }
-                      final post = posts[index];
-                      return _PostCard(
-                        post: post,
-                        viewerLearnerId: activeLearner.learnerId,
-                        sessionToken: activeLearner.sessionToken,
-                        isReadOnly: false,
-                        feedNotifier: notifier,
-                        onReactionChanged: notifier.refresh,
-                        onAuthorBlockedOrMuted: () =>
-                            notifier.removeAuthorPosts(post.authorLearnerId),
-                      );
-                    },
+                      },
+                    ),
                   ),
+                  posts: posts,
                 );
               },
             ),
@@ -603,14 +609,10 @@ class _PostCard extends ConsumerWidget {
                       color: post.viewerHasShared ? theme.primaryColor : null,
                     ),
                     onPressed: () {
-                      showModalBottomSheet<void>(
+                      showSocialSheet<void>(
                         context: context,
-                        isScrollControlled: true,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(20),
-                          ),
-                        ),
+                        title: 'Share post',
+                        subtitle: post.title,
                         builder: (_) => SocialShareSheet(
                           postId: post.id,
                           postTitle: post.title,
@@ -739,13 +741,10 @@ class _PostCard extends ConsumerWidget {
   }
 
   void _showCommentsSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
+    showSocialSheet<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => _CommentsSheet(
+      title: 'Academic Discussion & Answers',
+      builder: (_) => SocialCommentsSheet(
         postId: post.id,
         viewerLearnerId: viewerLearnerId,
         sessionToken: sessionToken,
@@ -1827,294 +1826,3 @@ class _LessonPickerField extends ConsumerWidget {
   }
 }
 
-class _CommentsSheet extends ConsumerStatefulWidget {
-  final String postId;
-  final String viewerLearnerId;
-  final String? sessionToken;
-  final bool isReadOnly;
-  final VoidCallback onCommentAdded;
-
-  const _CommentsSheet({
-    required this.postId,
-    required this.viewerLearnerId,
-    required this.sessionToken,
-    required this.isReadOnly,
-    required this.onCommentAdded,
-  });
-
-  @override
-  ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
-}
-
-class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
-  final _commentController = TextEditingController();
-  bool _isPosting = false;
-  String? _replyToId;
-  String? _replyToName;
-
-  @override
-  void dispose() {
-    _commentController.dispose();
-    super.dispose();
-  }
-
-  bool _containsProhibitedInfo(String text) {
-    final phoneRegex = RegExp(r'([0-9]{3,}.*[0-9]{4,})');
-    final emailRegex = RegExp(r'@');
-    final linkRegex = RegExp(r'https?://');
-    return phoneRegex.hasMatch(text) ||
-        emailRegex.hasMatch(text) ||
-        linkRegex.hasMatch(text);
-  }
-
-  Future<void> _handlePostComment() async {
-    final text = _commentController.text.trim();
-    if (text.length < 2) return;
-
-    if (_containsProhibitedInfo(text)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Phone numbers, emails, and links are prohibited.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isPosting = true);
-    try {
-      await ref
-          .read(socialRepositoryProvider)
-          .addComment(
-            postId: widget.postId,
-            authorLearnerId: widget.viewerLearnerId,
-            content: text,
-            parentCommentId: _replyToId,
-            sessionToken: widget.sessionToken,
-          );
-
-      _commentController.clear();
-      setState(() {
-        _replyToId = null;
-        _replyToName = null;
-      });
-      ref.invalidate(
-        postCommentsProvider((
-          postId: widget.postId,
-          viewerId: widget.viewerLearnerId,
-          sessionToken: widget.sessionToken,
-        )),
-      );
-      widget.onCommentAdded();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Comment failed: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _isPosting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final commentsAsync = ref.watch(
-      postCommentsProvider((
-        postId: widget.postId,
-        viewerId: widget.viewerLearnerId,
-        sessionToken: widget.sessionToken,
-      )),
-    );
-
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.7,
-      padding: EdgeInsets.only(
-        top: 16,
-        left: 16,
-        right: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Text(
-                'Academic Discussion & Answers',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const Divider(),
-
-          // Comments List
-          Expanded(
-            child: commentsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(child: Text('Error: $err')),
-              data: (comments) {
-                if (comments.isEmpty) {
-                  return const Center(
-                    child: Text('No replies yet. Be the first to help out!'),
-                  );
-                }
-
-                return ListView.separated(
-                  itemCount: comments.length,
-                  separatorBuilder: (context, index) =>
-                      const Divider(height: 12),
-                  itemBuilder: (context, index) {
-                    final comment = comments[index];
-                    final isReply = comment.parentCommentId != null;
-                    final avatar = getAvatarPreset(comment.authorAvatarPreset);
-                    return Padding(
-                      padding: EdgeInsets.only(left: isReply ? 40 : 0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: avatar.primaryColor,
-                            child: Icon(
-                              avatar.icon,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  comment.authorDisplayName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  comment.content,
-                                  style: const TextStyle(fontSize: 14),
-                                ),
-                                if (!widget.isReadOnly && !isReply)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: TextButton.icon(
-                                      icon: const Icon(Icons.reply, size: 14),
-                                      label: const Text(
-                                        'Reply',
-                                        style: TextStyle(fontSize: 12),
-                                      ),
-                                      style: TextButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: EdgeInsets.zero,
-                                      ),
-                                      onPressed: () => setState(() {
-                                        _replyToId = comment.id;
-                                        _replyToName =
-                                            comment.authorDisplayName;
-                                      }),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          if (widget.isReadOnly)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                AppLocalizations.of(context)!.socialFeedReadOnly,
-                textAlign: TextAlign.center,
-              ),
-            )
-          else ...[
-            const Divider(height: 1),
-            const SizedBox(height: 8),
-            if (_replyToId != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.reply,
-                      size: 16,
-                      color: Theme.of(context).primaryColor,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Replying to $_replyToName',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade700,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 16),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => setState(() {
-                        _replyToId = null;
-                        _replyToName = null;
-                      }),
-                    ),
-                  ],
-                ),
-              ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _commentController,
-                    maxLength: 600,
-                    decoration: const InputDecoration(
-                      hintText: 'Write a helpful academic answer or tip...',
-                      counterText: '',
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  icon: _isPosting
-                      ? const SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.send),
-                  onPressed: _isPosting ? null : _handlePostComment,
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}

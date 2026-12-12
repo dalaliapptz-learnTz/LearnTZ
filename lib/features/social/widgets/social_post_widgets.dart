@@ -1,8 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/design_system/tokens/design_tokens.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
+import 'social_sheet_chrome.dart';
 
 /// The five server-supported reaction types with display metadata.
 class SocialReactionType {
@@ -137,32 +140,59 @@ class ReactionButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final active = currentType != null;
     final meta = reactionById(currentType);
+    final label = active ? meta.label : null;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         TextButton.icon(
           onPressed: () => _toggle(ref, currentType ?? 'helpful', context),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            minimumSize: const Size(48, 36),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
           icon: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0.6, end: 1),
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutBack,
             builder: (_, scale, child) =>
                 Transform.scale(scale: scale, child: child),
-            child: Icon(
-              active ? meta.icon : Icons.thumb_up_alt_outlined,
-              size: 18,
-              color: active ? meta.color : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? meta.color.withValues(alpha: 0.15) : null,
+              ),
+              child: Icon(
+                active ? meta.icon : Icons.thumb_up_alt_outlined,
+                size: 18,
+                color: active ? meta.color : LearnTzColors.textSecondary,
+              ),
             ),
           ),
-          label: Text('$count'),
+          label: Text(
+            label != null ? '$count · $label' : '$count',
+            style: LearnTzTypography.bodySmall.copyWith(
+              color: active
+                  ? meta.color
+                  : LearnTzColors.textSecondary,
+              fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
         ),
         InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(LearnTzRadii.full),
           onTap: () => _showSelector(context, ref),
           onLongPress: () => _showSelector(context, ref),
           child: const Padding(
-            padding: EdgeInsets.all(4),
-            child: Icon(Icons.expand_more, size: 16, color: Colors.grey),
+            padding: EdgeInsets.all(10),
+            child: Icon(
+              Icons.expand_more,
+              size: 16,
+              color: LearnTzColors.textSecondary,
+            ),
           ),
         ),
       ],
@@ -170,56 +200,84 @@ class ReactionButton extends ConsumerWidget {
   }
 
   void _showSelector(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet<void>(
+    showSocialSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+      title: 'React to this post',
+      maxHeightFactor: 0.5,
+      padding: const EdgeInsets.fromLTRB(
+        LearnTzSpacing.md,
+        0,
+        LearnTzSpacing.md,
+        LearnTzSpacing.lg,
+      ),
+      builder: (sheetContext) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          for (final r in socialReactionTypes)
+            _ReactionPickerItem(
+              meta: r,
+              isSelected: currentType == r.id,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _toggle(ref, r.id, context);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Single reaction option in the picker sheet (≥48dp target, DS tokens).
+class _ReactionPickerItem extends StatelessWidget {
+  const _ReactionPickerItem({
+    required this.meta,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final SocialReactionType meta;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '${meta.label}${isSelected ? ', selected' : ''}',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(LearnTzRadii.full),
+        onTap: onTap,
+        child: Container(
+          width: 64,
+          padding: const EdgeInsets.symmetric(
+            vertical: LearnTzSpacing.xs,
+          ),
+          constraints: const BoxConstraints(
+            minWidth: 64,
+            minHeight: 64,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected ? meta.color.withValues(alpha: 0.15) : null,
+            borderRadius: BorderRadius.circular(LearnTzRadii.lg),
+            border: isSelected
+                ? Border.all(color: meta.color.withValues(alpha: 0.4))
+                : null,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'React to this post',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final r in socialReactionTypes)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _toggle(ref, r.id, context);
-                      },
-                      child: Container(
-                        width: 56,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: currentType == r.id
-                              ? r.color.withValues(alpha: 0.15)
-                              : null,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(r.icon, size: 26, color: r.color),
-                            const SizedBox(height: 4),
-                            Text(
-                              r.label,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: currentType == r.id
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
+              Icon(meta.icon, size: 26, color: meta.color),
+              const SizedBox(height: LearnTzSpacing.xxs),
+              Text(
+                meta.label,
+                style: LearnTzTypography.caption.copyWith(
+                  color: isSelected
+                      ? meta.color
+                      : LearnTzColors.textSecondary,
+                  fontWeight:
+                      isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
               ),
             ],
           ),
@@ -410,27 +468,12 @@ class _SocialShareSheetState extends ConsumerState<SocialShareSheet> {
         sessionToken: widget.sessionToken,
       )),
     );
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Share post',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.postTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 12),
             ListTile(
               leading: const Icon(Icons.share_outlined),
               title: const Text('Share with classmates'),
@@ -444,26 +487,45 @@ class _SocialShareSheetState extends ConsumerState<SocialShareSheet> {
               enabled: !_busy,
               onTap: _copyLink,
             ),
-            const Divider(),
-            const Text(
+            const Divider(color: LearnTzColors.border),
+            Text(
               'Share into a community',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: LearnTzTypography.h4.copyWith(
+                color: LearnTzColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: LearnTzSpacing.xs),
             communitiesAsync.when(
               loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: LinearProgressIndicator(),
+                padding: EdgeInsets.symmetric(vertical: LearnTzSpacing.sm),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: LearnTzColors.primary,
+                    strokeWidth: 2,
+                  ),
+                ),
               ),
               error: (e, _) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('Could not load communities: $e'),
+                padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.xs),
+                child: Text(
+                  'Could not load communities: $e',
+                  style: LearnTzTypography.bodySmall.copyWith(
+                    color: LearnTzColors.textSecondary,
+                  ),
+                ),
               ),
               data: (communities) {
                 if (communities.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Join a community to share posts there.'),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.xs),
+                    child: Text(
+                      'Join a community to share posts there.',
+                      style: LearnTzTypography.bodySmall.copyWith(
+                        color: LearnTzColors.textSecondary,
+                      ),
+                    ),
                   );
                 }
                 return ConstrainedBox(
@@ -490,7 +552,6 @@ class _SocialShareSheetState extends ConsumerState<SocialShareSheet> {
             ),
           ],
         ),
-      ),
     );
   }
 }
