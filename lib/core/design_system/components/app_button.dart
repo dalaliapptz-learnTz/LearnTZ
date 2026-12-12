@@ -78,26 +78,36 @@ class AppButton extends StatelessWidget {
         ),
       );
     } else {
-      content = Row(
-        mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: fontSize + 4, color: fgColor),
-            SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
-          ],
-          Text(
-            label,
-            style: LearnTzTypography.button.copyWith(
-              color: fgColor,
-              fontSize: fontSize,
+      // FittedBox (scaleDown only): a long label in a width-bounded parent
+      // (e.g. AppEmptyState on a narrow screen) shrinks slightly instead of
+      // overflowing the Row. In unbounded parents (Wrap/Row) it sizes to
+      // the intrinsic label width unchanged — unlike Flexible, which would
+      // throw on unbounded main-axis constraints.
+      content = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: fontSize + 4, color: fgColor),
+              SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
+            ],
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: LearnTzTypography.button.copyWith(
+                color: fgColor,
+                fontSize: fontSize,
+              ),
             ),
-          ),
-          if (trailingIcon != null) ...[
-            SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
-            Icon(trailingIcon, size: fontSize + 4, color: fgColor),
+            if (trailingIcon != null) ...[
+              SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
+              Icon(trailingIcon, size: fontSize + 4, color: fgColor),
+            ],
           ],
-        ],
+        ),
       );
     }
 
