@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+// Dev-only: lets widget tests stub the native file picker (same pattern as
+// the image_picker_platform_interface dev-dependency).
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -171,6 +175,37 @@ const _unverifiedProfile = TeacherProfile(
   professionalTitle: 'Mathematics Teacher',
 );
 
+/// Profiles for the verification-submission gating tests.
+const _rejectedProfile = TeacherProfile(
+  userId: 'teacher-1',
+  fullName: 'Amina Juma',
+  countryCode: 'TZ',
+  verificationStatus: TeacherVerificationStatus.rejected,
+  educationSystemId: 'sys-1',
+);
+
+const _pendingProfile = TeacherProfile(
+  userId: 'teacher-1',
+  fullName: 'Amina Juma',
+  countryCode: 'TZ',
+  verificationStatus: TeacherVerificationStatus.pending,
+  educationSystemId: 'sys-1',
+);
+
+/// Latest-application fixtures for submission gating.
+final _activeApplication = TeacherVerificationApplication(
+  id: 'app-active',
+  status: TeacherApplicationStatus.submitted,
+  createdAt: DateTime(2026, 5, 1),
+);
+
+final _rejectedApplication = TeacherVerificationApplication(
+  id: 'app-rejected',
+  status: TeacherApplicationStatus.rejected,
+  createdAt: DateTime(2026, 4, 1),
+  decisionReason: 'Documents were not legible.',
+);
+
 /// Server capabilities authorising both [_spec] and [_specLevelWide].
 LessonAuthoringCapabilities _capableMulti() =>
     LessonAuthoringCapabilities.fromJson(const {
@@ -302,6 +337,22 @@ const _longSwCatalogue = EducationCatalog(
 
 /// Fetch-free repository fake: the SupabaseClient is never dereferenced by
 /// the overridden methods.
+/// Test double for the native file picker: returns canned files
+/// regardless of the accepted type groups.
+class _FakeFileSelectorPlatform extends FileSelectorPlatform {
+  _FakeFileSelectorPlatform({required this.files});
+
+  final List<XFile> files;
+
+  @override
+  Future<List<XFile>> openFiles({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? confirmButtonText,
+    String? initialDirectory,
+    bool allowMultiple = true,
+  }) async => files;
+}
+
 class _FakeTeacherRepository extends TeacherRepository {
   _FakeTeacherRepository(
     super.client, {
@@ -317,6 +368,17 @@ class _FakeTeacherRepository extends TeacherRepository {
   String? lastAdministrativeAreaId;
   String? lastProfessionalTitle;
   bool updateCalled = false;
+
+  /// Verification-submission recording (onboarding status step).
+  int uploadEvidenceCalls = 0;
+  int submitVerificationCalls = 0;
+  int submitWithUploadsCalls = 0;
+  int deleteEvidenceCalls = 0;
+  List<String>? lastDeletedPaths;
+  List<String>? lastEvidencePaths;
+  String? lastEvidenceNotes;
+  Object? uploadEvidenceError;
+  Object? submitVerificationError;
 
   @override
   Future<void> updateMyProfile({
@@ -351,6 +413,70 @@ class _FakeTeacherRepository extends TeacherRepository {
       for (final id in subjectIds)
         if (names[id] != null) id: names[id]!,
     };
+  }
+
+  @override
+  Future<String> uploadVerificationEvidence({
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+    DateTime? now,
+    int sequence = 0,
+  }) async {
+    uploadEvidenceCalls++;
+    if (uploadEvidenceError != null) throw uploadEvidenceError!;
+    return buildTeacherVerificationEvidencePath(
+      userId: 'teacher-1',
+      fileName: fileName,
+      timestampMillis: 1700000000000,
+      sequence: sequence,
+    );
+  }
+
+  @override
+  Future<TeacherVerificationApplication> submitVerificationApplication({
+    required List<String> evidenceStoragePaths,
+    String? evidenceNotes,
+  }) async {
+    submitVerificationCalls++;
+    lastEvidencePaths = List.of(evidenceStoragePaths);
+    lastEvidenceNotes = evidenceNotes;
+    if (submitVerificationError != null) throw submitVerificationError!;
+    return TeacherVerificationApplication(
+      id: 'app-1',
+      status: TeacherApplicationStatus.submitted,
+      createdAt: DateTime(2026, 5, 1),
+    );
+  }
+
+  @override
+  Future<TeacherVerificationApplication>
+  submitVerificationApplicationWithUploads({
+    required List<TeacherVerificationEvidenceFile> evidence,
+    String? evidenceNotes,
+  }) async {
+    submitWithUploadsCalls++;
+    final paths = <String>[];
+    for (var i = 0; i < evidence.length; i++) {
+      paths.add(
+        await uploadVerificationEvidence(
+          bytes: evidence[i].bytes,
+          fileName: evidence[i].fileName,
+          contentType: evidence[i].contentType,
+          sequence: i,
+        ),
+      );
+    }
+    return submitVerificationApplication(
+      evidenceStoragePaths: paths,
+      evidenceNotes: evidenceNotes,
+    );
+  }
+
+  @override
+  Future<void> deleteVerificationEvidence(List<String> paths) async {
+    deleteEvidenceCalls++;
+    lastDeletedPaths = List.of(paths);
   }
 }
 
@@ -448,6 +574,13 @@ Future<ProviderContainer> _pumpScreen(
   Widget home, {
   required AsyncValue<TeacherProfile?> profile,
   AsyncValue<TeacherVerificationApplication?>? latestApp,
+  // Mutable profile/latest-application sources for provider-refresh
+  // tests: when provided, each provider execution reads the current
+  // list head (the last entry repeats). Profile executions are counted
+  // in [profileCalls] so a refetch after invalidation is provable.
+  List<TeacherProfile?>? profileSequence,
+  List<TeacherVerificationApplication?>? latestAppSequence,
+  List<int>? profileCalls,
   Object? specialisationsError,
   List<TeacherSpecialisation> specialisations = const [],
   AsyncValue<List<TeacherLessonSummary>>? lessons,
@@ -476,16 +609,41 @@ Future<ProviderContainer> _pumpScreen(
   // textScaler for the pumped app (default = platform, i.e. 1.0).
   double? textScale,
 }) async {
+  // Execution counter for the mutable latest-application source below.
+  // Declared here (outside the override closures) so every rebuild of
+  // the override closure still advances the same sequence position.
+  var latestAppExecutions = 0;
   final container = ProviderContainer(
     overrides: [
       teacherRepositoryProvider.overrideWithValue(
         repository ?? _FakeTeacherRepository(_fakeClient()),
       ),
       myTeacherProfileProvider.overrideWith((ref) async {
+        if (profileCalls != null && profileCalls.isNotEmpty) {
+          profileCalls[0]++;
+        }
+        if (profileSequence != null && profileSequence.isNotEmpty) {
+          final index = profileCalls != null && profileCalls.isNotEmpty
+              ? profileCalls[0] - 1
+              : 0;
+          return profileSequence[index < profileSequence.length
+              ? index
+              : profileSequence.length - 1];
+        }
         if (profile.hasError) throw profile.error!;
         return profile.value;
       }),
       myLatestVerificationApplicationProvider.overrideWith((ref) async {
+        if (latestAppSequence != null && latestAppSequence.isNotEmpty) {
+          // Each execution consumes the next entry (the last repeats);
+          // Riverpod reruns this closure on invalidation, so successive
+          // entries model successive server states.
+          final index = latestAppExecutions;
+          latestAppExecutions++;
+          return latestAppSequence[index < latestAppSequence.length
+              ? index
+              : latestAppSequence.length - 1];
+        }
         final value = latestApp ?? const AsyncValue.data(null);
         if (value.hasError) throw value.error!;
         return value.value;
@@ -542,9 +700,9 @@ Future<ProviderContainer> _pumpScreen(
         builder: textScale == null
             ? null
             : (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(textScale),
-                ),
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(textScale)),
                 child: child!,
               ),
         // Mirrors lib/app.dart delegates.
@@ -2505,9 +2663,7 @@ void main() {
       await _expectNoOverflow(tester);
     });
 
-    testWidgets('onboarding profile step holds at 320px 2.0x', (
-      tester,
-    ) async {
+    testWidgets('onboarding profile step holds at 320px 2.0x', (tester) async {
       await _pumpScreen(
         tester,
         const TeacherOnboardingScreen(),
@@ -2551,9 +2707,7 @@ void main() {
       await _expectNoOverflow(tester);
     });
 
-    testWidgets('profile holds at 320px 2.0x text scale (en)', (
-      tester,
-    ) async {
+    testWidgets('profile holds at 320px 2.0x text scale (en)', (tester) async {
       await _pumpScreen(
         tester,
         const TeacherProfileScreen(),
@@ -2588,9 +2742,7 @@ void main() {
     // AppButton sm/md visual heights (36/44dp) are below the 48dp WCAG
     // minimum; the hit area must still be >= 48dp tall (3C.5).
 
-    testWidgets('AppButton sm/md hit area meets 48dp minimum', (
-      tester,
-    ) async {
+    testWidgets('AppButton sm/md hit area meets 48dp minimum', (tester) async {
       for (final size in [AppButtonSize.sm, AppButtonSize.md]) {
         await tester.pumpWidget(
           MaterialApp(
@@ -2639,6 +2791,312 @@ void main() {
       );
       expect(find.bySemanticsLabel('Amina Juma'), findsOneWidget);
       handle.dispose();
+    });
+  });
+
+  group('Verification submission (onboarding status step)', () {
+    // Walks Continue through welcome -> profile -> context ->
+    // specialisations -> status (4 taps; the profile step saves via
+    // the fake repository).
+    Future<void> advanceToStatusStep(WidgetTester tester) async {
+      for (var i = 0; i < 4; i++) {
+        final cont = find.widgetWithText(AppButton, 'Continue');
+        await tester.ensureVisible(cont);
+        await tester.tap(cont);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('unverified without application shows submission', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+      );
+      await advanceToStatusStep(tester);
+      expect(
+        find.text('Submit your documents for verification'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, 'Submit application'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(AppButton, 'Add documents'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('rejected with rejected application shows submission', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_rejectedProfile),
+        latestApp: AsyncValue.data(_rejectedApplication),
+      );
+      await advanceToStatusStep(tester);
+      expect(
+        find.text('Submit your documents for verification'),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('verified hides submission', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+      );
+      await advanceToStatusStep(tester);
+      expect(find.text('Submit your documents for verification'), findsNothing);
+      expect(
+        find.widgetWithText(AppButton, 'Submit application'),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('pending with active application hides submission', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_pendingProfile),
+        latestApp: AsyncValue.data(_activeApplication),
+      );
+      await advanceToStatusStep(tester);
+      expect(find.text('Submit your documents for verification'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('unverified with active application hides submission', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+        latestApp: AsyncValue.data(_activeApplication),
+      );
+      await advanceToStatusStep(tester);
+      expect(find.text('Submit your documents for verification'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('suspended hides submission with read-only explanation', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_suspendedProfile),
+      );
+      await advanceToStatusStep(tester);
+      expect(find.text('Submit your documents for verification'), findsNothing);
+      expect(
+        find.widgetWithText(AppButton, 'Submit application'),
+        findsNothing,
+      );
+      expect(find.widgetWithText(AppButton, 'Add documents'), findsNothing);
+      expect(
+        find.textContaining(
+          'Your account is suspended, so you cannot submit a verification application right now.',
+        ),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets(
+      'picker-driven submit uploads, calls RPC once, refreshes providers',
+      (tester) async {
+        final previousPlatform = FileSelectorPlatform.instance;
+        addTearDown(() => FileSelectorPlatform.instance = previousPlatform);
+        FileSelectorPlatform.instance = _FakeFileSelectorPlatform(
+          files: [
+            XFile.fromData(
+              Uint8List.fromList([1, 2, 3]),
+              path: '/picked/certificate.pdf',
+              mimeType: 'application/pdf',
+            ),
+          ],
+        );
+        final repository = _FakeTeacherRepository(_fakeClient());
+        final profileCalls = <int>[0];
+        // Before submission: unverified + no application. After the
+        // screen invalidates both providers: pending + active
+        // application (the RPC flipped the profile server-side).
+        final container = await _pumpScreen(
+          tester,
+          const TeacherOnboardingScreen(),
+          profile: const AsyncValue.data(_unverifiedProfile),
+          // The wizard invalidates the profile provider when its profile
+          // step saves; that refetch must still be unverified. Only the
+          // refetch after verification submission becomes pending.
+          profileSequence: [
+            _unverifiedProfile,
+            _unverifiedProfile,
+            _pendingProfile,
+          ],
+          profileCalls: profileCalls,
+          latestAppSequence: [null, _activeApplication],
+          repository: repository,
+        );
+        await advanceToStatusStep(tester);
+        final profileCallsBeforeSubmit = profileCalls[0];
+
+        final addButton = find.widgetWithText(AppButton, 'Add documents');
+        await tester.ensureVisible(addButton);
+        await tester.tap(addButton);
+        await tester.pumpAndSettle();
+        expect(find.text('certificate.pdf'), findsOneWidget);
+
+        final submit = find.widgetWithText(AppButton, 'Submit application');
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+
+        expect(repository.submitWithUploadsCalls, 1);
+        expect(repository.uploadEvidenceCalls, 1);
+        expect(repository.submitVerificationCalls, 1);
+        expect(repository.lastEvidencePaths, [
+          'teachers/teacher-1/1700000000000-0-certificate.pdf',
+        ]);
+        expect(repository.deleteEvidenceCalls, 0);
+        expect(
+          find.text(
+            'Your verification application has been submitted. Authorised education staff will review your documents.',
+          ),
+          findsOneWidget,
+        );
+        // Provider refresh: both providers re-executed after submit and
+        // the status step now reflects the in-review application.
+        expect(profileCalls[0], greaterThan(profileCallsBeforeSubmit));
+        expect(
+          container.read(myTeacherProfileProvider).value?.verificationStatus,
+          TeacherVerificationStatus.pending,
+        );
+        expect(
+          container.read(myLatestVerificationApplicationProvider).value?.status,
+          TeacherApplicationStatus.submitted,
+        );
+        expect(
+          find.text('Submit your documents for verification'),
+          findsNothing,
+        );
+        await _expectNoOverflow(tester);
+      },
+    );
+
+    testWidgets('RPC failure after pick shows inline error, no success', (
+      tester,
+    ) async {
+      final previousPlatform = FileSelectorPlatform.instance;
+      addTearDown(() => FileSelectorPlatform.instance = previousPlatform);
+      FileSelectorPlatform.instance = _FakeFileSelectorPlatform(
+        files: [
+          XFile.fromData(
+            Uint8List.fromList([4, 5, 6]),
+            path: '/picked/scan.jpg',
+            mimeType: 'image/jpeg',
+          ),
+        ],
+      );
+      final repository = _FakeTeacherRepository(_fakeClient())
+        ..submitVerificationError = StateError('rpc rejected');
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+        repository: repository,
+      );
+      await advanceToStatusStep(tester);
+
+      final addButton = find.widgetWithText(AppButton, 'Add documents');
+      await tester.ensureVisible(addButton);
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+      expect(find.text('scan.jpg'), findsOneWidget);
+
+      final submit = find.widgetWithText(AppButton, 'Submit application');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      expect(repository.submitWithUploadsCalls, 1);
+      expect(
+        find.text('Could not submit your application. Please try again.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'Your verification application has been submitted.',
+        ),
+        findsNothing,
+      );
+      // The picked file stays listed so the teacher can retry.
+      expect(find.text('scan.jpg'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('submit with no documents errors inline, no repository call', (
+      tester,
+    ) async {
+      final repository = _FakeTeacherRepository(_fakeClient());
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+        repository: repository,
+      );
+      await advanceToStatusStep(tester);
+      final submit = find.widgetWithText(AppButton, 'Submit application');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(
+        find.text('Add at least one document before submitting.'),
+        findsOneWidget,
+      );
+      expect(repository.uploadEvidenceCalls, 0);
+      expect(repository.submitVerificationCalls, 0);
+      await _expectNoOverflow(tester);
+    });
+
+    test('evidence path builder scopes to own folder and sanitizes', () {
+      final path = buildTeacherVerificationEvidencePath(
+        userId: 'teacher-1',
+        fileName: 'My Certi ficate (final).PDF',
+        timestampMillis: 1700000000000,
+        sequence: 2,
+      );
+      expect(
+        path,
+        'teachers/teacher-1/1700000000000-2-My_Certi_ficate__final_.PDF',
+      );
+      expect(path.length, lessThanOrEqualTo(500));
+
+      final blank = buildTeacherVerificationEvidencePath(
+        userId: 'teacher-1',
+        fileName: '   ',
+        timestampMillis: 1700000000000,
+        sequence: 0,
+      );
+      expect(blank, endsWith('-evidence'));
+
+      final veryLongName = buildTeacherVerificationEvidencePath(
+        userId: 'teacher-1',
+        fileName: 'a' * 600,
+        timestampMillis: 1700000000000,
+        sequence: 0,
+      );
+      expect(veryLongName.length, lessThanOrEqualTo(500));
+      expect(veryLongName, startsWith('teachers/teacher-1/1700000000000-0-'));
     });
   });
 }
