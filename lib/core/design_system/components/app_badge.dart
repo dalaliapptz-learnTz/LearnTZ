@@ -72,23 +72,32 @@ class AppBadge extends StatelessWidget {
         borderRadius: LearnTzRadii.borderFull,
         border: Border.all(color: borderColor, width: 1.0),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: iconSize, color: fgColor),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: LearnTzTypography.caption.copyWith(
-              color: fgColor,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w600,
+      // FittedBox (scaleDown only): a long localized label in a
+      // width-bounded parent shrinks slightly instead of overflowing the
+      // Row. In unbounded parents (Wrap/Row) it sizes to the intrinsic
+      // label width unchanged — same pattern as AppButton.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: iconSize, color: fgColor),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: LearnTzTypography.caption.copyWith(
+                color: fgColor,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

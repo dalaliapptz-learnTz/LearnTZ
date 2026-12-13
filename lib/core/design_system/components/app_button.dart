@@ -39,6 +39,17 @@ class AppButton extends StatelessWidget {
 
     final isEnabled = onPressed != null && !isLoading;
 
+    // WCAG 2.5.8 target size (AA): sm/md visual heights (36/44dp) are
+    // below the 48dp minimum, so expand the HIT area to 48dp while
+    // keeping the visual box at the token height. Previously the
+    // wrapper only enforced minHeight on the layout (tap area stayed
+    // 36/44dp tall) — 3C.5 fix. Buttons at lg (52dp) are unaffected.
+    final needsExpandedHitArea =
+        height < LearnTzSpacing.mobileMinTouchTarget;
+    final hitHeight = needsExpandedHitArea
+        ? LearnTzSpacing.mobileMinTouchTarget
+        : height;
+
     final (bgColor, fgColor, borderColor) = switch (variant) {
       AppButtonVariant.primary => (
         isEnabled ? LearnTzColors.primary : LearnTzColors.neutral200,
@@ -111,8 +122,10 @@ class AppButton extends StatelessWidget {
       );
     }
 
-    final buttonWidget = AnimatedContainer(
-      duration: LearnTzMotion.durationFast,
+    // Visual box: paints bg/border at the token height. The outer
+    // AnimatedContainer is transparent and (for sm/md) 48dp tall so the
+    // InkWell hit area meets WCAG 2.5.8 while the visual box stays 36/44dp.
+    final visualBox = Container(
       height: height,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       decoration: BoxDecoration(
@@ -120,30 +133,24 @@ class AppButton extends StatelessWidget {
         borderRadius: LearnTzRadii.borderMd,
         border: Border.all(color: borderColor, width: 1.2),
       ),
+      child: Center(child: content),
+    );
+
+    final buttonWidget = AnimatedContainer(
+      duration: LearnTzMotion.durationFast,
+      height: hitHeight,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: isEnabled ? onPressed : null,
           borderRadius: LearnTzRadii.borderMd,
-          child: Center(child: content),
+          child: Center(child: visualBox),
         ),
       ),
     );
 
-    // Ensure WCAG 2.2 AA mobile touch target minimum (48x48dp)
-    final constrainedButton = isFullWidth
+    return isFullWidth
         ? SizedBox(width: double.infinity, child: buttonWidget)
         : buttonWidget;
-
-    if (height < LearnTzSpacing.mobileMinTouchTarget) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: LearnTzSpacing.mobileMinTouchTarget,
-        ),
-        child: Center(child: constrainedButton),
-      );
-    }
-
-    return constrainedButton;
   }
 }

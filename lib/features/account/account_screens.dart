@@ -22,6 +22,7 @@ import '../../shared/widgets/app_card.dart';
 import '../learners/learner_models.dart';
 import '../learners/learner_providers.dart';
 import '../auth/auth_screens.dart';
+import '../teachers/teacher_providers.dart';
 import 'account_providers.dart';
 import 'account_repository.dart';
 
@@ -66,6 +67,10 @@ class AccountScreen extends ConsumerWidget {
     final adminAccess = ref.watch(adminCapabilitiesProvider);
     final curriculumAccess = ref.watch(curriculumStaffCapabilitiesProvider);
     final incomingInvitations = ref.watch(incomingGuardianInvitationsProvider);
+    // Teacher workspace shortcut (Increment 3A.3): shown only when a
+    // provisioned teacher profile row exists for this same account.
+    final teacherProfile = ref.watch(myTeacherProfileProvider).asData?.value;
+    final isProvisionedTeacher = teacherProfile != null;
 
     final canAccessAdmin = adminAccess.asData?.value.canAccessAdmin ?? false;
     final canAccessCurriculum =
@@ -200,6 +205,80 @@ class AccountScreen extends ConsumerWidget {
                           );
                         },
                       ),
+
+                      // 3b. Teacher workspace (only shown to provisioned teachers)
+                      if (isProvisionedTeacher) ...[
+                        const SizedBox(height: 18),
+                        Container(
+                          key: const ValueKey('account-teacher-workspace'),
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(
+                                0xFF0F4C81,
+                              ).withValues(alpha: 0.35),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0F4C81),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Icon(
+                                      Icons.school_outlined,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.teacherWorkspaceTitle,
+                                          style: LearnTzTypography.bodyRegular
+                                              .copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                color: const Color(0xFF0F4C81),
+                                              ),
+                                        ),
+                                        Text(
+                                          l10n.teacherWorkspaceSubtitle,
+                                          style: LearnTzTypography.caption
+                                              .copyWith(
+                                                color:
+                                                    LearnTzColors.textSecondary,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              _WorkspaceShortcutTile(
+                                icon: Icons.school_outlined,
+                                title: l10n.teacherWorkspaceTitle,
+                                subtitle: l10n.teacherWorkspaceSubtitle,
+                                onTap: () => context.push(AppRoutes.teacher),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
 
                       // 4. Role-Gated Staff & Academic Workspaces (only shown to staff/admins)
                       if (hasStaffWorkspaces) ...[

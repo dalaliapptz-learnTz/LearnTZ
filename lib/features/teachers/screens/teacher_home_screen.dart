@@ -8,13 +8,21 @@ import '../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../content_studio/lesson_authoring_models.dart';
 import '../../content_studio/lesson_authoring_providers.dart';
+import '../teacher_dashboard.dart';
+import '../teacher_lesson_launch.dart';
 import '../teacher_models.dart';
 import '../teacher_providers.dart';
+import '../widgets/teacher_dashboard_sections.dart';
 import '../widgets/teacher_verification_status_card.dart';
 import '../widgets/teacher_workspace_state_widgets.dart';
 
-/// Teacher home (Increment 3A.4). Create Lesson reuses the Increment 2
-/// backend capability (`canTeacherAuthor` for the teacher's own country);
+/// Teacher home (Increment 3A.4) and actionable dashboard (Increment
+/// 3C.4): answers what needs attention, which lesson to continue, which
+/// lessons need revision, what progress has been made, and what to do
+/// next — using only already-authorised data (own drafts /
+/// revision-requested lessons, profile, fresh capabilities). Create
+/// Lesson reuses the Increment 2 backend capability (`canTeacherAuthor`
+/// for the teacher's own country) and the Increment 3C.3 scope launch;
 /// permission is never inferred from profile completeness alone.
 class TeacherHomeScreen extends ConsumerWidget {
   const TeacherHomeScreen({super.key});
@@ -24,22 +32,33 @@ class TeacherHomeScreen extends ConsumerWidget {
       (profile.biography ?? '').trim().isEmpty &&
       (profile.qualificationSummary ?? '').trim().isEmpty;
 
-  /// Launches the shared Content Studio for a new lesson (Increment 3C.1):
-  /// capabilities are re-read fresh at tap time so a revoked permission is
-  /// honoured gracefully instead of opening the studio on stale state.
-  /// The server remains authoritative; nothing is inferred locally.
+  /// Launches the shared Content Studio for a new lesson (Increment
+  /// 3C.1/3C.3): capabilities are re-read fresh at tap time, then the
+  /// eligible active specialisation scope is resolved (picker when more
+  /// than one) and carried into the launch context. The server remains
+  /// authoritative; nothing is inferred locally.
   Future<void> _launchNewLesson(
     BuildContext context,
     WidgetRef ref,
     TeacherProfile profile,
-  ) async {
+  ) => launchNewTeacherLesson(context: context, ref: ref, profile: profile);
+
+  /// Opens an existing lesson in the studio (Increment 3C.1/3C.4):
+  /// capabilities are re-read fresh at tap time (invalidate before
+  /// `.future`, so a server-side revocation is honoured) and denial vs
+  /// RPC failure stay distinct — both block navigation gracefully and
+  /// leave the dashboard intact. The server remains authoritative.
+  Future<void> _openLesson(
+    BuildContext context,
+    WidgetRef ref,
+    TeacherProfile profile,
+    TeacherLessonSummary lesson, {
+    required bool isSuspended,
+  }) async {
+    if (isSuspended) return;
+    final l10n = AppLocalizations.of(context)!;
     try {
-      // Invalidate before reading so `.future` performs a genuine
-      // refetch: `ref.read(...).future` alone would return the cached
-      // value and a server-side revocation would go unnoticed.
-      ref.invalidate(
-        lessonAuthoringCapabilitiesProvider(profile.countryCode),
-      );
+      ref.invalidate(lessonAuthoringCapabilitiesProvider(profile.countryCode));
       final caps = await ref.read(
         lessonAuthoringCapabilitiesProvider(profile.countryCode).future,
       );
@@ -48,22 +67,21 @@ class TeacherHomeScreen extends ConsumerWidget {
         ref.invalidate(
           lessonAuthoringCapabilitiesProvider(profile.countryCode),
         );
-        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.teacherAuthoringLockedBody)),
         );
         return;
       }
+      if (!context.mounted) return;
       await context.push(
         AppRoutes.authorNewLesson,
         extra: AuthorLessonLaunchContext(
-          countryCode: profile.countryCode,
+          lessonId: lesson.id,
           sourceEntry: 'teacher_workspace',
         ),
       );
     } catch (_) {
       if (!context.mounted) return;
-      final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.teacherCapabilitiesLoadFailedBody)),
       );
@@ -112,8 +130,16 @@ class TeacherHomeScreen extends ConsumerWidget {
       isSuspended: isSuspended,
     );
     final lessons = lessonsAsync.asData?.value;
-    final drafts = lessons?.where((l) => !l.isRevisionRequested).length;
-    final revisions = lessons?.where((l) => l.isRevisionRequested).length;
+    // Dashboard summary (Increment 3C.4): null while lessons are
+    // loading/errored so no section can masquerade as empty/all-clear.
+    final dashboard = lessons == null
+        ? null
+        : buildTeacherDashboardSummary(
+            lessons: lessons,
+            profile: profile,
+            canAuthor: canAuthor,
+          );
+    final showProfilePrompt = _isProfileIncomplete(profile);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -158,7 +184,7 @@ class TeacherHomeScreen extends ConsumerWidget {
                   latestApplication: latestApp,
                 ),
               ),
-              if (_isProfileIncomplete(profile)) ...[
+              if (showProfilePrompt && dashboard?.needsAttention != true) ...[
                 const SizedBox(height: LearnTzSpacing.md),
                 AppCard(
                   child: Row(
@@ -205,27 +231,51 @@ class TeacherHomeScreen extends ConsumerWidget {
                   body: l10n.teacherLessonsLoadFailedBody,
                   onRetry: () => ref.invalidate(myDraftLessonsProvider),
                 ),
-                data: (_) => Row(
-                  children: [
-                    Expanded(
-                      child: AppStatCard(
-                        label: l10n.teacherHomeDraftsTitle,
-                        value: '$drafts',
-                        icon: Icons.drafts_outlined,
-                        onTap: () => context.push(AppRoutes.teacherLessons),
+                data: (_) {
+                  final summary = dashboard!;
+                  void openLesson(TeacherLessonSummary lesson) => _openLesson(
+                    context,
+                    ref,
+                    profile,
+                    lesson,
+                    isSuspended: isSuspended,
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (summary.needsAttention) ...[
+                        TeacherDashboardAttentionSection(
+                          summary: summary,
+                          isSuspended: isSuspended,
+                          onOpenLesson: openLesson,
+                          onCompleteProfile: () =>
+                              context.push(AppRoutes.teacherOnboarding),
+                          onViewAllLessons: () =>
+                              context.push(AppRoutes.teacherLessons),
+                        ),
+                        const SizedBox(height: LearnTzSpacing.lg),
+                      ] else ...[
+                        const TeacherDashboardAllClearNote(),
+                        const SizedBox(height: LearnTzSpacing.lg),
+                      ],
+                      TeacherDashboardContinueSection(
+                        summary: summary,
+                        isSuspended: isSuspended,
+                        onOpenLesson: openLesson,
                       ),
-                    ),
-                    const SizedBox(width: LearnTzSpacing.md),
-                    Expanded(
-                      child: AppStatCard(
-                        label: l10n.teacherHomeRevisionsTitle,
-                        value: '$revisions',
-                        icon: Icons.fact_check_outlined,
-                        onTap: () => context.push(AppRoutes.teacherLessons),
+                      const SizedBox(height: LearnTzSpacing.lg),
+                      TeacherDashboardProgressSection(
+                        summary: summary,
+                        onViewDrafts: () =>
+                            context.push(AppRoutes.teacherLessons),
+                        onViewRevisions: () =>
+                            context.push(AppRoutes.teacherLessons),
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: LearnTzSpacing.lg),
+                      TeacherDashboardNextStepSection(summary: summary),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: LearnTzSpacing.lg),
               if (canAuthor)

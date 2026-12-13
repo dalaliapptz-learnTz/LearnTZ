@@ -113,11 +113,19 @@ class TeacherRepository {
   /// revision-requested lessons authored by the signed-in teacher.
   /// Submitted/published lessons are intentionally not queried here —
   /// they are not teacher-readable under existing policies.
+  /// The nested topic/subject join resolves the subject name for display
+  /// only; no new schema objects or permissions are required.
   Future<List<TeacherLessonSummary>> getMyDraftLessons() async {
     final userId = _currentUserId;
     final rows = await _client
         .from('lessons')
-        .select('id, title, status, updated_at')
+        .select('''
+          id,
+          title,
+          status,
+          updated_at,
+          topics(subject_id, subjects(name))
+        ''')
         .eq('author_id', userId)
         .inFilter('status', const ['draft', 'revision_requested'])
         .eq('is_published', false)
@@ -125,6 +133,22 @@ class TeacherRepository {
     return rows
         .map((row) => TeacherLessonSummary.fromJson(row))
         .toList(growable: false);
+  }
+
+  /// Display-only subject names for the given subject ids, read under the
+  /// existing published-subjects RLS policy (Increment 3C.3 scope picker).
+  /// Names are never used for authorisation; a missing/unpublished subject
+  /// simply resolves to no entry and the picker falls back gracefully.
+  Future<Map<String, String>> getPublishedSubjectNames(
+    Set<String> subjectIds,
+  ) async {
+    if (subjectIds.isEmpty) return const {};
+    final rows = await _client
+        .from('subjects')
+        .select('id, name')
+        .eq('is_published', true)
+        .inFilter('id', subjectIds.toList(growable: false));
+    return {for (final row in rows) row['id'] as String: row['name'] as String};
   }
 
   String? _emptyToNull(String? value) {

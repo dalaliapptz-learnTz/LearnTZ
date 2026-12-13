@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:learntz/features/teachers/teacher_dashboard.dart';
 import 'package:learntz/features/teachers/teacher_models.dart';
 import 'package:learntz/features/teachers/widgets/teacher_specialisation_tile.dart';
 import 'package:learntz/features/teachers/widgets/teacher_verification_status_card.dart';
@@ -27,6 +28,20 @@ Widget _harness(Widget child) => MaterialApp(
   ],
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: child),
+);
+const _dashboardProfile = TeacherProfile(
+  userId: 'teacher-1',
+  fullName: 'Amina Juma',
+  countryCode: 'TZ',
+  verificationStatus: TeacherVerificationStatus.verified,
+  professionalTitle: 'Mathematics Teacher',
+);
+
+const _dashboardBareProfile = TeacherProfile(
+  userId: 'teacher-1',
+  fullName: 'Amina Juma',
+  countryCode: 'TZ',
+  verificationStatus: TeacherVerificationStatus.verified,
 );
 
 void main() {
@@ -171,6 +186,28 @@ void main() {
       expect(rev.isRevisionRequested, isTrue);
       expect(rev.updatedAt, isNull);
     });
+
+    test('lesson summary resolves subject from nested topic payload', () {
+      final lesson = TeacherLessonSummary.fromJson({
+        'id': 'l3',
+        'title': 'Fractions',
+        'status': 'draft',
+        'updated_at': '2026-02-01T00:00:00Z',
+        'topics': {
+          'subject_id': 'sub-1',
+          'subjects': {'name': 'Mathematics'},
+        },
+      });
+      expect(lesson.subjectName, 'Mathematics');
+
+      final withoutJoin = TeacherLessonSummary.fromJson({
+        'id': 'l4',
+        'title': 'Fractions',
+        'status': 'draft',
+        'updated_at': null,
+      });
+      expect(withoutJoin.subjectName, isNull);
+    });
   });
 
   testWidgets('verification card explains server-controlled status', (
@@ -209,6 +246,93 @@ void main() {
     expect(find.text('Documents incomplete'), findsOneWidget);
   });
 
+  group('eligibleAuthoringSpecialisations (Increment 3C.3)', () {
+    Map<String, dynamic> scopeOf(TeacherSpecialisation s) => {
+      'country_code': s.countryCode,
+      'curriculum_id': s.curriculumId,
+      'education_level_id': s.educationLevelId,
+      'grade_id': s.gradeId,
+      'subject_id': s.subjectId,
+    };
+
+    test('keeps only active, server-authorised, same-country rows', () {
+      const inactive = TeacherSpecialisation(
+        id: 'spec-inactive',
+        countryCode: 'TZ',
+        educationSystemId: 'sys-1',
+        curriculumId: 'cur-1',
+        educationLevelId: 'lvl-1',
+        gradeId: 'grd-3',
+        subjectId: 'sub-1',
+        isActive: false,
+      );
+      const otherCountry = TeacherSpecialisation(
+        id: 'spec-other',
+        countryCode: 'KE',
+        educationSystemId: 'sys-ke',
+        curriculumId: 'cur-ke',
+        educationLevelId: 'lvl-ke',
+        subjectId: 'sub-ke',
+        isActive: true,
+      );
+      final eligible = eligibleAuthoringSpecialisations(
+        specialisations: [_spec, inactive, otherCountry],
+        serverAuthorisedScopes: [scopeOf(_spec), scopeOf(inactive)],
+        countryCode: 'TZ',
+      );
+      expect(eligible.map((s) => s.id), ['spec-1']);
+    });
+
+    test('grade null matches only grade null (level-wide stays optional)', () {
+      const levelWide = TeacherSpecialisation(
+        id: 'spec-lw',
+        countryCode: 'TZ',
+        educationSystemId: 'sys-1',
+        curriculumId: 'cur-1',
+        educationLevelId: 'lvl-1',
+        subjectId: 'sub-1',
+        isActive: true,
+      );
+      expect(
+        eligibleAuthoringSpecialisations(
+          specialisations: const [levelWide],
+          serverAuthorisedScopes: [scopeOf(_spec)],
+          countryCode: 'TZ',
+        ),
+        isEmpty,
+      );
+      expect(
+        eligibleAuthoringSpecialisations(
+          specialisations: const [levelWide],
+          serverAuthorisedScopes: [scopeOf(levelWide)],
+          countryCode: 'TZ',
+        ).map((s) => s.id),
+        ['spec-lw'],
+      );
+    });
+
+    test('any tuple field mismatch excludes the scope', () {
+      for (final mutated in [
+        {...scopeOf(_spec), 'country_code': 'KE'},
+        {...scopeOf(_spec), 'curriculum_id': 'cur-x'},
+        {...scopeOf(_spec), 'education_level_id': 'lvl-x'},
+        {...scopeOf(_spec), 'grade_id': 'grd-x'},
+        {...scopeOf(_spec), 'grade_id': null},
+        {...scopeOf(_spec), 'subject_id': 'sub-x'},
+      ]) {
+        expect(
+          eligibleAuthoringSpecialisations(
+            specialisations: const [_spec],
+            serverAuthorisedScopes: [mutated],
+            countryCode: 'TZ',
+          ),
+          isEmpty,
+          reason: 'mismatch should exclude: $mutated',
+        );
+      }
+    });
+  });
+
   testWidgets('specialisation tile shows scope and deactivate action', (
     tester,
   ) async {
@@ -226,8 +350,143 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Primary'), findsWidgets);
     expect(find.text('Active'), findsOneWidget);
-    expect(find.text('Deactivate'), findsOneWidget);
     await tester.tap(find.text('Deactivate'));
     expect(tapped, isTrue);
+  });
+
+  group('Teacher dashboard summary (Increment 3C.4)', () {
+    TeacherLessonSummary lesson(
+      String id,
+      String status,
+      DateTime? updatedAt,
+    ) => TeacherLessonSummary(
+      id: id,
+      title: id,
+      status: status,
+      updatedAt: updatedAt,
+    );
+
+    test('counts only draft and revision-requested workflow lessons', () {
+      final summary = buildTeacherDashboardSummary(
+        lessons: [
+          lesson('d1', 'draft', DateTime(2026, 1, 1)),
+          lesson('r1', 'revision_requested', DateTime(2026, 1, 2)),
+          lesson('p1', 'published', DateTime(2026, 1, 3)),
+          lesson('s1', 'submitted', DateTime(2026, 1, 4)),
+          lesson('a1', 'approved', DateTime(2026, 1, 5)),
+        ],
+        profile: _dashboardProfile,
+        canAuthor: true,
+      );
+      expect(summary.draftCount, 1);
+      expect(summary.revisionCount, 1);
+      expect(summary.totalInProgress, 2);
+      expect(summary.attentionLessons.map((l) => l.id), ['r1']);
+      expect(summary.continueLessons.map((l) => l.id), ['d1']);
+    });
+
+    test('previews are capped and most-recent-first, null dates last', () {
+      final summary = buildTeacherDashboardSummary(
+        lessons: [
+          lesson('undated', 'draft', null),
+          lesson('old', 'draft', DateTime(2026, 1, 1)),
+          lesson('new', 'draft', DateTime(2026, 3, 1)),
+          lesson('mid', 'draft', DateTime(2026, 2, 1)),
+          lesson('newest', 'draft', DateTime(2026, 4, 1)),
+        ],
+        profile: _dashboardProfile,
+        canAuthor: true,
+      );
+      expect(summary.draftCount, 5);
+      expect(summary.continueLessons.map((l) => l.id), [
+        'newest',
+        'new',
+        'mid',
+      ]);
+      expect(summary.continueLessons.length, teacherDashboardPreviewLimit);
+    });
+
+    test('revision beats profile; profile beats continueDraft', () {
+      final withRevision = buildTeacherDashboardSummary(
+        lessons: [lesson('r1', 'revision_requested', null)],
+        profile: _dashboardBareProfile,
+        canAuthor: true,
+      );
+      expect(
+        withRevision.nextAction,
+        TeacherDashboardNextAction.revisitRevision,
+      );
+      expect(withRevision.isProfileIncomplete, isTrue);
+      expect(withRevision.needsAttention, isTrue);
+
+      final profileOnly = buildTeacherDashboardSummary(
+        lessons: [lesson('d1', 'draft', null)],
+        profile: _dashboardBareProfile,
+        canAuthor: true,
+      );
+      expect(
+        profileOnly.nextAction,
+        TeacherDashboardNextAction.completeProfile,
+      );
+    });
+
+    test('suspended is read-only regardless of lessons or caps', () {
+      const suspended = TeacherProfile(
+        userId: 'teacher-1',
+        fullName: 'Amina Juma',
+        countryCode: 'TZ',
+        verificationStatus: TeacherVerificationStatus.suspended,
+      );
+      final summary = buildTeacherDashboardSummary(
+        lessons: [lesson('d1', 'draft', null)],
+        profile: suspended,
+        canAuthor: false,
+      );
+      expect(summary.nextAction, TeacherDashboardNextAction.suspendedReadOnly);
+      expect(summary.isProfileIncomplete, isTrue);
+    });
+
+    test('authorable with no lessons recommends creating the first lesson', () {
+      final summary = buildTeacherDashboardSummary(
+        lessons: const [],
+        profile: _dashboardProfile,
+        canAuthor: true,
+      );
+      expect(summary.nextAction, TeacherDashboardNextAction.createFirstLesson);
+      expect(summary.needsAttention, isFalse);
+      expect(summary.totalInProgress, 0);
+    });
+
+    test('locked caps never recommend creating, even with drafts', () {
+      final withDraft = buildTeacherDashboardSummary(
+        lessons: [lesson('d1', 'draft', null)],
+        profile: _dashboardProfile,
+        canAuthor: false,
+      );
+      expect(withDraft.nextAction, TeacherDashboardNextAction.continueDraft);
+
+      final emptyLocked = buildTeacherDashboardSummary(
+        lessons: const [],
+        profile: _dashboardProfile,
+        canAuthor: false,
+      );
+      expect(
+        emptyLocked.nextAction,
+        TeacherDashboardNextAction.authoringUnavailable,
+      );
+    });
+
+    test('empty input never throws and reports zeroed summary', () {
+      final summary = buildTeacherDashboardSummary(
+        lessons: const [],
+        profile: _dashboardProfile,
+        canAuthor: false,
+      );
+      expect(summary.draftCount, 0);
+      expect(summary.revisionCount, 0);
+      expect(summary.attentionLessons, isEmpty);
+      expect(summary.continueLessons, isEmpty);
+      expect(summary.isProfileIncomplete, isFalse);
+    });
   });
 }

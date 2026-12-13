@@ -39,6 +39,13 @@ class _FakeAuthoringRepository extends LessonAuthoringRepository {
   // the assessment dialog renders the aligned-outcome dropdown.
   String presetOutcomeText = 'Spell 10 dictated words accurately';
 
+  // Increment 3C.3: simulate the context RPC falling back to a default
+  // curriculum (as the real RPC does when a hint is unusable), and record
+  // which curriculum the grade cascade was actually keyed by.
+  bool contextFallsBackToDefault = false;
+  String? lastContextCurriculumId;
+  String? lastGradesCurriculumId;
+
   @override
   Future<LessonAuthoringCapabilities> getCapabilities({
     String? countryCode,
@@ -52,11 +59,17 @@ class _FakeAuthoringRepository extends LessonAuthoringRepository {
     String? gradeId,
     String? subjectId,
   }) async {
+    lastContextCurriculumId = curriculumId;
+    final resolvedCurriculumId = contextFallsBackToDefault
+        ? 'cur-tie'
+        : (curriculumId ?? 'cur-tie');
     return LessonAuthoringContext(
       countryCode: countryCode ?? 'TZ',
       countryName: 'Tanzania',
-      curriculumId: curriculumId ?? 'cur-tie',
-      curriculumName: 'TIE National Curriculum',
+      curriculumId: resolvedCurriculumId,
+      curriculumName: contextFallsBackToDefault
+          ? 'Fallback Default Curriculum'
+          : 'TIE National Curriculum',
       curriculumCode: 'TIE',
       curriculumVersionId: 'ver-tie-2023',
       curriculumVersionCode: 'TIE_PRIMARY_2023',
@@ -75,7 +88,9 @@ class _FakeAuthoringRepository extends LessonAuthoringRepository {
   Future<List<AuthoringGradeOption>> getGrades({
     required String curriculumId,
     String? educationLevelId,
-  }) async => const [
+  }) async {
+    lastGradesCurriculumId = curriculumId;
+    return const [
     AuthoringGradeOption(
       id: 'grd-3',
       curriculumId: 'cur-tie',
@@ -96,7 +111,8 @@ class _FakeAuthoringRepository extends LessonAuthoringRepository {
       sequence: 4,
       subjectCount: 1,
     ),
-  ];
+    ];
+  }
 
   @override
   Future<List<AuthoringSubjectOption>> getSubjects({
@@ -1326,6 +1342,76 @@ void main() {
           find.byKey(const Key('studio-lesson-title-input')),
         );
         expect(titleField.controller?.text, 'Recovered Lesson Title');
+      },
+    );
+  });
+
+  group('Increment 3C.3 — launch scope is never replaced by fallbacks', () {
+    testWidgets(
+      'launch curriculum survives a fallback context response and keys '
+      'the cascade (no stale/default scope mixing)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final fakeRepo = _FakeAuthoringRepository(
+          capabilities: const LessonAuthoringCapabilities(
+            authenticated: true,
+            isTeacher: true,
+            teacherVerified: true,
+            teacherVerificationStatus: 'verified',
+            canTeacherAuthor: true,
+            authoringMode: LessonAuthoringMode.teacherAuthor,
+          ),
+        )..contextFallsBackToDefault = true;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              lessonAuthoringRepositoryProvider.overrideWithValue(fakeRepo),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const AuthorNewLessonScreen(
+                launchContext: AuthorLessonLaunchContext(
+                  countryCode: 'TZ',
+                  countryName: 'Tanzania',
+                  curriculumId: 'cur-selected',
+                  curriculumName: 'Selected Specialisation Curriculum',
+                  educationLevelId: 'lvl-selected',
+                  educationLevelName: 'Selected Level',
+                  gradeId: 'grd-3',
+                  subjectId: 'sub-eng-3',
+                  subjectName: 'English Language',
+                  sourceEntry: 'teacher_workspace',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // The launch scope (not the fallback default) keys the cascade:
+        // the context RPC was *asked* for the selected curriculum and the
+        // grade dropdown is keyed by it, even though the (simulated) RPC
+        // response fell back to its default curriculum id. The breadcrumb
+        // displays server-resolved names, so it shows the fallback name —
+        // the preserved launch IDs are what protect the saved scope.
+        expect(fakeRepo.lastContextCurriculumId, 'cur-selected');
+        expect(fakeRepo.lastGradesCurriculumId, 'cur-selected');
+        expect(
+          find.byKey(const Key('curriculum-context-breadcrumb')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Fallback Default Curriculum', findRichText: true),
+          findsOneWidget,
+        );
       },
     );
   });

@@ -163,7 +163,14 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
               AppCard(
                 child: Row(
                   children: [
-                    AppAvatar(initials: initials, size: AppAvatarSize.xl),
+                    AppAvatar(
+                      initials: initials,
+                      size: AppAvatarSize.xl,
+                      // 3C.5: announce the teacher by name, not initials.
+                      semanticLabel: profile.fullName.isEmpty
+                          ? null
+                          : profile.fullName,
+                    ),
                     const SizedBox(width: LearnTzSpacing.lg),
                     Expanded(
                       child: Column(

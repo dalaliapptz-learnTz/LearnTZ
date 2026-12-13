@@ -1,12 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:learntz/core/design_system/components/app_button.dart';
 import 'package:learntz/core/routing/app_router.dart';
 import 'package:learntz/features/content_studio/lesson_authoring_models.dart';
 import 'package:learntz/features/content_studio/lesson_authoring_providers.dart';
@@ -19,6 +22,7 @@ import 'package:learntz/features/teachers/screens/teacher_profile_screen.dart';
 import 'package:learntz/features/teachers/teacher_models.dart';
 import 'package:learntz/features/teachers/teacher_providers.dart';
 import 'package:learntz/features/teachers/teacher_repository.dart';
+import 'package:learntz/features/teachers/widgets/teacher_scope_picker.dart';
 import 'package:learntz/features/teachers/widgets/teacher_specialisation_tile.dart';
 import 'package:learntz/l10n/generated/app_localizations.dart';
 
@@ -56,6 +60,14 @@ const _longNameProfile = TeacherProfile(
       'Mwalimu Mkuu wa Hisabati na Sayansi ya Kompyuta wa Shule ya Msingi',
 );
 
+const _bareProfile = TeacherProfile(
+  userId: 'teacher-1',
+  fullName: 'Amina Juma',
+  countryCode: 'TZ',
+  verificationStatus: TeacherVerificationStatus.verified,
+  educationSystemId: 'sys-1',
+);
+
 const _verifiedWithArea = TeacherProfile(
   userId: 'teacher-1',
   fullName: 'Amina Juma',
@@ -80,6 +92,42 @@ final _datedLesson = TeacherLessonSummary(
   updatedAt: DateTime(2026, 3, 5),
 );
 
+final _olderDraftLesson = TeacherLessonSummary(
+  id: 'lesson-older-draft',
+  title: 'Whole Numbers Warm-Up',
+  status: 'draft',
+  updatedAt: DateTime(2026, 1, 10),
+  subjectName: 'Mathematics',
+);
+
+final _revisionLesson = TeacherLessonSummary(
+  id: 'lesson-revision',
+  title: 'Decimals Review',
+  status: 'revision_requested',
+  updatedAt: DateTime(2026, 4, 2),
+  subjectName: 'Mathematics',
+);
+
+final _longEnglishLesson = TeacherLessonSummary(
+  id: 'lesson-long-en',
+  title:
+      'Understanding Fractions, Decimals and Percentages Through Real-World '
+      'Money Problems and Classroom Activities for Grade Four Learners',
+  status: 'draft',
+  updatedAt: DateTime(2026, 5, 1),
+  subjectName: 'Mathematics and Numeracy for Primary School Learners',
+);
+
+const _longSwahiliLesson = TeacherLessonSummary(
+  id: 'lesson-long-sw',
+  title:
+      'Kuelewa Sehemu, Desimali na Asilimia Kupitia Matatizo Halisi ya Pesa '
+      'na Shughuli za Darasani kwa Wanafunzi wa Darasa la Nne',
+  status: 'revision_requested',
+  updatedAt: null,
+  subjectName: 'Hisabati na Elimu ya Uponyaji kwa Wanafunzi wa Shule ya Msingi',
+);
+
 const _spec = TeacherSpecialisation(
   id: 'spec-1',
   countryCode: 'TZ',
@@ -89,6 +137,167 @@ const _spec = TeacherSpecialisation(
   gradeId: 'grd-3',
   subjectId: 'sub-1',
   isActive: true,
+);
+
+/// Second eligible specialisation for Increment 3C.3 multi-scope tests:
+/// level-wide (gradeId null) English, same server-authorised country.
+const _specLevelWide = TeacherSpecialisation(
+  id: 'spec-2',
+  countryCode: 'TZ',
+  educationSystemId: 'sys-1',
+  curriculumId: 'cur-2',
+  educationLevelId: 'lvl-2',
+  subjectId: 'sub-2',
+  isActive: true,
+);
+
+const _inactiveSpec = TeacherSpecialisation(
+  id: 'spec-inactive',
+  countryCode: 'TZ',
+  educationSystemId: 'sys-1',
+  curriculumId: 'cur-1',
+  educationLevelId: 'lvl-1',
+  gradeId: 'grd-3',
+  subjectId: 'sub-1',
+  isActive: false,
+);
+
+const _unverifiedProfile = TeacherProfile(
+  userId: 'teacher-1',
+  fullName: 'Amina Juma',
+  countryCode: 'TZ',
+  verificationStatus: TeacherVerificationStatus.unverified,
+  educationSystemId: 'sys-1',
+  professionalTitle: 'Mathematics Teacher',
+);
+
+/// Server capabilities authorising both [_spec] and [_specLevelWide].
+LessonAuthoringCapabilities _capableMulti() =>
+    LessonAuthoringCapabilities.fromJson(const {
+      'authenticated': true,
+      'can_author': false,
+      'is_teacher': true,
+      'is_verified_teacher': true,
+      'teacher_verification_status': 'verified',
+      'can_teacher_author': true,
+      'authoring_mode': 'teacher_author',
+      'teacher_authoring_scopes': [
+        {
+          'country_code': 'TZ',
+          'curriculum_id': 'cur-1',
+          'education_level_id': 'lvl-1',
+          'grade_id': 'grd-3',
+          'subject_id': 'sub-1',
+        },
+        {
+          'country_code': 'TZ',
+          'curriculum_id': 'cur-2',
+          'education_level_id': 'lvl-2',
+          'grade_id': null,
+          'subject_id': 'sub-2',
+        },
+      ],
+      'roles': <String>[],
+    });
+
+const _multiCatalogue = EducationCatalog(
+  countries: [EducationCountry(code: 'TZ', name: 'Tanzania')],
+  systems: [],
+  curricula: [
+    Curriculum(
+      id: 'cur-1',
+      countryCode: 'TZ',
+      educationSystemId: 'sys-1',
+      name: 'TIE National Curriculum',
+      code: 'TIE',
+    ),
+    Curriculum(
+      id: 'cur-2',
+      countryCode: 'TZ',
+      educationSystemId: 'sys-1',
+      name: 'TIE English Language Curriculum',
+      code: 'TIE-EN',
+    ),
+  ],
+  levels: [
+    EducationLevel(
+      id: 'lvl-1',
+      curriculumId: 'cur-1',
+      name: 'Primary',
+      code: 'PRI',
+      sequence: 1,
+    ),
+    EducationLevel(
+      id: 'lvl-2',
+      curriculumId: 'cur-2',
+      name: 'Secondary',
+      code: 'SEC',
+      sequence: 1,
+    ),
+  ],
+  grades: [
+    EducationGrade(
+      id: 'grd-3',
+      educationLevelId: 'lvl-1',
+      curriculumId: 'cur-1',
+      name: 'Grade 3',
+      code: 'G3',
+      sequence: 3,
+    ),
+  ],
+  schools: [],
+);
+
+const _longSwCatalogue = EducationCatalog(
+  countries: [
+    EducationCountry(code: 'TZ', name: 'Jamuhuri ya Muungano wa Tanzania'),
+  ],
+  systems: [],
+  curricula: [
+    Curriculum(
+      id: 'cur-1',
+      countryCode: 'TZ',
+      educationSystemId: 'sys-1',
+      name:
+          'Mtaala wa Kitaifa wa Tanzania wa Elimu ya Msingi na Sekondari kwa Shule za Serikali na Binafsi',
+      code: 'TIE',
+    ),
+    Curriculum(
+      id: 'cur-2',
+      countryCode: 'TZ',
+      educationSystemId: 'sys-1',
+      name:
+          'Mtaala wa Lugha ya Kiingereza wa Elimu ya Sekondari ya Tanzania kwa Wanafunzi Wote wa Shule za Umma',
+      code: 'TIE-EN',
+    ),
+  ],
+  levels: [
+    EducationLevel(
+      id: 'lvl-1',
+      curriculumId: 'cur-1',
+      name: 'Elimu ya Msingi kwa Watoto wa Tanzania',
+      code: 'PRI',
+      sequence: 1,
+    ),
+    EducationLevel(
+      id: 'lvl-2',
+      curriculumId: 'cur-2',
+      name: 'Elimu ya Sekondari kwa Watoto wa Tanzania',
+      code: 'SEC',
+      sequence: 1,
+    ),
+  ],
+  grades: [
+    EducationGrade(
+      id: 'grd-3',
+      educationLevelId: 'lvl-1',
+      curriculumId: 'cur-1',
+      name: 'Darasa la Tatu la Shule ya Msingi',
+      code: 'G3',
+      sequence: 3,
+    ),
+  ],
+  schools: [],
 );
 
 /// Fetch-free repository fake: the SupabaseClient is never dereferenced by
@@ -129,6 +338,20 @@ class _FakeTeacherRepository extends TeacherRepository {
     if (deactivateError != null) throw deactivateError!;
     if (failUpdates) throw StateError('network');
   }
+
+  /// Display-only subject names for the 3C.3 picker (failUpdates simulates
+  /// a subject-list failure; the picker must degrade gracefully).
+  @override
+  Future<Map<String, String>> getPublishedSubjectNames(
+    Set<String> subjectIds,
+  ) async {
+    if (failUpdates) throw StateError('network');
+    const names = {'sub-1': 'Mathematics', 'sub-2': 'English Language'};
+    return {
+      for (final id in subjectIds)
+        if (names[id] != null) id: names[id]!,
+    };
+  }
 }
 
 final List<SupabaseClient> _createdClients = [];
@@ -152,35 +375,39 @@ const _emptyCatalogue = EducationCatalog(
   schools: [],
 );
 
-GoRouter _router(Widget home) => GoRouter(
-  initialLocation: '/',
-  routes: [
-    GoRoute(
-      path: '/',
-      builder: (_, _) => Scaffold(body: home),
-    ),
-    GoRoute(
-      path: AppRoutes.account,
-      builder: (_, _) => const Text('account-route'),
-    ),
-    GoRoute(
-      path: AppRoutes.teacher,
-      builder: (_, _) => const Text('teacher-home-route'),
-    ),
-    GoRoute(
-      path: AppRoutes.authorNewLesson,
-      builder: (_, _) => const Text('author-lesson-route'),
-    ),
-    GoRoute(
-      path: AppRoutes.teacherLessons,
-      builder: (_, _) => const Text('teacher-lessons-route'),
-    ),
-    GoRoute(
-      path: AppRoutes.teacherOnboarding,
-      builder: (_, _) => const Text('teacher-onboarding-route'),
-    ),
-  ],
-);
+GoRouter _router(Widget home, {void Function(Object? extra)? onAuthorLaunch}) =>
+    GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => Scaffold(body: home),
+        ),
+        GoRoute(
+          path: AppRoutes.account,
+          builder: (_, _) => const Text('account-route'),
+        ),
+        GoRoute(
+          path: AppRoutes.teacher,
+          builder: (_, _) => const Text('teacher-home-route'),
+        ),
+        GoRoute(
+          path: AppRoutes.authorNewLesson,
+          builder: (_, state) {
+            onAuthorLaunch?.call(state.extra);
+            return const Text('author-lesson-route');
+          },
+        ),
+        GoRoute(
+          path: AppRoutes.teacherLessons,
+          builder: (_, _) => const Text('teacher-lessons-route'),
+        ),
+        GoRoute(
+          path: AppRoutes.teacherOnboarding,
+          builder: (_, _) => const Text('teacher-onboarding-route'),
+        ),
+      ],
+    );
 
 LessonAuthoringCapabilities _capable() =>
     LessonAuthoringCapabilities.fromJson(const {
@@ -191,8 +418,15 @@ LessonAuthoringCapabilities _capable() =>
       'teacher_verification_status': 'verified',
       'can_teacher_author': true,
       'authoring_mode': 'teacher_author',
+      // Full server scope tuple matching [_spec] (Increment 3C.3).
       'teacher_authoring_scopes': [
-        {'country_code': 'TZ', 'subject_id': 'sub-1'},
+        {
+          'country_code': 'TZ',
+          'curriculum_id': 'cur-1',
+          'education_level_id': 'lvl-1',
+          'grade_id': 'grd-3',
+          'subject_id': 'sub-1',
+        },
       ],
       'roles': <String>[],
     });
@@ -221,6 +455,9 @@ Future<ProviderContainer> _pumpScreen(
   bool capabilitiesLoading = false,
   Object? catalogueError,
   bool catalogueLoading = false,
+  EducationCatalog? catalogueOverride,
+  bool specialisationsLoading = false,
+  void Function(Object? extra)? onAuthorLaunch,
   bool capabilityDenied = false,
   _FakeTeacherRepository? repository,
   // Mutable capabilities source for tap-time revocation tests: each
@@ -235,6 +472,9 @@ Future<ProviderContainer> _pumpScreen(
   Locale locale = const Locale('en'),
   Size size = const Size(1280, 900),
   bool settle = true,
+  // 3C.5: large-text-scale accessibility checks override the system
+  // textScaler for the pumped app (default = platform, i.e. 1.0).
+  double? textScale,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -251,6 +491,7 @@ Future<ProviderContainer> _pumpScreen(
         return value.value;
       }),
       myTeacherSpecialisationsProvider.overrideWith((ref) async {
+        if (specialisationsLoading) await Completer<void>().future;
         if (specialisationsError != null) throw specialisationsError;
         return specialisations;
       }),
@@ -269,11 +510,9 @@ Future<ProviderContainer> _pumpScreen(
               ? capabilitiesCalls![0] - 1
               : 0;
           final entry =
-              capabilitiesSequence[
-                index < capabilitiesSequence.length
-                    ? index
-                    : capabilitiesSequence.length - 1
-              ];
+              capabilitiesSequence[index < capabilitiesSequence.length
+                  ? index
+                  : capabilitiesSequence.length - 1];
           if (entry is LessonAuthoringCapabilities) return entry;
           throw entry;
         }
@@ -286,7 +525,7 @@ Future<ProviderContainer> _pumpScreen(
       educationCatalogProvider.overrideWith((ref) async {
         if (catalogueLoading) await Completer<void>().future;
         if (catalogueError != null) throw catalogueError;
-        return _emptyCatalogue;
+        return catalogueOverride ?? _emptyCatalogue;
       }),
     ],
   );
@@ -300,6 +539,14 @@ Future<ProviderContainer> _pumpScreen(
       container: container,
       child: MaterialApp.router(
         locale: locale,
+        builder: textScale == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(textScale),
+                ),
+                child: child!,
+              ),
         // Mirrors lib/app.dart delegates.
         // ignore: deprecated_member_use
         localizationsDelegates: const [
@@ -311,7 +558,7 @@ Future<ProviderContainer> _pumpScreen(
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        routerConfig: _router(home),
+        routerConfig: _router(home, onAuthorLaunch: onAuthorLaunch),
       ),
     ),
   );
@@ -322,6 +569,18 @@ Future<ProviderContainer> _pumpScreen(
     await tester.pump(const Duration(milliseconds: 50));
   }
   return container;
+}
+
+/// Scrolls the first [Scrollable] until [text] is visible (dashboard
+/// tests only; kept local so existing scroll helpers stay untouched).
+Future<void> scrollToText(WidgetTester tester, String text) async {
+  final finder = find.text(text).first;
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pump();
 }
 
 Future<void> _expectNoOverflow(WidgetTester tester) async {
@@ -447,6 +706,7 @@ void main() {
         tester,
         const TeacherHomeScreen(),
         profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec],
       );
       expect(find.text('Create Lesson'), findsWidgets);
       await tester.tap(find.text('Create Lesson').first);
@@ -533,7 +793,298 @@ void main() {
       expect(updated, findsOneWidget);
       final text = tester.widget<Text>(updated).data ?? '';
       expect(text, contains('2026'));
-      expect(text, contains('05'));
+      // 3C.5: dates are now locale-formatted (yMMMd) — "Mar 5, 2026"
+      // replaces the previous hand-rolled zero-padded "05 Mar 2026".
+      expect(text, contains('Mar 5, 2026'));
+      await _expectNoOverflow(tester);
+    });
+  });
+
+  group('My Lessons workflow clarity (Increment 3C.2)', () {
+    testWidgets(
+      'groups drafts and revisions with independent counts and empties',
+      (tester) async {
+        await _pumpScreen(
+          tester,
+          const TeacherLessonsScreen(),
+          profile: const AsyncValue.data(_verifiedProfile),
+          lessons: AsyncValue.data([
+            _olderDraftLesson,
+            _revisionLesson,
+            _draftLesson,
+          ]),
+        );
+
+        expect(find.text('Drafts'), findsWidgets);
+        expect(find.text('Revision requested'), findsWidgets);
+        expect(find.text('2'), findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
+        expect(find.text('Fractions Introduction'), findsOneWidget);
+        expect(find.text('Whole Numbers Warm-Up'), findsOneWidget);
+        expect(find.text('Decimals Review'), findsOneWidget);
+        expect(find.text('Continue editing'), findsNWidgets(2));
+        expect(find.text('Reopen revision'), findsOneWidget);
+        expect(find.text('Subject: Mathematics'), findsWidgets);
+        expect(find.text('Last update unavailable'), findsOneWidget);
+        await _expectNoOverflow(tester);
+
+        await _pumpScreen(
+          tester,
+          const TeacherLessonsScreen(),
+          profile: const AsyncValue.data(_verifiedProfile),
+          lessons: AsyncValue.data([_revisionLesson]),
+        );
+        expect(find.text('No draft lessons yet'), findsOneWidget);
+        expect(find.text('Decimals Review'), findsOneWidget);
+        expect(find.text('No lessons need revision'), findsNothing);
+        await _expectNoOverflow(tester);
+      },
+    );
+
+    testWidgets(
+      'searches by title, filters by status, sorts newest first, clears all',
+      (tester) async {
+        await _pumpScreen(
+          tester,
+          const TeacherLessonsScreen(),
+          profile: const AsyncValue.data(_verifiedProfile),
+          lessons: AsyncValue.data([
+            _olderDraftLesson,
+            _revisionLesson,
+            _datedLesson,
+          ]),
+        );
+
+        final draftTitleY = tester
+            .getTopLeft(find.text('Fractions Practice'))
+            .dy;
+        final olderDraftY = tester
+            .getTopLeft(find.text('Whole Numbers Warm-Up'))
+            .dy;
+        expect(draftTitleY, lessThan(olderDraftY));
+
+        await tester.tap(find.widgetWithText(AppButton, 'Revision requested'));
+        await tester.pump();
+        expect(find.text('Decimals Review'), findsOneWidget);
+        expect(find.text('Fractions Practice'), findsNothing);
+        expect(find.text('Whole Numbers Warm-Up'), findsNothing);
+
+        await tester.tap(find.widgetWithText(AppButton, 'Drafts'));
+        await tester.pump();
+        expect(find.text('Fractions Practice'), findsOneWidget);
+        expect(find.text('Whole Numbers Warm-Up'), findsOneWidget);
+        expect(find.text('Decimals Review'), findsNothing);
+
+        await tester.tap(find.text('All lessons'));
+        await tester.pump();
+        expect(find.text('Fractions Practice'), findsOneWidget);
+        expect(find.text('Decimals Review'), findsOneWidget);
+        expect(find.text('Clear search and filters'), findsNothing);
+
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Search lessons by title'),
+          'fractions',
+        );
+        await tester.pump();
+        expect(find.text('Fractions Practice'), findsOneWidget);
+        expect(find.text('Whole Numbers Warm-Up'), findsNothing);
+        expect(find.text('Decimals Review'), findsNothing);
+        expect(find.text('Clear search and filters'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(AppButton, 'Revision requested'));
+        await tester.pump();
+        // Search (“fractions”) and the revision filter intersect: the only
+        // revision lesson is “Decimals Review”, so there are no matches.
+        expect(find.text('Fractions Practice'), findsNothing);
+        expect(find.text('Decimals Review'), findsNothing);
+        expect(find.text('No lessons match your search'), findsOneWidget);
+
+        await tester.tap(find.text('Clear search and filters'));
+        await tester.pump();
+        expect(find.text('Fractions Practice'), findsOneWidget);
+        expect(find.text('Whole Numbers Warm-Up'), findsOneWidget);
+        expect(find.text('Decimals Review'), findsOneWidget);
+        expect(find.text('No lessons match your search'), findsNothing);
+
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Search lessons by title'),
+          'not-a-real-lesson-title',
+        );
+        await tester.pump();
+        expect(find.text('No lessons match your search'), findsOneWidget);
+        expect(
+          find.text('Try a different title or clear the search and filters.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byTooltip('Clear search'));
+        await tester.pump();
+        expect(find.text('Fractions Practice'), findsOneWidget);
+        expect(find.text('No lessons match your search'), findsNothing);
+        await _expectNoOverflow(tester);
+      },
+    );
+
+    testWidgets(
+      'revision launch requires fresh capabilities; denial and RPC failure differ',
+      (tester) async {
+        final launchCalls = <int>[0];
+        await _pumpScreen(
+          tester,
+          const TeacherLessonsScreen(),
+          profile: const AsyncValue.data(_verifiedProfile),
+          capabilitiesSequence: [_capable(), _capable()],
+          capabilitiesCalls: launchCalls,
+          lessons: AsyncValue.data([_revisionLesson]),
+        );
+        final callsAfterLoad = launchCalls[0];
+        await tester.ensureVisible(find.text('Reopen revision'));
+        await tester.tap(find.text('Reopen revision'));
+        await tester.pumpAndSettle();
+        expect(launchCalls[0], greaterThan(callsAfterLoad));
+        expect(find.text('author-lesson-route'), findsOneWidget);
+        await _expectNoOverflow(tester);
+      },
+    );
+
+    testWidgets('revision denial and RPC failure are not conflated', (
+      tester,
+    ) async {
+      final deniedCalls = <int>[0];
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        capabilitiesSequence: [_capable(), _denied()],
+        capabilitiesCalls: deniedCalls,
+        lessons: AsyncValue.data([_revisionLesson]),
+      );
+      final deniedAfterLoad = deniedCalls[0];
+      await tester.ensureVisible(find.text('Reopen revision'));
+      await tester.tap(find.text('Reopen revision'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(deniedCalls[0], greaterThan(deniedAfterLoad));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(
+        find.textContaining(
+          'Authoring is available once your verification is approved',
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('Could not check your authoring permissions'),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+      // Drain the denial SnackBar so its text cannot bleed into the
+      // independently pumped RPC-failure scenario below.
+      ScaffoldMessenger.of(
+        tester.element(find.byType(TeacherLessonsScreen)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+
+      final errorCalls = <int>[0];
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        capabilitiesSequence: [_capable(), StateError('rpc down')],
+        capabilitiesCalls: errorCalls,
+        lessons: AsyncValue.data([_revisionLesson]),
+      );
+      final errorAfterLoad = errorCalls[0];
+      await tester.ensureVisible(find.text('Reopen revision'));
+      await tester.tap(find.text('Reopen revision'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(errorCalls[0], greaterThan(errorAfterLoad));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(
+        find.textContaining('Could not check your authoring permissions'),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining(
+          'Authoring is available once your verification is approved',
+        ),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('long English and Kiswahili lessons fit narrow screens', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_longEnglishLesson, _longSwahiliLesson]),
+        size: const Size(320, 640),
+      );
+      expect(find.text(_longEnglishLesson.title), findsOneWidget);
+      expect(find.text(_longSwahiliLesson.title), findsOneWidget);
+      expect(
+        find.text(
+          'Subject: Mathematics and Numeracy for Primary School Learners',
+        ),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: const AsyncValue.data([_longSwahiliLesson]),
+        locale: const Locale('sw'),
+        size: const Size(320, 640),
+      );
+      expect(find.text(_longSwahiliLesson.title), findsOneWidget);
+      expect(
+        find.text(
+          'Somo: Hisabati na Elimu ya Uponyaji kwa Wanafunzi wa Shule ya Msingi',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Muda wa mwisho wa kusasisha haupatikani'),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('unsupported statuses never reach grouped cards', (
+      tester,
+    ) async {
+      const publishedLesson = TeacherLessonSummary(
+        id: 'lesson-published',
+        title: 'Published Fractions',
+        status: 'published',
+        updatedAt: null,
+      );
+      const submittedLesson = TeacherLessonSummary(
+        id: 'lesson-submitted',
+        title: 'Submitted Decimals',
+        status: 'submitted',
+        updatedAt: null,
+      );
+
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: const AsyncValue.data([
+          _draftLesson,
+          publishedLesson,
+          submittedLesson,
+        ]),
+      );
+
+      expect(find.text('Fractions Introduction'), findsOneWidget);
+      expect(find.text('Published Fractions'), findsNothing);
+      expect(find.text('Submitted Decimals'), findsNothing);
       await _expectNoOverflow(tester);
     });
   });
@@ -599,7 +1150,7 @@ void main() {
     );
 
     testWidgets(
-      'lessons: revocation at Open blocks launch and shows locked message',
+      'lessons: revocation at Continue editing blocks launch and shows locked message',
       (tester) async {
         final calls = <int>[0];
         await _pumpScreen(
@@ -612,8 +1163,8 @@ void main() {
         );
         final callsAfterLoad = calls[0];
 
-        await tester.ensureVisible(find.text('Open lesson'));
-        await tester.tap(find.text('Open lesson'));
+        await tester.ensureVisible(find.text('Continue editing'));
+        await tester.tap(find.text('Continue editing'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
@@ -630,7 +1181,7 @@ void main() {
     );
 
     testWidgets(
-      'lessons: error at Open blocks launch and shows load-failed message',
+      'lessons: error at Continue editing blocks launch and shows load-failed message',
       (tester) async {
         final calls = <int>[0];
         await _pumpScreen(
@@ -643,8 +1194,8 @@ void main() {
         );
         final callsAfterLoad = calls[0];
 
-        await tester.ensureVisible(find.text('Open lesson'));
-        await tester.tap(find.text('Open lesson'));
+        await tester.ensureVisible(find.text('Continue editing'));
+        await tester.tap(find.text('Continue editing'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
@@ -657,6 +1208,870 @@ void main() {
         await _expectNoOverflow(tester);
       },
     );
+  });
+
+  group('Dashboard intelligence (Increment 3C.4)', () {
+    testWidgets('attention lists revisions first; continue lists drafts', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_olderDraftLesson, _revisionLesson]),
+      );
+      expect(find.text('Needs your attention'), findsOneWidget);
+      expect(find.text('Decimals Review'), findsOneWidget);
+      expect(find.text('Reopen revision'), findsWidgets);
+      expect(find.text('Continue where you left off'), findsOneWidget);
+      expect(find.text('Whole Numbers Warm-Up'), findsOneWidget);
+      expect(find.text('Continue editing'), findsWidgets);
+      expect(find.text('Your progress'), findsOneWidget);
+      expect(
+        find.text('1 draft lesson in progress · 1 lesson needs revision'),
+        findsOneWidget,
+      );
+      expect(find.text('What to do next'), findsOneWidget);
+      expect(
+        find.textContaining('Review and update your revision-requested'),
+        findsWidgets,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('clean workspace shows all-clear, not attention', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: const AsyncValue.data([]),
+      );
+      expect(find.text('Needs your attention'), findsNothing);
+      expect(
+        find.text('Nothing needs your attention right now.'),
+        findsOneWidget,
+      );
+      expect(find.text('Continue where you left off'), findsOneWidget);
+      expect(
+        find.text('Draft lessons you are working on will appear here.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('No draft lessons yet · no lessons need revision'),
+        findsOneWidget,
+      );
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Create a new lesson when you are ready.'),
+        findsWidgets,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('attention caps preview and links to all lessons', (
+      tester,
+    ) async {
+      final revisions = [
+        for (var i = 1; i <= 4; i++)
+          TeacherLessonSummary(
+            id: 'rev-$i',
+            title: 'Revision Lesson $i',
+            status: 'revision_requested',
+            updatedAt: DateTime(2026, 1, i),
+          ),
+      ];
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data(revisions),
+      );
+      expect(find.text('Revision Lesson 4'), findsOneWidget);
+      expect(find.text('Revision Lesson 3'), findsOneWidget);
+      expect(find.text('Revision Lesson 2'), findsOneWidget);
+      expect(find.text('Revision Lesson 1'), findsNothing);
+      expect(find.text('View revision-requested lessons'), findsOneWidget);
+      await scrollToText(
+        tester,
+        'No draft lessons yet · 4 lessons need revision',
+      );
+      expect(
+        find.text('No draft lessons yet · 4 lessons need revision'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('View revision-requested lessons'));
+      await tester.tap(find.text('View revision-requested lessons'));
+      await tester.pumpAndSettle();
+      expect(find.text('teacher-lessons-route'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('continue preview is most-recent-first and capped', (
+      tester,
+    ) async {
+      final drafts = [
+        for (var i = 1; i <= 4; i++)
+          TeacherLessonSummary(
+            id: 'draft-$i',
+            title: 'Draft Lesson $i',
+            status: 'draft',
+            updatedAt: DateTime(2026, 2, i),
+          ),
+      ];
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data(drafts),
+      );
+      expect(find.text('Draft Lesson 4'), findsOneWidget);
+      expect(find.text('Draft Lesson 3'), findsOneWidget);
+      expect(find.text('Draft Lesson 2'), findsOneWidget);
+      expect(find.text('Draft Lesson 1'), findsNothing);
+      expect(
+        find.text('4 draft lessons in progress · no lessons need revision'),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('unsupported statuses never surface on dashboard', (
+      tester,
+    ) async {
+      const publishedLesson = TeacherLessonSummary(
+        id: 'lesson-published',
+        title: 'Published Fractions',
+        status: 'published',
+        updatedAt: null,
+      );
+      const submittedLesson = TeacherLessonSummary(
+        id: 'lesson-submitted',
+        title: 'Submitted Decimals',
+        status: 'submitted',
+        updatedAt: null,
+      );
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: const AsyncValue.data([
+          _draftLesson,
+          publishedLesson,
+          submittedLesson,
+        ]),
+      );
+      expect(find.text('Fractions Introduction'), findsOneWidget);
+      expect(find.text('Published Fractions'), findsNothing);
+      expect(find.text('Submitted Decimals'), findsNothing);
+      expect(
+        find.text('1 draft lesson in progress · no lessons need revision'),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+  });
+
+  group('Dashboard actions (Increment 3C.4)', () {
+    testWidgets('continue row opens studio with lesson context', (
+      tester,
+    ) async {
+      Object? launched;
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_olderDraftLesson]),
+        onAuthorLaunch: (extra) => launched = extra,
+      );
+      await tester.ensureVisible(find.text('Continue editing'));
+      await tester.tap(find.text('Continue editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsOneWidget);
+      final ctx = launched! as AuthorLessonLaunchContext;
+      expect(ctx.lessonId, 'lesson-older-draft');
+      expect(ctx.sourceEntry, 'teacher_workspace');
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('revision row revalidates caps; revocation blocks', (
+      tester,
+    ) async {
+      final calls = <int>[0];
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        capabilitiesSequence: [_capable(), _denied()],
+        capabilitiesCalls: calls,
+        lessons: AsyncValue.data([_revisionLesson]),
+      );
+      final callsAfterLoad = calls[0];
+      await tester.ensureVisible(find.text('Reopen revision'));
+      await tester.tap(find.text('Reopen revision'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(calls[0], greaterThan(callsAfterLoad));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(
+        find.textContaining(
+          'Authoring is available once your verification is approved',
+        ),
+        findsWidgets,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('revision row RPC failure is distinct from denial', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        capabilitiesSequence: [_capable(), StateError('rpc down')],
+        capabilitiesCalls: <int>[0],
+        lessons: AsyncValue.data([_revisionLesson]),
+      );
+      await tester.ensureVisible(find.text('Reopen revision'));
+      await tester.tap(find.text('Reopen revision'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(
+        find.textContaining('Could not check your authoring permissions'),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining(
+          'Authoring is available once your verification is approved',
+        ),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('incomplete profile appears once inside attention', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_bareProfile),
+        lessons: const AsyncValue.data([]),
+      );
+      await scrollToText(tester, 'Needs your attention');
+      expect(find.text('Needs your attention'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Complete your professional profile to help education staff verify you.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Set up my teacher profile'), findsOneWidget);
+      expect(
+        find.textContaining('Complete your professional profile.'),
+        findsWidgets,
+      );
+      await tester.ensureVisible(find.text('Set up my teacher profile'));
+      await tester.tap(find.text('Set up my teacher profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('teacher-onboarding-route'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('incomplete profile prompt shows before dashboard settles', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: const AsyncValue.data([]),
+      );
+      expect(find.text('Needs your attention'), findsNothing);
+      expect(
+        find.text('Nothing needs your attention right now.'),
+        findsOneWidget,
+      );
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_bareProfile),
+        lessons: const AsyncValue.data([]),
+      );
+      expect(find.text('Needs your attention'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Complete your professional profile to help education staff verify you.',
+        ),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+  });
+
+  group('Dashboard states (Increment 3C.4)', () {
+    testWidgets('lessons error hides dashboard until retry succeeds', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.error(StateError('db'), StackTrace.empty),
+      );
+      expect(find.textContaining('Could not load your lessons'), findsWidgets);
+      expect(find.text('Needs your attention'), findsNothing);
+      expect(find.text('Continue where you left off'), findsNothing);
+      expect(find.text('Your progress'), findsNothing);
+      expect(
+        find.text('Nothing needs your attention right now.'),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('suspended dashboard is read-only with locked rows', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_suspendedProfile),
+        lessons: AsyncValue.data([_revisionLesson, _olderDraftLesson]),
+        specialisations: const [_spec],
+      );
+      expect(find.text('Needs your attention'), findsOneWidget);
+      expect(find.text('Decimals Review'), findsOneWidget);
+      expect(find.text('Whole Numbers Warm-Up'), findsWidgets);
+      await scrollToText(tester, 'Reopen revision');
+      await tester.tap(find.text('Reopen revision').first);
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('unverified dashboard locks create, no false create step', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+        lessons: const AsyncValue.data([]),
+        capabilityDenied: true,
+      );
+      final button = tester.widget<AppButton>(
+        find.widgetWithText(AppButton, 'Create Lesson'),
+      );
+      expect(button.onPressed, isNull);
+      expect(
+        find.textContaining('Authoring is not available yet.'),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('Create your first lesson to get started.'),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('dashboard semantics expose counts and next step', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_revisionLesson, _olderDraftLesson]),
+      );
+      final handle = tester.ensureSemantics();
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Needs your attention.*Needing revision 1', dotAll: true),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Your progress.*1 draft lesson in progress', dotAll: true),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Continue editing: Whole Numbers Warm-Up', dotAll: true),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp('What to do next.*revision-requested', dotAll: true),
+        ),
+        findsWidgets,
+      );
+      handle.dispose();
+      await _expectNoOverflow(tester);
+    });
+  });
+
+  group('Dashboard responsive (Increment 3C.4)', () {
+    testWidgets('long Kiswahili dashboard fits 320px', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_longSwahiliLesson]),
+        locale: const Locale('sw'),
+        size: const Size(320, 640),
+      );
+      expect(find.text('Inahitaji umakini wako'), findsOneWidget);
+      expect(
+        find.textContaining('Kuelewa Sehemu, Desimali na Asilimia'),
+        findsOneWidget,
+      );
+      expect(find.text('Fungua tena marekebisho'), findsWidgets);
+      expect(find.text('Maendeleo yako'), findsOneWidget);
+      await scrollToText(
+        tester,
+        'Hakuna masomo ya rasimu bado · somo 1 linahitaji marekebisho',
+      );
+      expect(
+        find.text(
+          'Hakuna masomo ya rasimu bado · somo 1 linahitaji marekebisho',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Cha kufanya kinachofuata'), findsOneWidget);
+      await scrollToText(tester, 'Cha kufanya kinachofuata');
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('dashboard rows overflow-safe at all responsive sizes', (
+      tester,
+    ) async {
+      for (final size in const [
+        Size(320, 640),
+        Size(834, 1112),
+        Size(1280, 900),
+      ]) {
+        await _pumpScreen(
+          tester,
+          const TeacherHomeScreen(),
+          profile: const AsyncValue.data(_longNameProfile),
+          lessons: AsyncValue.data([_longEnglishLesson, _revisionLesson]),
+          size: size,
+        );
+        await _expectNoOverflow(tester);
+        final nextStep = find.textContaining('Review and update');
+        if (nextStep.evaluate().isNotEmpty) {
+          await tester.ensureVisible(nextStep.first);
+        }
+        await _expectNoOverflow(tester);
+      }
+    });
+  });
+
+  group('Specialisation scope selection (Increment 3C.3)', () {
+    testWidgets('no eligible specialisation shows explanation, no launch', (
+      tester,
+    ) async {
+      Object? launched;
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        onAuthorLaunch: (extra) => launched = extra,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('No active teaching specialisation'), findsOneWidget);
+      expect(
+        find.textContaining('contact a LearnTZ administrator'),
+        findsOneWidget,
+      );
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(launched, isNull);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('inactive-only specialisations are not eligible', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_inactiveSpec],
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('No active teaching specialisation'), findsOneWidget);
+      expect(find.text('author-lesson-route'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets(
+      'single eligible specialisation launches directly with its scope',
+      (tester) async {
+        Object? launched;
+        await _pumpScreen(
+          tester,
+          const TeacherHomeScreen(),
+          profile: const AsyncValue.data(_verifiedProfile),
+          specialisations: const [_spec],
+          catalogueOverride: _multiCatalogue,
+          onAuthorLaunch: (extra) => launched = extra,
+        );
+        await tester.tap(find.text('Create Lesson').first);
+        await tester.pumpAndSettle();
+        expect(find.text('author-lesson-route'), findsOneWidget);
+        expect(find.text('Choose a teaching specialisation'), findsNothing);
+        expect(launched, isA<AuthorLessonLaunchContext>());
+        final ctx = launched! as AuthorLessonLaunchContext;
+        expect(ctx.countryCode, 'TZ');
+        expect(ctx.countryName, 'Tanzania');
+        expect(ctx.curriculumId, 'cur-1');
+        expect(ctx.curriculumName, 'TIE National Curriculum');
+        expect(ctx.educationLevelId, 'lvl-1');
+        expect(ctx.educationLevelName, 'Primary');
+        expect(ctx.gradeId, 'grd-3');
+        expect(ctx.gradeName, 'Grade 3');
+        expect(ctx.subjectId, 'sub-1');
+        expect(ctx.subjectName, 'Mathematics');
+        expect(ctx.mainCompetenceId, isNull);
+        expect(ctx.specificCompetenceId, isNull);
+        expect(ctx.topicId, isNull);
+        expect(ctx.lessonId, isNull);
+        expect(ctx.sourceEntry, 'teacher_workspace');
+        await _expectNoOverflow(tester);
+      },
+    );
+
+    testWidgets('multiple scopes require explicit selection; cancel aborts', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec, _specLevelWide],
+        capabilitiesSequence: [_capableMulti(), _capableMulti()],
+        catalogueOverride: _multiCatalogue,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Choose a teaching specialisation'), findsOneWidget);
+      expect(find.text('Curriculum: TIE National Curriculum'), findsOneWidget);
+      expect(
+        find.text('Curriculum: TIE English Language Curriculum'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Education level: Secondary (Whole education level)'),
+        findsOneWidget,
+      );
+      expect(find.text('Selected'), findsNothing);
+      final confirm = tester.widget<AppButton>(
+        find.byKey(const Key('teacher-scope-confirm')),
+      );
+      expect(confirm.onPressed, isNull);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(find.text('Choose a teaching specialisation'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('explicit selection launches the chosen scope only', (
+      tester,
+    ) async {
+      Object? launched;
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec, _specLevelWide],
+        capabilitiesSequence: [_capableMulti(), _capableMulti()],
+        catalogueOverride: _multiCatalogue,
+        onAuthorLaunch: (extra) => launched = extra,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.text('Subject: English Language'));
+      await tester.tap(find.text('Subject: English Language'));
+      await tester.pump();
+      expect(find.text('Selected'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('teacher-scope-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsOneWidget);
+      final ctx = launched! as AuthorLessonLaunchContext;
+      expect(ctx.curriculumId, 'cur-2');
+      expect(ctx.curriculumName, 'TIE English Language Curriculum');
+      expect(ctx.educationLevelId, 'lvl-2');
+      expect(ctx.gradeId, isNull);
+      expect(ctx.gradeName, isNull);
+      expect(ctx.subjectId, 'sub-2');
+      expect(ctx.subjectName, 'English Language');
+      expect(ctx.mainCompetenceId, isNull);
+      expect(ctx.specificCompetenceId, isNull);
+      expect(ctx.sourceEntry, 'teacher_workspace');
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('capability revocation at tap prevents any scope launch', (
+      tester,
+    ) async {
+      final calls = <int>[0];
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec, _specLevelWide],
+        capabilitiesSequence: [_capableMulti(), _denied()],
+        capabilitiesCalls: calls,
+        catalogueOverride: _multiCatalogue,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(find.text('Choose a teaching specialisation'), findsNothing);
+      expect(
+        find.textContaining(
+          'Authoring is available once your verification is approved',
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('Could not check your authoring permissions'),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('RPC failure at tap is distinct from denial', (tester) async {
+      final calls = <int>[0];
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec],
+        capabilitiesSequence: [_capable(), StateError('rpc down')],
+        capabilitiesCalls: calls,
+        catalogueOverride: _multiCatalogue,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(
+        find.textContaining('Could not check your authoring permissions'),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining(
+          'Authoring is available once your verification is approved',
+        ),
+        findsNothing,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('stale local scope absent from server scopes is excluded', (
+      tester,
+    ) async {
+      Object? launched;
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        // Local list contains both specs, but the fresh server payload
+        // ([_capable]) authorises only _spec: launch proceeds directly
+        // with _spec and never offers the stale _specLevelWide.
+        specialisations: const [_spec, _specLevelWide],
+        catalogueOverride: _multiCatalogue,
+        onAuthorLaunch: (extra) => launched = extra,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsOneWidget);
+      expect(find.text('Choose a teaching specialisation'), findsNothing);
+      final ctx = launched! as AuthorLessonLaunchContext;
+      expect(ctx.curriculumId, 'cur-1');
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('unverified teacher cannot launch despite active scope', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+        specialisations: const [_spec],
+        capabilityDenied: true,
+        catalogueOverride: _multiCatalogue,
+      );
+      final button = tester.widget<AppButton>(
+        find.widgetWithText(AppButton, 'Create Lesson'),
+      );
+      expect(button.onPressed, isNull);
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(find.text('Choose a teaching specialisation'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('suspended teacher keeps locked create with active scope', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_suspendedProfile),
+        specialisations: const [_spec],
+      );
+      expect(
+        find.textContaining('Read-only access: your authoring is suspended'),
+        findsWidgets,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(find.text('Choose a teaching specialisation'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('specialisations load error blocks launch distinctly', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisationsError: StateError('db down'),
+        catalogueOverride: _multiCatalogue,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(
+        find.textContaining('Could not load your specialisations'),
+        findsWidgets,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('specialisations loading keeps launch pending, no route', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisationsLoading: true,
+        catalogueOverride: _multiCatalogue,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('author-lesson-route'), findsNothing);
+      expect(find.text('Choose a teaching specialisation'), findsNothing);
+      expect(find.text('No active teaching specialisation'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('my lessons create also resolves scope selection', (
+      tester,
+    ) async {
+      Object? launched;
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec],
+        catalogueOverride: _multiCatalogue,
+        onAuthorLaunch: (extra) => launched = extra,
+      );
+      await tester.ensureVisible(find.text('Create Lesson').first);
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pumpAndSettle();
+      expect(find.text('author-lesson-route'), findsOneWidget);
+      final ctx = launched! as AuthorLessonLaunchContext;
+      expect(ctx.curriculumId, 'cur-1');
+      expect(ctx.subjectId, 'sub-1');
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('long Kiswahili scope names fit 320px picker', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec, _specLevelWide],
+        capabilitiesSequence: [_capableMulti(), _capableMulti()],
+        catalogueOverride: _longSwCatalogue,
+        locale: const Locale('sw'),
+        size: const Size(320, 640),
+      );
+      await tester.ensureVisible(find.text('Tengeneza Somo').first);
+      await tester.tap(find.text('Tengeneza Somo').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Chagua utahususi wa kufundisha'), findsOneWidget);
+      expect(
+        find.textContaining('Mtaala wa Kitaifa wa Tanzania'),
+        findsOneWidget,
+      );
+      expect(find.text('Ghairi'), findsWidgets);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('picker semantics expose selected state accessibly', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec, _specLevelWide],
+        capabilitiesSequence: [_capableMulti(), _capableMulti()],
+        catalogueOverride: _multiCatalogue,
+      );
+      await tester.tap(find.text('Create Lesson').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Subject: Mathematics'));
+      await tester.pump();
+      final handle = tester.ensureSemantics();
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Subject: Mathematics.*Selected', dotAll: true),
+        ),
+        findsWidgets,
+      );
+      expect(find.byType(TeacherScopePicker), findsOneWidget);
+      handle.dispose();
+      await _expectNoOverflow(tester);
+    });
   });
 
   group('Profile save preserves area', () {
@@ -853,7 +2268,9 @@ void main() {
         lessons: const AsyncValue.data([_draftLesson]),
       );
       expect(find.text('Fractions Introduction'), findsOneWidget);
-      await tester.tap(find.text('Open lesson'));
+      expect(find.text('Continue editing'), findsOneWidget);
+      await tester.ensureVisible(find.text('Continue editing'));
+      await tester.tap(find.text('Continue editing'));
       await tester.pumpAndSettle();
       expect(find.text('author-lesson-route'), findsNothing);
       await _expectNoOverflow(tester);
@@ -1008,6 +2425,221 @@ void main() {
         await _expectNoOverflow(tester);
       });
     }
+  });
+
+  group('3C.5 localization, accessibility & regression hardening', () {
+    // --- Localized dates -------------------------------------------------
+    // Before 3C.5 the lesson "updated" date always rendered English month
+    // abbreviations (e.g. "05 Mar 2026") even in Kiswahili. yMMMd now
+    // follows the app locale: en → "Mar 5, 2026", sw → "5 Mac 2026".
+
+    testWidgets('lessons updated date is localized (en)', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_datedLesson]),
+      );
+      expect(find.textContaining('Mar 5, 2026'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('lessons updated date is localized (sw)', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_datedLesson]),
+        locale: const Locale('sw'),
+      );
+      expect(find.textContaining('5 Mac 2026'), findsOneWidget);
+      expect(find.textContaining('Mar 5, 2026'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('dashboard updated date is localized (sw)', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_revisionLesson]),
+        specialisations: const [_spec],
+        locale: const Locale('sw'),
+      );
+      await scrollToText(tester, 'Inahitaji umakini wako');
+      expect(find.textContaining('2 Apr 2026'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
+    // --- Large text scale (2.0x) at 320px --------------------------------
+    // Before 3C.5 the onboarding progress label row overflowed at 2.0x
+    // text scale. All teacher screens must lay out without overflow at
+    // 320x640 with a 2.0x system font scale.
+
+    testWidgets('onboarding holds at 320px 2.0x text scale (en)', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        size: const Size(320, 640),
+        textScale: 2.0,
+        settle: false,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('onboarding holds at 320px 2.0x text scale (sw)', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        locale: const Locale('sw'),
+        size: const Size(320, 640),
+        textScale: 2.0,
+        settle: false,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('onboarding profile step holds at 320px 2.0x', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        size: const Size(320, 640),
+        textScale: 2.0,
+        settle: false,
+      );
+      await tester.tap(find.text('Continue').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('home holds at 320px 2.0x text scale (sw)', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_draftLesson, _revisionLesson]),
+        specialisations: const [_spec],
+        locale: const Locale('sw'),
+        size: const Size(320, 640),
+        textScale: 2.0,
+        settle: false,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('lessons hold at 320px 2.0x text scale (sw)', (tester) async {
+      await _pumpScreen(
+        tester,
+        const TeacherLessonsScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        lessons: AsyncValue.data([_datedLesson, _revisionLesson]),
+        locale: const Locale('sw'),
+        size: const Size(320, 640),
+        textScale: 2.0,
+        settle: false,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('profile holds at 320px 2.0x text scale (en)', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherProfileScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        size: const Size(320, 640),
+        textScale: 2.0,
+        settle: false,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('profile edit holds at 320px 2.0x text scale (sw)', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherProfileScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+        specialisations: const [_spec],
+        locale: const Locale('sw'),
+        size: const Size(320, 640),
+        textScale: 2.0,
+        settle: false,
+      );
+      await tester.tap(find.textContaining('Hariri').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await _expectNoOverflow(tester);
+    });
+
+    // --- Touch targets -----------------------------------------------------
+    // AppButton sm/md visual heights (36/44dp) are below the 48dp WCAG
+    // minimum; the hit area must still be >= 48dp tall (3C.5).
+
+    testWidgets('AppButton sm/md hit area meets 48dp minimum', (
+      tester,
+    ) async {
+      for (final size in [AppButtonSize.sm, AppButtonSize.md]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppButton(
+                      label: 'Probe-${size.name}',
+                      size: size,
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final ink = find.ancestor(
+          of: find.text('Probe-${size.name}'),
+          matching: find.byType(InkWell),
+        );
+        expect(
+          tester.getRect(ink.first).height,
+          greaterThanOrEqualTo(48),
+          reason: 'AppButton.${size.name} hit height',
+        );
+      }
+    });
+
+    // --- Avatar semantics --------------------------------------------------
+    // The profile avatar must be announced by the teacher's full name,
+    // with the initials excluded from the semantics tree (3C.5).
+
+    testWidgets('profile avatar is labelled with the full name', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pumpScreen(
+        tester,
+        const TeacherProfileScreen(),
+        profile: const AsyncValue.data(_verifiedProfile),
+      );
+      expect(find.bySemanticsLabel('Amina Juma'), findsOneWidget);
+      handle.dispose();
+    });
   });
 }
 

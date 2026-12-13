@@ -71,6 +71,11 @@ import '../../features/social/screens/learner_social_profile_screen.dart';
 import '../../features/social/screens/people_you_may_know_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
 import '../../features/social/screens/blocked_muted_learners_screen.dart';
+import '../../features/teachers/screens/teacher_home_screen.dart';
+import '../../features/teachers/screens/teacher_lessons_screen.dart';
+import '../../features/teachers/screens/teacher_onboarding_screen.dart';
+import '../../features/teachers/screens/teacher_profile_screen.dart';
+import '../../features/teachers/teacher_providers.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
 
@@ -161,6 +166,10 @@ abstract final class AppRoutes {
       '/account/learners/$learnerId/devices';
   static const learnerLogin = '/learner-login';
   static const learnerDashboard = '/learner/dashboard';
+  static const teacher = '/teacher';
+  static const teacherOnboarding = '/teacher/onboarding';
+  static const teacherProfile = '/teacher/profile';
+  static const teacherLessons = '/teacher/lessons';
   static const contentStudio = '/content/studio';
   static const contentStudioEditor = '/content/studio/editor';
   static const authorNewLesson = '/content/studio/author-lesson';
@@ -186,6 +195,9 @@ final _routerAuthListenerProvider = Provider<_RouterAuthListener>((ref) {
     listener.refresh();
   });
   ref.listen(activeLearnerProvider, (previous, next) {
+    listener.refresh();
+  });
+  ref.listen(myTeacherProfileProvider, (previous, next) {
     listener.refresh();
   });
   ref.listen(adminSessionMfaVerifiedProvider, (previous, next) {
@@ -261,6 +273,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (path == AppRoutes.learnerDashboard && !isChildMode && !isSignedIn) {
         return AppRoutes.learnerLogin;
+      }
+
+      // Teacher workspace (`/teacher/*`): same auth identity, provisioned
+      // `teacher_profiles` row only. Loading waits; child-mode belongs to
+      // the learner dashboard; signed-out goes to sign-in; a loaded
+      // non-teacher returns to the account hub. Parent access is untouched.
+      final isTeacherRoute =
+          path == AppRoutes.teacher || path.startsWith('${AppRoutes.teacher}/');
+      if (isTeacherRoute) {
+        if (isChildMode) return AppRoutes.learnerDashboard;
+        if (!isSignedIn) {
+          return Uri(
+            path: AppRoutes.signIn,
+            queryParameters: {'next': path},
+          ).toString();
+        }
+        final isProvisioned = ref.read(isProvisionedTeacherProvider);
+        if (isProvisioned == false) return AppRoutes.account;
+        if (isProvisioned == null) return null;
       }
 
       if (isPasswordRecovery && path != AppRoutes.passwordRecovery) {
@@ -861,6 +892,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.contentStudioMedia,
             builder: (context, state) => const ContentMediaLibraryScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacher,
+            builder: (context, state) => const TeacherHomeScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherOnboarding,
+            builder: (context, state) => const TeacherOnboardingScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherProfile,
+            builder: (context, state) => const TeacherProfileScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherLessons,
+            builder: (context, state) => const TeacherLessonsScreen(),
           ),
         ],
       ),

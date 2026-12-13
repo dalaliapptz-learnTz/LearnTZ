@@ -10,6 +10,7 @@ import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/state/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/social/social_providers.dart';
+import '../../features/teachers/teacher_providers.dart';
 import '../../features/learners/services/parent_community_activation.dart';
 import '../../l10n/generated/app_localizations.dart';
 
@@ -59,66 +60,125 @@ class AppScaffold extends ConsumerWidget {
                   ?.value ??
               0;
     final isLearner = hasLearnerIdentity;
+    // Teacher workspace (Increment 3A.3): nav renders only under
+    // `/teacher/*` for a loaded provisioned teacher; Community omitted.
+    // Child mode never reaches teacher routes (the router guard redirects
+    // to the learner dashboard), so a dual-role parent-teacher with an
+    // active learner identity still gets teacher nav here.
+    final isTeacherRoute =
+        location == AppRoutes.teacher ||
+        location.startsWith('${AppRoutes.teacher}/');
+    final showTeacherNav =
+        isTeacherRoute && ref.watch(isProvisionedTeacherProvider) == true;
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = LearnTzBreakpoints.isCompact(context);
+    // Teacher workspace on wide: Home / My Lessons / Profile, no Community.
+    final teacherTopDestinations = [
+      (AppRoutes.teacher, l10n.teacherNavHome, Icons.home_outlined),
+      (
+        AppRoutes.teacherLessons,
+        l10n.teacherNavMyLessons,
+        Icons.menu_book_outlined,
+      ),
+      (AppRoutes.teacherProfile, l10n.teacherNavProfile, Icons.person_outline),
+    ];
     // Complements the wide/top (website) destinations below.
-    final topDestinations = [
-      (AppRoutes.welcome, l10n.navigationHome, Icons.home_outlined),
-      if (showNavigation)
+    final topDestinations = showTeacherNav
+        ? teacherTopDestinations
+        : [
+            (AppRoutes.welcome, l10n.navigationHome, Icons.home_outlined),
+            if (showNavigation)
+              (
+                AppRoutes.communityFeed,
+                l10n.navigationCommunity,
+                Icons.groups_outlined,
+              ),
+            (AppRoutes.about, l10n.navigationAbout, Icons.info_outline),
+            (AppRoutes.country, l10n.navigationCountry, Icons.public),
+            (AppRoutes.help, l10n.navigationHelp, Icons.help_outline),
+          ];
+    // Teacher workspace on compact: Home / My Lessons / Profile.
+    final teacherBottomDestinations =
+        <(String, String, IconData, IconData, int?)>[
+          (
+            AppRoutes.teacher,
+            l10n.teacherNavHome,
+            Icons.home_outlined,
+            Icons.home,
+            null,
+          ),
+          (
+            AppRoutes.teacherLessons,
+            l10n.teacherNavMyLessons,
+            Icons.menu_book_outlined,
+            Icons.menu_book,
+            null,
+          ),
+          (
+            AppRoutes.teacherProfile,
+            l10n.teacherNavProfile,
+            Icons.person_outline,
+            Icons.person,
+            null,
+          ),
+        ];
+    // Permanent mobile/tablet bottom destinations (authenticated accounts).
+    // In teacher mode the bar contains ONLY the teacher destinations
+    // (Home / My Lessons / Profile; Community omitted per Q3).
+    final bottomDestinations = <(String, String, IconData, IconData, int?)>[
+      if (showTeacherNav)
+        ...teacherBottomDestinations
+      else ...[
+        (
+          // Signed-in parents land on the account hub for `/`; learner Home
+          // is the learner dashboard itself. Reuses existing screens.
+          isLearner ? AppRoutes.learnerDashboard : AppRoutes.account,
+          l10n.navigationHome,
+          Icons.home_outlined,
+          Icons.home,
+          null,
+        ),
         (
           AppRoutes.communityFeed,
           l10n.navigationCommunity,
           Icons.groups_outlined,
+          Icons.groups,
+          unreadCount > 0 ? unreadCount : null,
         ),
-      (AppRoutes.about, l10n.navigationAbout, Icons.info_outline),
-      (AppRoutes.country, l10n.navigationCountry, Icons.public),
-      (AppRoutes.help, l10n.navigationHelp, Icons.help_outline),
-    ];
-    // Permanent mobile/tablet bottom destinations (authenticated accounts).
-    final bottomDestinations = <(String, String, IconData, IconData, int?)>[
-      (
-        // Signed-in parents land on the account hub for `/`; learner Home
-        // is the learner dashboard itself. Reuses existing screens.
-        isLearner ? AppRoutes.learnerDashboard : AppRoutes.account,
-        l10n.navigationHome,
-        Icons.home_outlined,
-        Icons.home,
-        null,
-      ),
-      (
-        AppRoutes.communityFeed,
-        l10n.navigationCommunity,
-        Icons.groups_outlined,
-        Icons.groups,
-        unreadCount > 0 ? unreadCount : null,
-      ),
-      (
-        isLearner ? AppRoutes.learn : AppRoutes.parentDashboard,
-        isLearner ? l10n.navigationMyLearning : l10n.navigationMyChildren,
-        isLearner ? Icons.school_outlined : Icons.family_restroom_outlined,
-        isLearner ? Icons.school : Icons.family_restroom,
-        null,
-      ),
-      (
-        isLearner ? AppRoutes.challenges : AppRoutes.learn,
-        isLearner ? l10n.navigationAchievements : 'Learning',
-        isLearner ? Icons.emoji_events_outlined : Icons.school_outlined,
-        isLearner ? Icons.emoji_events : Icons.school,
-        null,
-      ),
-      (
-        isLearner ? AppRoutes.socialProfile : AppRoutes.account,
-        l10n.navigationProfile,
-        Icons.person_outline,
-        Icons.person,
-        null,
-      ),
+        (
+          isLearner ? AppRoutes.learn : AppRoutes.parentDashboard,
+          isLearner ? l10n.navigationMyLearning : l10n.navigationMyChildren,
+          isLearner ? Icons.school_outlined : Icons.family_restroom_outlined,
+          isLearner ? Icons.school : Icons.family_restroom,
+          null,
+        ),
+        (
+          isLearner ? AppRoutes.challenges : AppRoutes.learn,
+          isLearner ? l10n.navigationAchievements : 'Learning',
+          isLearner ? Icons.emoji_events_outlined : Icons.school_outlined,
+          isLearner ? Icons.emoji_events : Icons.school,
+          null,
+        ),
+        (
+          isLearner ? AppRoutes.socialProfile : AppRoutes.account,
+          l10n.navigationProfile,
+          Icons.person_outline,
+          Icons.person,
+          null,
+        ),
+      ],
     ];
     final topSelectedIndex =
         (location == AppRoutes.welcome || location == AppRoutes.home)
         ? 0
         : topDestinations.indexWhere((d) => d.$1 == location);
-    final bottomSelected = _bottomSelectedIndex(location, isLearner);
+    final bottomSelected = showTeacherNav
+        ? (location == AppRoutes.teacherProfile
+              ? 2
+              : location == AppRoutes.teacherLessons
+              ? 1
+              : 0)
+        : _bottomSelectedIndex(location, isLearner);
 
     return PopScope(
       canPop: canPopShell,
@@ -186,7 +246,7 @@ class AppScaffold extends ConsumerWidget {
         // `context.go` is intentional here: destinations are stack resets
         // (see AppNavigator docs), and go_router state (feed providers)
         // is preserved across the shell.
-        bottomNavigationBar: (showNavigation && isCompact)
+        bottomNavigationBar: ((showNavigation || showTeacherNav) && isCompact)
             ? SafeArea(
                 top: false,
                 child: NavigationBar(

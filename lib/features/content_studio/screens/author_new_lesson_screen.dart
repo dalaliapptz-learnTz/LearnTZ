@@ -149,8 +149,15 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       if (!mounted) return;
       setState(() {
         _authoringContext = ctx;
-        _selectedCurriculumId = ctx.curriculumId;
-        _selectedLevelId = ctx.educationLevelId;
+        // Increment 3C.3: request values already in state (launch context
+        // from the selected teacher specialisation, or an explorer/studio
+        // launch) always win over server-resolved defaults — the context
+        // RPC falls back to a first curriculum/country when a hint is
+        // absent or unusable, which must never silently replace the
+        // selected scope. Nulls only are filled from the response, the
+        // same pattern already used for grade/subject above.
+        _selectedCurriculumId ??= ctx.curriculumId;
+        _selectedLevelId ??= ctx.educationLevelId;
         _selectedGradeId ??= ctx.gradeId;
         _selectedSubjectId ??= ctx.subjectId;
         _isLoadingContext = false;
