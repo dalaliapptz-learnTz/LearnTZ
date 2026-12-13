@@ -61,3 +61,7 @@ devtools_options.yaml
 # Supabase local development state
 supabase/.temp/
 supabase/.branches/
+
+# Local generated development artifacts
+.widget_preview/
+third_party/video_thumbnail/android/.gradle/
