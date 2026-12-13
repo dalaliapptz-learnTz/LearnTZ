@@ -1,5 +1,5 @@
 begin;
-select plan(48);
+select plan(64);
 
 -- Seed identities (rolled back with the test transaction)
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
@@ -661,6 +661,43 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000205'
 select throws_ok(
   $$select public.get_authored_lesson_bundle(current_setting('learntz.t_lesson')::uuid)$$,
   '42501', null, 'D3-7 parent cannot retrieve draft bundle');
+
+-- ============================================================================
+-- Section B: direct-table bypass, forged audit rows, suspended-owner bundle.
+-- State here: t_lesson is Teacher A's draft; 203 suspended, 202 unverified.
+-- ============================================================================
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000201',true);
+select lives_ok($$update public.lessons set title = title where id = current_setting('learntz.t_lesson')::uuid$$,'B1 verified teacher can directly update own draft content');
+select throws_ok($$update public.lessons set status = 'in_review' where id = current_setting('learntz.t_lesson')::uuid$$,'42501',null,'B1 teacher cannot directly set in_review');
+select throws_ok($$update public.lessons set status = 'approved' where id = current_setting('learntz.t_lesson')::uuid$$,'42501',null,'B1 teacher cannot directly set approved');
+select throws_ok($$update public.lessons set status = 'published', is_published = true where id = current_setting('learntz.t_lesson')::uuid$$,'42501',null,'B1 teacher cannot directly publish');
+select is((select status from public.lessons where id = current_setting('learntz.t_lesson')::uuid),'draft','B1 denied direct updates leave draft unchanged');
+select throws_ok($$insert into public.lesson_revisions (lesson_id, version_number, title, status, changed_by_user_id, change_summary) values (current_setting('learntz.t_lesson')::uuid, 99, 'Forged', 'published', '00000000-0000-0000-0000-000000000201', 'Forged revision')$$,'42501',null,'B2 teacher cannot insert fabricated revision');
+select throws_ok($$insert into public.lesson_review_events (lesson_id, actor_user_id, action, from_status, to_status, version_number, comments) values (current_setting('learntz.t_lesson')::uuid, '00000000-0000-0000-0000-000000000204', 'approved', 'draft', 'approved', 99, 'Forged approval')$$,'42501',null,'B2 teacher cannot impersonate reviewer in review event');
+select ok(not exists (select 1 from public.lesson_revisions where lesson_id = current_setting('learntz.t_lesson')::uuid and version_number = 99) and not exists (select 1 from public.lesson_review_events where lesson_id = current_setting('learntz.t_lesson')::uuid and actor_user_id = '00000000-0000-0000-0000-000000000204' and action = 'approved'),'B2 forged audit rows leave no data changes');
+select lives_ok($$select public.transition_lesson_workflow(current_setting('learntz.t_lesson')::uuid,'submit_for_review','ready')$$,'B1/B2 authorized RPC still submits and writes audit event');
+select lives_ok($$select public.transition_lesson_workflow(current_setting('learntz.t_lesson')::uuid,'reopen_draft','reopen for B3 checks')$$,'B1 teacher RPC reopen still works');
+select lives_ok($$select public.get_authored_lesson_bundle(current_setting('learntz.t_lesson')::uuid)$$,'B3 verified eligible owner can retrieve own draft bundle');
+-- Suspend A only for the bundle assertion, then restore eligibility.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000204',true);
+select public.suspend_teacher_profile('00000000-0000-0000-0000-000000000201','Section B test suspension');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000201',true);
+select throws_ok($$select public.get_authored_lesson_bundle(current_setting('learntz.t_lesson')::uuid)$$,'42501',null,'B3 suspended owner cannot retrieve unpublished bundle');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000202',true);
+select throws_ok($$select public.get_authored_lesson_bundle(current_setting('learntz.t_lesson')::uuid)$$,'42501',null,'B3 unverified teacher cannot retrieve unpublished bundle');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000206',true);
+select throws_ok($$select public.get_authored_lesson_bundle(current_setting('learntz.t_lesson')::uuid)$$,'42501',null,'B3 same-scope non-owner cannot retrieve bundle');
+-- Teacher B has no active specialisation; scope gate alone must also fail.
+reset role;
+update public.teacher_specialisations set is_active = false where teacher_user_id = '00000000-0000-0000-0000-000000000206';
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000206',true);
+select throws_ok($$select public.get_authored_lesson_bundle(current_setting('learntz.t_lesson')::uuid)$$,'42501',null,'B3 teacher with inactive specialisation cannot retrieve bundle');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000204',true);
+select lives_ok($$select public.get_authored_lesson_bundle(current_setting('learntz.t_lesson')::uuid)$$,'B3 authorized staff retain bundle access');
 
 select * from finish();
 rollback;
