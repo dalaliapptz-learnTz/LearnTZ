@@ -78,6 +78,17 @@ class SocialCommentTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (comment.authorIsVerified) ...[
+                          const SizedBox(width: 4),
+                          const Tooltip(
+                            message: 'Verified teacher',
+                            child: Icon(
+                              Icons.verified,
+                              size: 13,
+                              color: Colors.blue,
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: LearnTzSpacing.xs),
                         Text(
                           formatSocialCommentTime(comment.createdAt),

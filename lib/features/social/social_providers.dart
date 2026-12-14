@@ -707,3 +707,208 @@ final communityGovernanceAuditLogProvider =
         learnerId: args.learnerId,
       );
     });
+
+// ----------------------------------------------------------------------------
+// Workstream B: teacher social participation (Increment 2, text-only).
+//
+// The teacher feed is `auth.uid()`-scoped server-side: no learner viewer id
+// or session token exists, so args carry only scope/filters. Deliberately
+// no disk cache (unlike the learner feed) — teacher visibility depends on
+// restrictions the server re-checks per request.
+// ----------------------------------------------------------------------------
+
+/// Filters for the teacher feed (scope mirrors B1 `get_teacher_feed`).
+typedef TeacherFeedArgs = ({
+  String scope,
+  String? postType,
+  String? subjectId,
+  String? communityId,
+  String? authorKind,
+  bool includeDemo,
+});
+
+/// Cursor-paginated teacher feed state (mirrors the learner feed shape).
+class TeacherFeedState {
+  final List<SocialPost> posts;
+  final bool hasMore;
+  final SocialFeedCursor? nextCursor;
+  final bool isLoadingMore;
+  final Object? loadMoreError;
+
+  const TeacherFeedState({
+    this.posts = const [],
+    this.hasMore = false,
+    this.nextCursor,
+    this.isLoadingMore = false,
+    this.loadMoreError,
+  });
+
+  TeacherFeedState copyWith({
+    List<SocialPost>? posts,
+    bool? hasMore,
+    SocialFeedCursor? nextCursor,
+    bool clearCursor = false,
+    bool? isLoadingMore,
+    Object? loadMoreError,
+    bool clearLoadMoreError = false,
+  }) {
+    return TeacherFeedState(
+      posts: posts ?? this.posts,
+      hasMore: hasMore ?? this.hasMore,
+      nextCursor: clearCursor ? null : (nextCursor ?? this.nextCursor),
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      loadMoreError: clearLoadMoreError
+          ? null
+          : (loadMoreError ?? this.loadMoreError),
+    );
+  }
+}
+
+class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
+  static const _pageSize = 20;
+
+  final TeacherFeedArgs arg;
+
+  TeacherFeedNotifier(this.arg);
+
+  SocialRepository get _repo => ref.read(socialRepositoryProvider);
+
+  @override
+  Future<TeacherFeedState> build() async {
+    final page = await _fetch(cursor: null);
+    return _stateFrom(page);
+  }
+
+  Future<SocialFeedPage> _fetch({required SocialFeedCursor? cursor}) {
+    return _repo.getTeacherFeedPage(
+      scope: arg.scope,
+      postType: arg.postType,
+      subjectId: arg.subjectId,
+      communityId: arg.communityId,
+      cursor: cursor,
+      limit: _pageSize,
+      authorKind: arg.authorKind,
+      includeDemo: arg.includeDemo,
+    );
+  }
+
+  TeacherFeedState _stateFrom(SocialFeedPage page) => TeacherFeedState(
+    posts: page.posts,
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+  );
+
+  /// Pull-to-refresh: refetch head; the server response replaces posts
+  /// wholesale.
+  Future<void> refresh() async {
+    final page = await _fetch(cursor: null);
+    state = AsyncData(_stateFrom(page));
+  }
+
+  Future<void> loadMore() async {
+    final current = state.asData?.value;
+    if (current == null || current.isLoadingMore || !current.hasMore) return;
+    final cursor = current.nextCursor;
+    if (cursor == null) return;
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+    try {
+      final page = await _fetch(cursor: cursor);
+      final seen = current.posts.map((p) => p.id).toSet();
+      final merged = [
+        ...current.posts,
+        ...page.posts.where((p) => !seen.contains(p.id)),
+      ];
+      state = AsyncData(
+        current.copyWith(
+          posts: merged,
+          hasMore: page.hasMore,
+          nextCursor: page.nextCursor,
+          clearCursor: page.nextCursor == null,
+          isLoadingMore: false,
+          clearLoadMoreError: true,
+        ),
+      );
+    } catch (e) {
+      state = AsyncData(
+        current.copyWith(isLoadingMore: false, loadMoreError: e),
+      );
+    }
+  }
+
+  /// Replaces one post in-place (optimistic reactions/saves/shares).
+  void replacePost(SocialPost updated) {
+    final current = state.asData?.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        posts: [
+          for (final p in current.posts) p.id == updated.id ? updated : p,
+        ],
+      ),
+    );
+  }
+
+  /// Optimistic reaction toggle: returns the ORIGINAL [SocialPost] to
+  /// restore on failure, or null when the post is not in this feed.
+  SocialPost? applyOptimisticReaction(String postId, String reactionType) {
+    final current = state.asData?.value;
+    SocialPost? original;
+    if (current == null) return null;
+    final updated = [
+      for (final p in current.posts)
+        if (p.id == postId) ...[
+          () {
+            original = p;
+            final same = p.viewerReactionType == reactionType;
+            return p.copyWith(
+              likesCount: same
+                  ? p.likesCount - 1
+                  : p.likesCount + (p.viewerHasReacted ? 0 : 1),
+              viewerHasReacted: !same,
+              viewerReactionType: same ? null : reactionType,
+            );
+          }(),
+        ] else
+          p,
+    ];
+    state = AsyncData(current.copyWith(posts: updated));
+    return original;
+  }
+
+  /// Changes scope/filter: resets cursor and refetches from the head.
+  Future<void> refetch() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final page = await _fetch(cursor: null);
+      return _stateFrom(page);
+    });
+  }
+}
+
+final teacherFeedProvider =
+    AsyncNotifierProvider.family<
+      TeacherFeedNotifier,
+      TeacherFeedState,
+      TeacherFeedArgs
+    >((arg) => TeacherFeedNotifier(arg));
+
+/// Comments for a post as the signed-in teacher.
+final teacherPostCommentsProvider = FutureProvider.autoDispose
+    .family<List<PostComment>, String>((ref, postId) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getTeacherPostComments(postId: postId);
+    });
+
+/// Posts saved by the signed-in teacher, newest first.
+final teacherSavedPostsProvider =
+    FutureProvider.autoDispose<List<SocialPost>>((ref) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getMyTeacherSavedPosts(limit: 50);
+    });
+
+/// The signed-in teacher's own social profile.
+final myTeacherSocialProfileProvider =
+    FutureProvider.autoDispose<TeacherSocialProfile>((ref) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getMyTeacherSocialProfile();
+    });

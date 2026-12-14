@@ -416,6 +416,10 @@ String formatSocialMediaDuration(double? seconds) {
 class SocialPost {
   final String id;
   final String authorLearnerId;
+
+  /// Teacher author user id (Workstream B). Non-null only on teacher-authored
+  /// posts; learner-authored posts leave it null and set [authorLearnerId].
+  final String? authorTeacherUserId;
   final String authorDisplayName;
   final String authorAvatarPreset;
   final String? communityId;
@@ -442,6 +446,7 @@ class SocialPost {
   final DateTime createdAt;
   // Demo/community additions (absent on older payloads).
   final String authorKind; // 'learner' | 'parent' | 'teacher'
+  final bool authorIsVerified;
   final bool authorIsDemo;
   final int authorFollowersCount;
   final String? viewerReactionType;
@@ -454,6 +459,7 @@ class SocialPost {
   const SocialPost({
     required this.id,
     required this.authorLearnerId,
+    this.authorTeacherUserId,
     required this.authorDisplayName,
     required this.authorAvatarPreset,
     this.communityId,
@@ -476,6 +482,7 @@ class SocialPost {
     required this.createdAt,
     this.resourceLesson,
     this.authorKind = 'learner',
+    this.authorIsVerified = false,
     this.authorIsDemo = false,
     this.authorFollowersCount = 0,
     this.viewerReactionType,
@@ -507,6 +514,7 @@ class SocialPost {
     return SocialPost(
       id: json['id'] as String? ?? '',
       authorLearnerId: json['author_learner_id'] as String? ?? '',
+      authorTeacherUserId: json['author_teacher_user_id'] as String?,
       authorDisplayName: json['author_display_name'] as String? ?? 'Learner',
       authorAvatarPreset:
           json['author_avatar_preset'] as String? ?? 'owl_scholar',
@@ -539,7 +547,11 @@ class SocialPost {
               Map<String, dynamic>.from(json['resource_lesson'] as Map),
             )
           : null,
-      authorKind: json['author_kind'] as String? ?? 'learner',
+      // Raw row payloads (create_teacher_post returns social_posts) omit
+      // author_kind; a teacher author id implies 'teacher'.
+      authorKind: json['author_kind'] as String? ??
+          (json['author_teacher_user_id'] != null ? 'teacher' : 'learner'),
+      authorIsVerified: json['author_is_verified'] as bool? ?? false,
       authorIsDemo: json['author_is_demo'] as bool? ?? false,
       authorFollowersCount:
           (json['author_followers_count'] as num?)?.toInt() ?? 0,
@@ -551,6 +563,9 @@ class SocialPost {
 
   SocialPost copyWith({
     int? likesCount,
+    int? commentsCount,
+    int? bookmarksCount,
+    int? sharesCount,
     bool? viewerHasReacted,
     bool? viewerHasSaved,
     bool? viewerHasShared,
@@ -558,6 +573,7 @@ class SocialPost {
   }) => SocialPost(
     id: id,
     authorLearnerId: authorLearnerId,
+    authorTeacherUserId: authorTeacherUserId,
     authorDisplayName: authorDisplayName,
     authorAvatarPreset: authorAvatarPreset,
     communityId: communityId,
@@ -569,9 +585,9 @@ class SocialPost {
     content: content,
     tags: tags,
     likesCount: likesCount ?? this.likesCount,
-    commentsCount: commentsCount,
-    bookmarksCount: bookmarksCount,
-    sharesCount: sharesCount,
+    commentsCount: commentsCount ?? this.commentsCount,
+    bookmarksCount: bookmarksCount ?? this.bookmarksCount,
+    sharesCount: sharesCount ?? this.sharesCount,
     viewerHasReacted: viewerHasReacted ?? this.viewerHasReacted,
     viewerHasSaved: viewerHasSaved ?? this.viewerHasSaved,
     viewerHasShared: viewerHasShared ?? this.viewerHasShared,
@@ -580,6 +596,7 @@ class SocialPost {
     createdAt: createdAt,
     resourceLesson: resourceLesson,
     authorKind: authorKind,
+    authorIsVerified: authorIsVerified,
     authorIsDemo: authorIsDemo,
     authorFollowersCount: authorFollowersCount,
     viewerReactionType: viewerReactionType ?? this.viewerReactionType,
@@ -589,6 +606,7 @@ class SocialPost {
   Map<String, dynamic> toJson() => {
     'id': id,
     'author_learner_id': authorLearnerId,
+    'author_teacher_user_id': authorTeacherUserId,
     'author_display_name': authorDisplayName,
     'author_avatar_preset': authorAvatarPreset,
     'community_id': communityId,
@@ -611,6 +629,7 @@ class SocialPost {
     'created_at': createdAt.toIso8601String(),
     'resource_lesson': resourceLesson?.toJson(),
     'author_kind': authorKind,
+    'author_is_verified': authorIsVerified,
     'author_is_demo': authorIsDemo,
     'author_followers_count': authorFollowersCount,
     'viewer_reaction_type': viewerReactionType,
@@ -778,11 +797,15 @@ class RelationshipSummary {
   }
 }
 
-/// Comment on an educational post.
+/// Comment on an educational post. Teacher-authored comments set
+/// [authorTeacherUserId] (and leave [authorLearnerId] empty).
 class PostComment {
   final String id;
   final String postId;
   final String authorLearnerId;
+  final String? authorTeacherUserId;
+  final String authorKind; // 'learner' | 'parent' | 'teacher'
+  final bool authorIsVerified;
   final String authorDisplayName;
   final String authorAvatarPreset;
   final String? parentCommentId;
@@ -793,6 +816,9 @@ class PostComment {
     required this.id,
     required this.postId,
     required this.authorLearnerId,
+    this.authorTeacherUserId,
+    this.authorKind = 'learner',
+    this.authorIsVerified = false,
     required this.authorDisplayName,
     required this.authorAvatarPreset,
     this.parentCommentId,
@@ -805,6 +831,10 @@ class PostComment {
       id: json['id'] as String? ?? '',
       postId: json['post_id'] as String? ?? '',
       authorLearnerId: json['author_learner_id'] as String? ?? '',
+      authorTeacherUserId: json['author_teacher_user_id'] as String?,
+      authorKind: json['author_kind'] as String? ??
+          (json['author_teacher_user_id'] != null ? 'teacher' : 'learner'),
+      authorIsVerified: json['author_is_verified'] as bool? ?? false,
       authorDisplayName: json['author_display_name'] as String? ?? 'Learner',
       authorAvatarPreset:
           json['author_avatar_preset'] as String? ?? 'owl_scholar',
@@ -820,11 +850,93 @@ class PostComment {
     'id': id,
     'post_id': postId,
     'author_learner_id': authorLearnerId,
+    'author_teacher_user_id': authorTeacherUserId,
+    'author_kind': authorKind,
+    'author_is_verified': authorIsVerified,
     'author_display_name': authorDisplayName,
     'author_avatar_preset': authorAvatarPreset,
     'parent_comment_id': parentCommentId,
     'content': content,
     'created_at': createdAt.toIso8601String(),
+  };
+}
+
+/// The signed-in teacher's own social profile (Workstream B;
+/// `get_my_teacher_social_profile` / `update_my_teacher_social_profile`).
+///
+/// Lazily provisioned server-side on first social use; [isVerifiedTeacher]
+/// mirrors `teacher_profiles.verification_status = 'verified'` and is
+/// independent of social participation eligibility.
+class TeacherSocialProfile {
+  final String userId;
+  final String displayName;
+  final String avatarPreset;
+  final String? bio;
+  final List<String> academicInterests;
+  final int points;
+  final int badgesCount;
+  final String profileVisibility; // 'public' | 'school_only' | 'private'
+  final bool allowFollowerRequests;
+  final bool isVerifiedTeacher;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  const TeacherSocialProfile({
+    required this.userId,
+    required this.displayName,
+    this.avatarPreset = 'owl_scholar',
+    this.bio,
+    this.academicInterests = const [],
+    this.points = 0,
+    this.badgesCount = 0,
+    this.profileVisibility = 'public',
+    this.allowFollowerRequests = true,
+    this.isVerifiedTeacher = false,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory TeacherSocialProfile.fromJson(Map<String, dynamic> json) {
+    return TeacherSocialProfile(
+      userId: json['user_id'] as String? ?? '',
+      displayName: json['display_name'] as String? ?? 'Teacher',
+      avatarPreset: json['avatar_preset'] as String? ?? 'owl_scholar',
+      bio: json['bio'] as String?,
+      academicInterests:
+          (json['academic_interests'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      points: (json['points'] as num?)?.toInt() ?? 0,
+      badgesCount: (json['badges_count'] as num?)?.toInt() ?? 0,
+      profileVisibility: json['profile_visibility'] as String? ?? 'public',
+      allowFollowerRequests:
+          json['allow_follower_requests'] as bool? ?? true,
+      // `update_my_teacher_social_profile` returns the raw row, which has
+      // no verified flag; missing means false here (the read RPC computes it).
+      isVerifiedTeacher: json['is_verified_teacher'] as bool? ?? false,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'user_id': userId,
+    'display_name': displayName,
+    'avatar_preset': avatarPreset,
+    'bio': bio,
+    'academic_interests': academicInterests,
+    'points': points,
+    'badges_count': badgesCount,
+    'profile_visibility': profileVisibility,
+    'allow_follower_requests': allowFollowerRequests,
+    'is_verified_teacher': isVerifiedTeacher,
+    'created_at': createdAt?.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
   };
 }
 

@@ -74,6 +74,7 @@ import '../../features/social/screens/people_you_may_know_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
 import '../../features/social/screens/blocked_muted_learners_screen.dart';
 import '../../features/teachers/screens/become_teacher_screen.dart';
+import '../../features/teachers/screens/teacher_community_feed_screen.dart';
 import '../../features/teachers/screens/teacher_home_screen.dart';
 import '../../features/teachers/screens/teacher_lessons_screen.dart';
 import '../../features/teachers/screens/teacher_onboarding_screen.dart';
@@ -177,6 +178,7 @@ abstract final class AppRoutes {
   static const teacherOnboarding = '/teacher/onboarding';
   static const teacherProfile = '/teacher/profile';
   static const teacherLessons = '/teacher/lessons';
+  static const teacherSocial = '/teacher/social';
   static const contentStudio = '/content/studio';
   static const contentStudioEditor = '/content/studio/editor';
   static const authorNewLesson = '/content/studio/author-lesson';
@@ -934,6 +936,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.teacherLessons,
             builder: (context, state) => const TeacherLessonsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherSocial,
+            builder: (context, state) => const TeacherCommunityFeedScreen(),
           ),
         ],
       ),

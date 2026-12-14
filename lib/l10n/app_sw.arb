@@ -1909,5 +1909,26 @@
     "placeholders": {
       "reason": {"type": "String"}
     }
-  }
+  },
+
+  "teacherSocialTitle": "Jamii ya walimu",
+  "teacherSocialOpenAction": "Fungua jamii ya walimu",
+  "teacherSocialNewPostAction": "Chapisho jipya",
+  "teacherSocialPublishAction": "Chapisha chapisho",
+  "teacherSocialSavedTitle": "Chapisho zilizohifadhiwa",
+  "teacherSocialSavedEmptyTitle": "Hakuna chapisho zilizohifadhiwa bado",
+  "teacherSocialSavedEmptyBody": "Gusa alama ya kuweka kwenye chapisho lolote ili kulihifadhi hapa kwa marejeo.",
+  "teacherSocialEmptyTitle": "Hakuna chapisho hapa bado",
+  "teacherSocialEmptyBody": "Kuwa wa kwanza kuuliza swali au kushiriki mbinu ya kusoma!",
+  "teacherSocialEditProfileAction": "Hariri wasifu",
+  "teacherSocialSaveProfileAction": "Hifadhi wasifu",
+  "teacherSocialPointsLabel": "pointi {points}",
+  "@teacherSocialPointsLabel": {
+    "placeholders": {
+      "points": {"type": "int"}
+    }
+  },
+  "teacherSocialPostingRestrictedBody": "Kuchapisha kumepigwa marufuku kwenye akaunti yako. Bado unaweza kusoma mlipisho wa jamii.",
+  "teacherSocialHomeCardTitle": "Jamii ya walimu",
+  "teacherSocialHomeCardBody": "Soma na changia katika chapisho kutoka kwa wanafunzi, wazazi na walimu wenzako."
 }

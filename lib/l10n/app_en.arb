@@ -1909,5 +1909,26 @@
     "placeholders": {
       "reason": {"type": "String"}
     }
-  }
+  },
+
+  "teacherSocialTitle": "Teacher community",
+  "teacherSocialOpenAction": "Open teacher community",
+  "teacherSocialNewPostAction": "New post",
+  "teacherSocialPublishAction": "Publish post",
+  "teacherSocialSavedTitle": "Saved posts",
+  "teacherSocialSavedEmptyTitle": "No saved posts yet",
+  "teacherSocialSavedEmptyBody": "Tap the bookmark on any post to save it here for revision.",
+  "teacherSocialEmptyTitle": "No posts here yet",
+  "teacherSocialEmptyBody": "Be the first to ask a question or share a study tip!",
+  "teacherSocialEditProfileAction": "Edit profile",
+  "teacherSocialSaveProfileAction": "Save profile",
+  "teacherSocialPointsLabel": "{points} points",
+  "@teacherSocialPointsLabel": {
+    "placeholders": {
+      "points": {"type": "int"}
+    }
+  },
+  "teacherSocialPostingRestrictedBody": "Posting is restricted for your account. You can still read the community feed.",
+  "teacherSocialHomeCardTitle": "Teacher community",
+  "teacherSocialHomeCardBody": "Read and contribute to posts from learners, parents and fellow teachers."
 }

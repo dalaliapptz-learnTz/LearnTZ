@@ -362,6 +362,49 @@ class TeacherHomeScreen extends ConsumerWidget {
                 isFullWidth: true,
                 onPressed: () => context.push(AppRoutes.teacherLessons),
               ),
+              const SizedBox(height: LearnTzSpacing.lg),
+              // Workstream B (Increment 2): teacher community feed. Always
+              // shown (suspended teachers get the read-only banner there);
+              // the B1 RPCs remain the authority at tap time.
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.forum_outlined,
+                          color: LearnTzColors.primary,
+                        ),
+                        const SizedBox(width: LearnTzSpacing.sm),
+                        Flexible(
+                          child: Text(
+                            l10n.teacherSocialHomeCardTitle,
+                            style: LearnTzTypography.h4.copyWith(
+                              color: LearnTzColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: LearnTzSpacing.xs),
+                    Text(
+                      l10n.teacherSocialHomeCardBody,
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        color: LearnTzColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: LearnTzSpacing.md),
+                    AppButton(
+                      label: l10n.teacherSocialOpenAction,
+                      variant: AppButtonVariant.outlined,
+                      isFullWidth: true,
+                      onPressed: () =>
+                          context.push(AppRoutes.teacherSocial),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

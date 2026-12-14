@@ -34,11 +34,21 @@ SocialReactionType reactionById(String? id) => socialReactionTypes.firstWhere(
   orElse: () => socialReactionTypes.first,
 );
 
-/// Kind badge (Learner/Parent/Teacher) + Demo chip for post authors.
+/// Kind badge (Learner/Parent/Teacher) + verified-teacher badge + Demo chip
+/// for post authors.
 class AuthorKindChip extends StatelessWidget {
   final String kind;
   final bool isDemo;
-  const AuthorKindChip({super.key, required this.kind, this.isDemo = false});
+
+  /// Shows a verified badge next to the kind chip when the author is a
+  /// verified teacher (`teacher_profiles.verification_status = 'verified'`).
+  final bool isVerified;
+  const AuthorKindChip({
+    super.key,
+    required this.kind,
+    this.isDemo = false,
+    this.isVerified = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +82,13 @@ class AuthorKindChip extends StatelessWidget {
             ],
           ),
         ),
+        if (isVerified) ...[
+          const SizedBox(width: 4),
+          const Tooltip(
+            message: 'Verified teacher',
+            child: Icon(Icons.verified, size: 14, color: Colors.blue),
+          ),
+        ],
         if (isDemo) ...[
           const SizedBox(width: 6),
           Chip(
@@ -94,12 +111,18 @@ class AuthorKindChip extends StatelessWidget {
 
 /// Animated 5-type reaction button: tap toggles (helpful default),
 /// chevron/long-press opens a selector row. Optimistic with rollback.
+///
+/// Learner mode (default) calls `toggle_post_reaction` with
+/// [viewerLearnerId]/[sessionToken]. Teacher mode ([isTeacherViewer]) calls
+/// the `auth.uid()`-scoped `toggle_teacher_post_reaction` instead and
+/// ignores both learner fields.
 class ReactionButton extends ConsumerWidget {
   final String postId;
   final String? currentType;
   final int count;
   final String viewerLearnerId;
   final String? sessionToken;
+  final bool isTeacherViewer;
   final ValueChanged<SocialPost> onReplace;
   final SocialPost? Function(String postId, String type) onOptimistic;
 
@@ -110,6 +133,7 @@ class ReactionButton extends ConsumerWidget {
     required this.count,
     required this.viewerLearnerId,
     required this.sessionToken,
+    this.isTeacherViewer = false,
     required this.onReplace,
     required this.onOptimistic,
   });
@@ -118,14 +142,20 @@ class ReactionButton extends ConsumerWidget {
     final original = onOptimistic(postId, type);
     HapticFeedback.selectionClick();
     try {
-      await ref
-          .read(socialRepositoryProvider)
-          .toggleReaction(
-            postId: postId,
-            learnerId: viewerLearnerId,
-            reactionType: type,
-            sessionToken: sessionToken,
-          );
+      if (isTeacherViewer) {
+        await ref
+            .read(socialRepositoryProvider)
+            .toggleTeacherReaction(postId: postId, reactionType: type);
+      } else {
+        await ref
+            .read(socialRepositoryProvider)
+            .toggleReaction(
+              postId: postId,
+              learnerId: viewerLearnerId,
+              reactionType: type,
+              sessionToken: sessionToken,
+            );
+      }
     } catch (e) {
       if (original != null) onReplace(original);
       if (context.mounted) {

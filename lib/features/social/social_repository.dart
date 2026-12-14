@@ -2037,4 +2037,245 @@ class SocialRepository {
     }
     return const ContactMatchingConsent(status: 'withdrawn');
   }
+
+  // --------------------------------------------------------------------------
+  // Workstream B: teacher social participation (Increment 2, text-only).
+  //
+  // Every RPC below is scoped to `auth.uid()` server-side (the teacher's own
+  // Supabase auth session) — there is no learner/session-token parameter, so
+  // these methods never take a viewer/learner id. Media is intentionally
+  // absent: `sign-social-media` only accepts learner viewers and B1 has no
+  // teacher media RPCs, so the teacher feed renders text only and learner
+  // post media stays hidden until the B2 media follow-up.
+  // --------------------------------------------------------------------------
+
+  /// Teacher feed page: scope ∈ for_you|following|community|country|trending
+  /// (no 'school' — B1 has no school scope for teachers). Same cursor shape
+  /// as [getSocialFeedPage].
+  Future<SocialFeedPage> getTeacherFeedPage({
+    String scope = 'for_you',
+    String? postType,
+    String? subjectId,
+    String? communityId,
+    SocialFeedCursor? cursor,
+    int limit = 20,
+    String? authorKind,
+    bool includeDemo = AppEnvironment.includeDemoInFeed,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_teacher_feed',
+      params: {
+        'p_scope': scope,
+        'p_post_type': ?postType,
+        'p_subject_id': ?subjectId,
+        'p_community_id': ?communityId,
+        'p_cursor_created_at': ?cursor?.createdAt.toUtc().toIso8601String(),
+        'p_cursor_id': ?cursor?.id,
+        'p_limit': limit,
+        'p_author_kind': ?authorKind,
+        'p_include_demo': includeDemo,
+      },
+    );
+    if (response is Map<String, dynamic>) {
+      return SocialFeedPage.fromJson(response);
+    }
+    if (response is Map) {
+      return SocialFeedPage.fromJson(Map<String, dynamic>.from(response));
+    }
+    throw StateError('Invalid response when fetching teacher feed: $response');
+  }
+
+  /// Creates a text-only teacher post. Requires posting permission
+  /// server-side (`assert_teacher_social_actor(..., true)`); rate limited to
+  /// 10 posts/hour server-side.
+  Future<SocialPost> createTeacherPost({
+    required String postType,
+    required String title,
+    required String content,
+    String? subjectId,
+    String? topicId,
+    List<String> tags = const [],
+    String? communityId,
+  }) async {
+    final response = await _guardedRpc(
+      'create_teacher_post',
+      params: {
+        'p_post_type': postType,
+        'p_title': title,
+        'p_content': content,
+        'p_subject_id': ?subjectId,
+        'p_topic_id': ?topicId,
+        'p_tags': tags,
+        'p_community_id': ?communityId,
+      },
+      action: 'post_create',
+    );
+    if (response is Map<String, dynamic>) {
+      return SocialPost.fromJson(response);
+    }
+    if (response is Map) {
+      return SocialPost.fromJson(Map<String, dynamic>.from(response));
+    }
+    throw StateError('Invalid response when creating teacher post: $response');
+  }
+
+  /// Comments on a post as the signed-in teacher (or replies when
+  /// [parentCommentId] is set). Returns the raw comment row; callers
+  /// invalidate the comments provider so rows reload with author names.
+  Future<PostComment> addTeacherComment({
+    required String postId,
+    required String content,
+    String? parentCommentId,
+  }) async {
+    final response = await _guardedRpc(
+      'add_teacher_comment',
+      params: {
+        'p_post_id': postId,
+        'p_content': content,
+        'p_parent_comment_id': ?parentCommentId,
+      },
+      action: 'comment_create',
+    );
+    if (response is Map<String, dynamic>) {
+      return PostComment.fromJson(response);
+    }
+    if (response is Map) {
+      return PostComment.fromJson(Map<String, dynamic>.from(response));
+    }
+    throw StateError('Invalid response when adding teacher comment: $response');
+  }
+
+  /// Toggles a reaction on a post as the signed-in teacher. Returns
+  /// `{action: added|removed, post_id, reaction_type}`.
+  Future<Map<String, dynamic>> toggleTeacherReaction({
+    required String postId,
+    required String reactionType,
+  }) async {
+    final response = await _guardedRpc(
+      'toggle_teacher_post_reaction',
+      params: {'p_post_id': postId, 'p_reaction_type': reactionType},
+      action: 'reaction_toggle',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'none'};
+  }
+
+  /// Toggles saving a post as the signed-in teacher; the RPC returns the
+  /// new saved state.
+  Future<bool> toggleTeacherSavePost({required String postId}) async {
+    final response = await _guardedRpc(
+      'toggle_teacher_save_post',
+      params: {'p_post_id': postId},
+      action: 'post_save',
+    );
+    return response as bool? ?? false;
+  }
+
+  /// Toggles sharing a post as the signed-in teacher. Returns
+  /// `{action: shared|unshared, post_id}` (no community-target share in B1).
+  Future<Map<String, dynamic>> toggleTeacherSharePost({
+    required String postId,
+  }) async {
+    final response = await _guardedRpc(
+      'toggle_teacher_share_post',
+      params: {'p_post_id': postId},
+      action: 'post_share',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'shared', 'post_id': postId};
+  }
+
+  /// Comments for a post as seen by the signed-in teacher (teacher + learner
+  /// authors, oldest first). Bare JSON array, same shape as learner comments.
+  Future<List<PostComment>> getTeacherPostComments({
+    required String postId,
+    int limit = 50,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_teacher_post_comments',
+      params: {'p_post_id': postId, 'p_limit': limit},
+    );
+    if (response is List) {
+      return response
+          .map(
+            (item) =>
+                PostComment.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Posts saved by the signed-in teacher, newest first (same post shape as
+  /// the teacher feed minus viewer-state fields).
+  Future<List<SocialPost>> getMyTeacherSavedPosts({int limit = 50}) async {
+    final response = await _supabase.rpc(
+      'get_my_teacher_saved_posts',
+      params: {'p_limit': limit},
+    );
+    if (response is List) {
+      return response
+          .map(
+            (item) =>
+                SocialPost.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// The signed-in teacher's own social profile (lazily provisioned
+  /// server-side on first call).
+  Future<TeacherSocialProfile> getMyTeacherSocialProfile() async {
+    final response = await _supabase.rpc('get_my_teacher_social_profile');
+    if (response is Map<String, dynamic>) {
+      return TeacherSocialProfile.fromJson(response);
+    }
+    if (response is Map) {
+      return TeacherSocialProfile.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    throw StateError(
+      'Invalid response when fetching teacher social profile: $response',
+    );
+  }
+
+  /// Updates the signed-in teacher's social profile. Null fields keep their
+  /// current values server-side; returns the updated raw profile row (no
+  /// computed verified flag — re-read via [getMyTeacherSocialProfile] for
+  /// that).
+  Future<TeacherSocialProfile> updateMyTeacherSocialProfile({
+    String? displayName,
+    String? avatarPreset,
+    String? bio,
+    List<String>? academicInterests,
+    String? profileVisibility,
+    bool? allowFollowerRequests,
+  }) async {
+    final response = await _supabase.rpc(
+      'update_my_teacher_social_profile',
+      params: {
+        'p_display_name': ?displayName,
+        'p_avatar_preset': ?avatarPreset,
+        'p_bio': ?bio,
+        'p_academic_interests': ?academicInterests,
+        'p_profile_visibility': ?profileVisibility,
+        'p_allow_follower_requests': ?allowFollowerRequests,
+      },
+    );
+    if (response is Map<String, dynamic>) {
+      return TeacherSocialProfile.fromJson(response);
+    }
+    if (response is Map) {
+      return TeacherSocialProfile.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    throw StateError(
+      'Invalid response when updating teacher social profile: $response',
+    );
+  }
 }
