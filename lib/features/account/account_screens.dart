@@ -280,6 +280,83 @@ class AccountScreen extends ConsumerWidget {
                         ),
                       ],
 
+                      // 3c. Become a Teacher (Increment A1): shown only when
+                      // no provisioned teacher profile exists yet. Provisioned
+                      // teachers get the workspace shortcut in 3b above.
+                      if (!isProvisionedTeacher) ...[
+                        const SizedBox(height: 18),
+                        Container(
+                          key: const ValueKey('account-become-teacher'),
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(
+                                0xFF0F4C81,
+                              ).withValues(alpha: 0.35),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0F4C81),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Icon(
+                                      Icons.school_outlined,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.becomeTeacherTitle,
+                                          style: LearnTzTypography.bodyRegular
+                                              .copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                color: const Color(0xFF0F4C81),
+                                              ),
+                                        ),
+                                        Text(
+                                          l10n.becomeTeacherBody,
+                                          style: LearnTzTypography.caption
+                                              .copyWith(
+                                                color:
+                                                    LearnTzColors.textSecondary,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              _WorkspaceShortcutTile(
+                                icon: Icons.school_outlined,
+                                title: l10n.becomeTeacherTitle,
+                                subtitle: l10n.becomeTeacherApplyAction,
+                                onTap: () =>
+                                    context.push(AppRoutes.becomeTeacher),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       // 4. Role-Gated Staff & Academic Workspaces (only shown to staff/admins)
                       if (hasStaffWorkspaces) ...[
                         const SizedBox(height: 10),

@@ -309,4 +309,159 @@ class TeacherRepository {
     final trimmed = value?.trim();
     return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
   }
+
+  // ---------------------------------------------------------------------------
+  // Self-service teacher access applications (Increment A1).
+  //
+  // Every call goes through the server RPCs, which re-validate the scope
+  // (`validate_teacher_access_scope`), enforce the one-active-application
+  // rule and audit the transition. Submission NEVER creates a
+  // `teacher_profiles` row; approval provisions one server-side via
+  // `provision_teacher_profile` as `unverified`. The client never sends an
+  // applicant id — the actor is always `auth.uid()` server-side.
+  // ---------------------------------------------------------------------------
+
+  Map<String, dynamic> _accessApplicationParams({
+    required String countryCode,
+    required String educationSystemId,
+    required String curriculumId,
+    required String educationLevelId,
+    required String? gradeId,
+    required String subjectId,
+    required String? schoolId,
+    required String? professionalTitle,
+    required String? qualificationSummary,
+    required String? statement,
+  }) {
+    return {
+      'p_country_code': countryCode.toUpperCase(),
+      'p_education_system_id': educationSystemId,
+      'p_curriculum_id': curriculumId,
+      'p_education_level_id': educationLevelId,
+      'p_grade_id': gradeId,
+      'p_subject_id': subjectId,
+      'p_school_id': schoolId,
+      'p_professional_title': _emptyToNull(professionalTitle),
+      'p_qualification_summary': _emptyToNull(qualificationSummary),
+      'p_statement': _emptyToNull(statement),
+    };
+  }
+
+  /// The signed-in user's latest teacher access application, or null when
+  /// they have never applied. A null result is a *successful* "never
+  /// applied" answer, distinct from a load failure (which throws).
+  Future<TeacherAccessApplication?> getMyTeacherAccessApplication() async {
+    _currentUserId; // signed-in guard, consistent with sibling reads
+    final row = await _client.rpc('get_my_teacher_access_application');
+    if (row == null) return null;
+    return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
+  }
+
+  /// Submits a new teacher access application via the server RPC. The RPC
+  /// validates the full scope tuple and rejects a second active
+  /// application (`submitted`/`under_review`/`returned_for_correction`).
+  Future<TeacherAccessApplication> submitTeacherAccessApplication({
+    required String countryCode,
+    required String educationSystemId,
+    required String curriculumId,
+    required String educationLevelId,
+    required String? gradeId,
+    required String subjectId,
+    String? schoolId,
+    String? professionalTitle,
+    String? qualificationSummary,
+    String? statement,
+  }) async {
+    final row = await _client.rpc(
+      'submit_teacher_access_application',
+      params: _accessApplicationParams(
+        countryCode: countryCode,
+        educationSystemId: educationSystemId,
+        curriculumId: curriculumId,
+        educationLevelId: educationLevelId,
+        gradeId: gradeId,
+        subjectId: subjectId,
+        schoolId: schoolId,
+        professionalTitle: professionalTitle,
+        qualificationSummary: qualificationSummary,
+        statement: statement,
+      ),
+    );
+    return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
+  }
+
+  /// Updates the signed-in user's editable (`submitted` /
+  /// `returned_for_correction`) application via the server RPC.
+  Future<TeacherAccessApplication> updateTeacherAccessApplication({
+    required String countryCode,
+    required String educationSystemId,
+    required String curriculumId,
+    required String educationLevelId,
+    required String? gradeId,
+    required String subjectId,
+    String? schoolId,
+    String? professionalTitle,
+    String? qualificationSummary,
+    String? statement,
+  }) async {
+    final row = await _client.rpc(
+      'update_teacher_access_application',
+      params: _accessApplicationParams(
+        countryCode: countryCode,
+        educationSystemId: educationSystemId,
+        curriculumId: curriculumId,
+        educationLevelId: educationLevelId,
+        gradeId: gradeId,
+        subjectId: subjectId,
+        schoolId: schoolId,
+        professionalTitle: professionalTitle,
+        qualificationSummary: qualificationSummary,
+        statement: statement,
+      ),
+    );
+    return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
+  }
+
+  /// Resubmits a `returned_for_correction` application (no-arg server RPC;
+  /// the server re-validates the stored scope and clears the review).
+  Future<TeacherAccessApplication> resubmitTeacherAccessApplication() async {
+    final row = await _client.rpc('resubmit_teacher_access_application');
+    return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
+  }
+
+  /// Withdraws the signed-in user's active application (no-arg server RPC).
+  Future<TeacherAccessApplication> withdrawTeacherAccessApplication() async {
+    final row = await _client.rpc('withdraw_teacher_access_application');
+    return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
+  }
+
+  /// Published subjects matching one exact access scope tuple — the same
+  /// filter the server applies in `validate_teacher_access_scope`
+  /// (country, curriculum, level, grade-null-aware, `is_published`).
+  ///
+  /// PostgREST cannot express `grade_id IS NULL` as a plain equality, so
+  /// the level-wide case filters on `grade_id IS NULL` explicitly
+  /// (mirrors the server's `grade_id is distinct from p_grade_id` check).
+  Future<List<TeacherAccessSubject>> getTeacherAccessSubjects({
+    required String countryCode,
+    required String curriculumId,
+    required String educationLevelId,
+    required String? gradeId,
+  }) async {
+    final query = _client
+        .from('subjects')
+        .select(
+          'id, name, country_code, curriculum_id, education_level_id, grade_id',
+        )
+        .eq('is_published', true)
+        .eq('country_code', countryCode.toUpperCase())
+        .eq('curriculum_id', curriculumId)
+        .eq('education_level_id', educationLevelId);
+    final rows = gradeId == null
+        ? await query.isFilter('grade_id', null)
+        : await query.eq('grade_id', gradeId);
+    return rows
+        .map((row) => TeacherAccessSubject.fromJson(row))
+        .toList(growable: false);
+  }
 }

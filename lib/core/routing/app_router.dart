@@ -73,6 +73,7 @@ import '../../features/social/screens/learner_social_profile_screen.dart';
 import '../../features/social/screens/people_you_may_know_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
 import '../../features/social/screens/blocked_muted_learners_screen.dart';
+import '../../features/teachers/screens/become_teacher_screen.dart';
 import '../../features/teachers/screens/teacher_home_screen.dart';
 import '../../features/teachers/screens/teacher_lessons_screen.dart';
 import '../../features/teachers/screens/teacher_onboarding_screen.dart';
@@ -105,6 +106,7 @@ abstract final class AppRoutes {
   static const subscriptions = '/account/subscriptions';
   static const planSelection = '/account/plans';
   static const parentDashboard = '/account/parent-dashboard';
+  static const becomeTeacher = '/account/become-teacher';
   static const parentProgressionNotifications =
       '/account/progression-notifications';
   static const curriculumExplorer = '/curriculum/explorer';
@@ -549,6 +551,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.parentDashboard,
             builder: (context, state) => const ParentDashboardScreen(),
+          ),
+          // Self-service teacher access application (Increment A1). Lives
+          // under /account (signed-in protected, child-mode blocked by the
+          // parent-admin-route rule) — NOT under /teacher/*, whose guard
+          // requires an already-provisioned teacher_profiles row.
+          GoRoute(
+            path: AppRoutes.becomeTeacher,
+            builder: (context, state) => const BecomeTeacherScreen(),
           ),
           GoRoute(
             path: AppRoutes.parentProgressionNotifications,

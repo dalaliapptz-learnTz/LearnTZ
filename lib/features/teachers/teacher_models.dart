@@ -293,3 +293,154 @@ class TeacherLessonSummary {
     );
   }
 }
+
+/// Self-service teacher access application status as stored on
+/// `teacher_access_applications` (Increment A1).
+/// submitted | under_review | returned_for_correction | approved |
+/// rejected | withdrawn.
+///
+/// Unlike [TeacherApplicationStatus] there is deliberately no silent
+/// `submitted` fallback: an unknown value raises so a corrupt/unexpected
+/// server payload can never masquerade as an in-progress application.
+enum TeacherAccessApplicationStatus {
+  submitted('submitted'),
+  underReview('under_review'),
+  returnedForCorrection('returned_for_correction'),
+  approved('approved'),
+  rejected('rejected'),
+  withdrawn('withdrawn');
+
+  const TeacherAccessApplicationStatus(this.dbValue);
+
+  final String dbValue;
+
+  /// Active applications block a second submission server-side (the
+  /// partial unique index) and explain the read-only status presentation.
+  bool get isActive =>
+      this == TeacherAccessApplicationStatus.submitted ||
+      this == TeacherAccessApplicationStatus.underReview ||
+      this == TeacherAccessApplicationStatus.returnedForCorrection;
+
+  /// Editable via `update_teacher_access_application` (the server only
+  /// accepts `submitted`/`returned_for_correction` rows).
+  bool get isEditable =>
+      this == TeacherAccessApplicationStatus.submitted ||
+      this == TeacherAccessApplicationStatus.returnedForCorrection;
+
+  static TeacherAccessApplicationStatus fromString(String? value) {
+    return TeacherAccessApplicationStatus.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => throw FormatException(
+        'Unknown teacher access application status: $value',
+      ),
+    );
+  }
+}
+
+/// Own latest `teacher_access_applications` row (Increment A1). Submission
+/// never creates a `teacher_profiles` row; approval provisions one
+/// server-side via `provision_teacher_profile` as `unverified`.
+///
+/// The RPCs return the full table row (composite type), so every column
+/// is modelled. Display names for the scope ids are resolved separately
+/// from the education catalogue / published subjects.
+@immutable
+class TeacherAccessApplication {
+  const TeacherAccessApplication({
+    required this.id,
+    required this.countryCode,
+    required this.educationSystemId,
+    required this.curriculumId,
+    required this.educationLevelId,
+    required this.subjectId,
+    required this.status,
+    required this.createdAt,
+    required this.updatedAt,
+    this.gradeId,
+    this.schoolId,
+    this.professionalTitle,
+    this.qualificationSummary,
+    this.statement,
+    this.reviewedBy,
+    this.reviewReason,
+    this.reviewedAt,
+  });
+
+  final String id;
+  final String countryCode;
+  final String educationSystemId;
+  final String curriculumId;
+  final String educationLevelId;
+  final String? gradeId;
+  final String subjectId;
+  final String? schoolId;
+  final String? professionalTitle;
+  final String? qualificationSummary;
+  final String? statement;
+  final TeacherAccessApplicationStatus status;
+  final String? reviewedBy;
+  final String? reviewReason;
+  final DateTime? reviewedAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  factory TeacherAccessApplication.fromJson(Map<String, dynamic> json) {
+    return TeacherAccessApplication(
+      id: json['id'] as String,
+      countryCode: json['country_code'] as String,
+      educationSystemId: json['education_system_id'] as String,
+      curriculumId: json['curriculum_id'] as String,
+      educationLevelId: json['education_level_id'] as String,
+      gradeId: json['grade_id'] as String?,
+      subjectId: json['subject_id'] as String,
+      schoolId: json['school_id'] as String?,
+      professionalTitle: json['professional_title'] as String?,
+      qualificationSummary: json['qualification_summary'] as String?,
+      statement: json['statement'] as String?,
+      status: TeacherAccessApplicationStatus.fromString(
+        json['status'] as String?,
+      ),
+      reviewedBy: json['reviewed_by'] as String?,
+      reviewReason: json['review_reason'] as String?,
+      reviewedAt: json['reviewed_at'] == null
+          ? null
+          : DateTime.parse(json['reviewed_at'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+    );
+  }
+}
+
+/// One published subject available for a teacher access scope. Subjects
+/// are not part of [EducationCatalog]; they are loaded separately
+/// (mirroring `getPublishedSubjectNames`) filtered to the exact scope
+/// tuple the server validates in `validate_teacher_access_scope`.
+@immutable
+class TeacherAccessSubject {
+  const TeacherAccessSubject({
+    required this.id,
+    required this.name,
+    required this.countryCode,
+    required this.curriculumId,
+    required this.educationLevelId,
+    this.gradeId,
+  });
+
+  final String id;
+  final String name;
+  final String countryCode;
+  final String curriculumId;
+  final String educationLevelId;
+  final String? gradeId;
+
+  factory TeacherAccessSubject.fromJson(Map<String, dynamic> json) {
+    return TeacherAccessSubject(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      countryCode: json['country_code'] as String,
+      curriculumId: json['curriculum_id'] as String,
+      educationLevelId: json['education_level_id'] as String,
+      gradeId: json['grade_id'] as String?,
+    );
+  }
+}

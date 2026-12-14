@@ -1854,5 +1854,60 @@
     "placeholders": {
       "count": {"type": "int"}
     }
+  },
+
+  "becomeTeacherTitle": "Become a Teacher",
+  "becomeTeacherBody": "Apply for teacher access with your education scope. An authorised education administrator reviews your application — approval gives you teacher access to complete (you will still need to submit verification documents before you can author lessons). A submitted application does not by itself make you a teacher.",
+  "becomeTeacherApplyAction": "Apply to become a teacher",
+  "becomeTeacherApplyTitle": "Apply for teacher access",
+  "becomeTeacherApplyIntro": "Choose the education scope you teach in. The server validates every selection when you submit.",
+  "becomeTeacherSchoolNone": "No school (leave unselected)",
+  "becomeTeacherProfessionalTitleLabel": "Professional title",
+  "becomeTeacherProfessionalTitleHint": "e.g. Mathematics Teacher",
+  "becomeTeacherQualificationLabel": "Qualification summary (optional)",
+  "becomeTeacherQualificationHint": "Summarise your teaching qualifications",
+  "becomeTeacherStatementLabel": "Statement for the reviewer (optional)",
+  "becomeTeacherStatementHint": "Anything the reviewer should know about your application",
+  "becomeTeacherSubmitAction": "Submit application",
+  "becomeTeacherSaveAction": "Save changes",
+  "becomeTeacherResubmitAction": "Resubmit application",
+  "becomeTeacherWithdrawAction": "Withdraw application",
+  "becomeTeacherWithdrawConfirmTitle": "Withdraw your application?",
+  "becomeTeacherWithdrawConfirmBody": "You can apply again later. Withdrawing does not delete your account.",
+  "becomeTeacherSubmittedMessage": "Your teacher access application has been submitted. Authorised education staff will review it.",
+  "becomeTeacherSavedMessage": "Your application changes have been saved.",
+  "becomeTeacherResubmittedMessage": "Your application has been resubmitted for review.",
+  "becomeTeacherWithdrawnMessage": "Your application has been withdrawn.",
+  "becomeTeacherSubmitFailedMessage": "Could not submit your application. Please try again.",
+  "becomeTeacherLoadFailedTitle": "Could not load your application",
+  "becomeTeacherLoadFailedBody": "We could not check your existing application. Please retry.",
+  "becomeTeacherNoInvalidScopeMessage": "Please complete every required scope selection.",
+  "becomeTeacherNoMatchingSubjectBody": "No published subject matches the selected scope. Choose a different grade, level or curriculum.",
+  "becomeTeacherStatusSubmitted": "Submitted",
+  "becomeTeacherStatusUnderReview": "Under review",
+  "becomeTeacherStatusReturned": "Returned for correction",
+  "becomeTeacherStatusApproved": "Approved",
+  "becomeTeacherStatusRejected": "Rejected",
+  "becomeTeacherStatusWithdrawn": "Withdrawn",
+  "becomeTeacherStatusSubmittedBody": "Your application is waiting for review by authorised education staff.",
+  "becomeTeacherStatusUnderReviewBody": "Authorised education staff are reviewing your application.",
+  "becomeTeacherStatusReturnedBody": "Please update your application and resubmit it. Reviewer note: {reason}",
+  "becomeTeacherStatusApprovedBody": "Your teacher access has been approved. You can now open the teacher workspace and complete your profile and verification.",
+  "becomeTeacherStatusRejectedBody": "Your application was not approved. Reviewer note: {reason}",
+  "becomeTeacherStatusWithdrawnBody": "You withdrew this application. You can apply again below.",
+  "becomeTeacherOpenWorkspaceAction": "Open teacher workspace",
+  "becomeTeacherNoReviewerNote": "No reviewer note provided.",
+  "becomeTeacherDegreeLabel": "Education level",
+  "becomeTeacherLevelWideHint": "Level-wide (no specific grade)",
+  "becomeTeacherSubjectsLoadFailedBody": "The subject list could not be loaded. Please retry.",
+  "@becomeTeacherStatusReturnedBody": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "@becomeTeacherStatusRejectedBody": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
   }
 }

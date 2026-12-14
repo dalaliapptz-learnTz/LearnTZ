@@ -1854,5 +1854,60 @@
     "placeholders": {
       "count": {"type": "int"}
     }
+  },
+
+  "becomeTeacherTitle": "Kuwa Mwalimu",
+  "becomeTeacherBody": "Omba ufikiaji wa mwalimu ukiweka eneo lako la elimu. Msimamizi wa elimu aliyeidhinishwa hukagua ombi lako — kuidhinishwa kunakupa ufikiaji wa mwalimu wa kukamilisha (bado utahitaji kuwasilisha nyaraka za uthibitisho kabla ya kuandaa masomo). Ombi ulilowasilisha lenyewe halikufanyi kuwa mwalimu.",
+  "becomeTeacherApplyAction": "Omba kuwa mwalimu",
+  "becomeTeacherApplyTitle": "Omba ufikiaji wa mwalimu",
+  "becomeTeacherApplyIntro": "Chagua eneo la elimu unalofundisha. Seva huthibitisha kila chaguo unapowasilisha.",
+  "becomeTeacherSchoolNone": "Hakuna shule (acha bila kuchaguliwa)",
+  "becomeTeacherProfessionalTitleLabel": "Cheo cha kitaaluma",
+  "becomeTeacherProfessionalTitleHint": "km. Mwalimu wa Hisabati",
+  "becomeTeacherQualificationLabel": "Muhtasari wa sifa (hiari)",
+  "becomeTeacherQualificationHint": "Eleza sifa zako za ufundishaji kwa ufupi",
+  "becomeTeacherStatementLabel": "Taarifa kwa mkaguzi (hiari)",
+  "becomeTeacherStatementHint": "Cho chote mkaguzi anapaswa kujua kuhusu ombi lako",
+  "becomeTeacherSubmitAction": "Wasilisha ombi",
+  "becomeTeacherSaveAction": "Hifadhi mabadiliko",
+  "becomeTeacherResubmitAction": "Wasilisha ombi tena",
+  "becomeTeacherWithdrawAction": "Ondoa ombi",
+  "becomeTeacherWithdrawConfirmTitle": "Ondoa ombi lako?",
+  "becomeTeacherWithdrawConfirmBody": "Unaweza kuomba tena baadaye. Kuondoa hakufuti akaunti yako.",
+  "becomeTeacherSubmittedMessage": "Ombi lako la ufikiaji wa mwalimu limewasilishwa. Wafanyakazi wa elimu walioidhinishwa watalikagua.",
+  "becomeTeacherSavedMessage": "Mabadiliko ya ombi lako yamehifadhiwa.",
+  "becomeTeacherResubmittedMessage": "Ombi lako limewasilishwa tena kwa ukaguzi.",
+  "becomeTeacherWithdrawnMessage": "Ombi lako limeondolewa.",
+  "becomeTeacherSubmitFailedMessage": "Imeshindikana kuwasilisha ombi lako. Tafadhali jaribu tena.",
+  "becomeTeacherLoadFailedTitle": "Imeshindikana kupakia ombi lako",
+  "becomeTeacherLoadFailedBody": "Hatukuweza kuangalia ombi lako lililopo. Tafadhali jaribu tena.",
+  "becomeTeacherNoInvalidScopeMessage": "Tafadhali kamilisha kila chaguo la eneo linalohitajika.",
+  "becomeTeacherNoMatchingSubjectBody": "Hakuna somo lililochapishwa linalolingana na eneo lililochaguliwa. Chagua darasa, ngazi au mtaala tofauti.",
+  "becomeTeacherStatusSubmitted": "Limewasilishwa",
+  "becomeTeacherStatusUnderReview": "Linaangaliwa",
+  "becomeTeacherStatusReturned": "Limerudishwa kwa marekebisho",
+  "becomeTeacherStatusApproved": "Limeidhinishwa",
+  "becomeTeacherStatusRejected": "Limekataliwa",
+  "becomeTeacherStatusWithdrawn": "Limeondolewa",
+  "becomeTeacherStatusSubmittedBody": "Ombi lako linasubiri ukaguzi na wafanyakazi wa elimu walioidhinishwa.",
+  "becomeTeacherStatusUnderReviewBody": "Wafanyakazi wa elimu walioidhinishwa wanaangalia ombi lako.",
+  "becomeTeacherStatusReturnedBody": "Tafadhali sasisha ombi lako na uliwasilishe tena. Maelezo ya mkaguzi: {reason}",
+  "becomeTeacherStatusApprovedBody": "Ufikiaji wako wa mwalimu umeidhinishwa. Sasa unaweza kufungua eneo la kazi la mwalimu na kukamilisha wasifu wako na uthibitisho.",
+  "becomeTeacherStatusRejectedBody": "Ombi lako halikuidhinishwa. Maelezo ya mkaguzi: {reason}",
+  "becomeTeacherStatusWithdrawnBody": "Umeondoa ombi hili. Unaweza kuomba tena hapa chini.",
+  "becomeTeacherOpenWorkspaceAction": "Fungua eneo la kazi la mwalimu",
+  "becomeTeacherNoReviewerNote": "Hakuna maelezo ya mkaguzi yaliyotolewa.",
+  "becomeTeacherDegreeLabel": "Ngazi ya elimu",
+  "becomeTeacherLevelWideHint": "Ngazi nzima (hakuna darasa mahususi)",
+  "becomeTeacherSubjectsLoadFailedBody": "Orodha ya masomo haikuweza kupakiwa. Tafadhali jaribu tena.",
+  "@becomeTeacherStatusReturnedBody": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "@becomeTeacherStatusRejectedBody": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
   }
 }

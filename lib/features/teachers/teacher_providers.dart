@@ -72,3 +72,39 @@ final myDraftLessonsProvider =
       if (repository == null) throw const AuthNotConfiguredException();
       return repository.getMyDraftLessons();
     });
+
+/// The signed-in user's latest teacher access application (Increment A1),
+/// or null when they have never applied. A loaded null is a successful
+/// "never applied" answer; a provider error must never be presented as
+/// "not applied" (it surfaces as an error state instead).
+final myTeacherAccessApplicationProvider =
+    FutureProvider.autoDispose<TeacherAccessApplication?>((ref) async {
+      ref.watch(authStateChangesProvider);
+      final repository = ref.watch(teacherRepositoryProvider);
+      if (repository == null) throw const AuthNotConfiguredException();
+      return repository.getMyTeacherAccessApplication();
+    });
+
+/// Published subjects for one exact access scope tuple (Increment A1):
+/// country + curriculum + level + grade (null = level-wide). The record
+/// key keeps the tuple value-comparable for Riverpod family caching.
+final teacherAccessSubjectsProvider = FutureProvider.autoDispose
+    .family<
+      List<TeacherAccessSubject>,
+      ({
+        String countryCode,
+        String curriculumId,
+        String educationLevelId,
+        String? gradeId,
+      })
+    >((ref, scope) async {
+      ref.watch(authStateChangesProvider);
+      final repository = ref.watch(teacherRepositoryProvider);
+      if (repository == null) throw const AuthNotConfiguredException();
+      return repository.getTeacherAccessSubjects(
+        countryCode: scope.countryCode,
+        curriculumId: scope.curriculumId,
+        educationLevelId: scope.educationLevelId,
+        gradeId: scope.gradeId,
+      );
+    });
