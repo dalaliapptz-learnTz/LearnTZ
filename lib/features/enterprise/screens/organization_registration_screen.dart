@@ -209,24 +209,27 @@ class _OrganizationRegistrationScreenState
                               label: const Text('🇹🇿 Tanzania'),
                               selected: _countryCode == 'TZ',
                               onSelected: (selected) {
-                                if (selected)
+                                if (selected) {
                                   setState(() => _countryCode = 'TZ');
+                                }
                               },
                             ),
                             ChoiceChip(
                               label: const Text('🇰🇪 Kenya'),
                               selected: _countryCode == 'KE',
                               onSelected: (selected) {
-                                if (selected)
+                                if (selected) {
                                   setState(() => _countryCode = 'KE');
+                                }
                               },
                             ),
                             ChoiceChip(
                               label: const Text('🇺🇬 Uganda'),
                               selected: _countryCode == 'UG',
                               onSelected: (selected) {
-                                if (selected)
+                                if (selected) {
                                   setState(() => _countryCode = 'UG');
+                                }
                               },
                             ),
                           ],
