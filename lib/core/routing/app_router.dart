@@ -9,6 +9,8 @@ import '../../features/about/about_screen.dart';
 import '../../features/account/account_screens.dart';
 import '../../features/admin/admin_providers.dart';
 import '../../features/admin/admin_screens.dart';
+import '../../features/admin/screens/teacher_verification_admin_screen.dart';
+import '../../features/admin/screens/teacher_verification_review_screen.dart';
 import '../../features/auth/auth_screens.dart';
 import '../../features/billing/plan_selection_screen.dart';
 import '../../features/billing/subscription_screen.dart';
@@ -134,6 +136,9 @@ abstract final class AppRoutes {
   static const adminAuditLogs = '/admin/audit-logs';
   static const adminProgression = '/admin/progression';
   static const adminSettings = '/admin/settings';
+  static const adminTeacherVerification = '/admin/verification';
+  static String adminTeacherVerificationDetail(String applicationId) =>
+      '/admin/verification/$applicationId';
   static const curriculumAdmin = '/admin/curriculum';
   static const examCentre = '/exams/centre';
   static const examCentreV2 = '/exams/v2';
@@ -678,6 +683,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.adminProgression,
             builder: (context, state) => const SuperAdminControlCentreScreen(
               initialModule: 'progression',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminTeacherVerification,
+            builder: (context, state) =>
+                const TeacherVerificationAdminScreen(),
+          ),
+          GoRoute(
+            path: '/admin/verification/:applicationId',
+            builder: (context, state) => TeacherVerificationReviewScreen(
+              applicationId: state.pathParameters['applicationId']!,
             ),
           ),
           GoRoute(

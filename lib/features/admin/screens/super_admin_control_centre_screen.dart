@@ -127,6 +127,11 @@ class _SuperAdminControlCentreScreenState
             label: 'Annual Progression',
             icon: Icons.trending_up_outlined,
           ),
+          AdminNavItem(
+            route: 'teacher-verification',
+            label: 'Teacher Verification',
+            icon: Icons.verified_outlined,
+          ),
         ],
       ),
       const AdminNavGroup(
@@ -209,6 +214,10 @@ class _SuperAdminControlCentreScreenState
       context.push('/admin/invitations');
       return;
     }
+    if (route == 'teacher-verification') {
+      context.push(AppRoutes.adminTeacherVerification);
+      return;
+    }
 
     setState(() {
       _activeModule = route;
@@ -284,6 +293,7 @@ class _SuperAdminControlCentreScreenState
           'security' => 'Security & Sessions',
           'audit-logs' => 'Immutable Audit Trail',
           'progression' => 'Annual Learner Progression',
+          'teacher-verification' => 'Teacher Verification',
           'demo-sandbox' => 'Demo Sandbox & Test Data',
           _ => _activeModule.toUpperCase(),
         };

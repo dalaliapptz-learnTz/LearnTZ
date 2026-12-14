@@ -196,25 +196,39 @@ class _AdminPortalContentState extends ConsumerState<_AdminPortalContent> {
                           ),
                       ],
                     ),
-                    if (widget.capabilities.isCurriculumStaff) ...[
+                    if (widget.capabilities.isCurriculumStaff ||
+                        widget.capabilities.isCountryAdmin) ...[
                       const SizedBox(height: 16),
                       Wrap(
                         spacing: 12,
                         runSpacing: 8,
                         children: [
-                          FilledButton.icon(
-                            onPressed: () =>
-                                context.push(AppRoutes.curriculumAdmin),
-                            icon: const Icon(Icons.menu_book_outlined),
-                            label: Text(l10n.adminOpenCurriculumAction),
-                          ),
-                          OutlinedButton.icon(
-                            key: const Key('admin-open-content-studio-btn'),
-                            onPressed: () =>
-                                context.push(AppRoutes.contentStudio),
-                            icon: const Icon(Icons.edit_note_outlined),
-                            label: const Text('Content Management Studio'),
-                          ),
+                          if (widget.capabilities.isCurriculumStaff)
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  context.push(AppRoutes.curriculumAdmin),
+                              icon: const Icon(Icons.menu_book_outlined),
+                              label: Text(l10n.adminOpenCurriculumAction),
+                            ),
+                          if (widget.capabilities.isCurriculumStaff)
+                            OutlinedButton.icon(
+                              key: const Key('admin-open-content-studio-btn'),
+                              onPressed: () =>
+                                  context.push(AppRoutes.contentStudio),
+                              icon: const Icon(Icons.edit_note_outlined),
+                              label: const Text('Content Management Studio'),
+                            ),
+                          if (widget.capabilities.isCountryAdmin)
+                            FilledButton.icon(
+                              key: const Key(
+                                'admin-open-teacher-verification-btn',
+                              ),
+                              onPressed: () => context.push(
+                                AppRoutes.adminTeacherVerification,
+                              ),
+                              icon: const Icon(Icons.verified_outlined),
+                              label: Text(l10n.adminVerificationTitle),
+                            ),
                         ],
                       ),
                     ],
