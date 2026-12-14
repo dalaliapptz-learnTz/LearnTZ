@@ -6,9 +6,9 @@ import {
   type MediaVerifierDeps,
 } from "../_shared/social_media.ts";
 
-// Verifies a pending learner social-media upload: downloads the object with
-// the service role, sniffs magic bytes (never trusts client MIME), then
-// registers approval via RPC or rejects + deletes the object.
+// Verifies a pending learner or teacher (B2) social-media upload: downloads
+// the object with the service role, sniffs magic bytes (never trusts client
+// MIME), then registers approval via RPC or rejects + deletes the object.
 
 function serviceClient() {
   const url = Deno.env.get("SUPABASE_URL");
@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
     hasUserBearer: bearer !== "",
     userIsAuthorizedParent: false,
     userIsAdmin: false,
+    userIsTeacherOwner: false,
   };
   if (!authorized && sessionToken && payloadPath) {
     const { data, error } = await supabase.rpc("can_upload_social_media_object", {
@@ -102,12 +103,26 @@ Deno.serve(async (req) => {
     });
     const { data } = await userClient.auth.getUser(bearer);
     if (data?.user) {
-      const owner = payloadPath ? parseMediaPath(payloadPath)?.learnerId : null;
+      const parsedPath = payloadPath ? parseMediaPath(payloadPath) : null;
+      const owner = parsedPath && "learnerId" in parsedPath
+        ? parsedPath.learnerId
+        : null;
       if (owner) {
         const isParent = await rpcAsUser("is_authorized_learner_parent", {
           p_learner_id: owner,
         });
         if (isParent === true) signals.userIsAuthorizedParent = true;
+      }
+      // B2: a teacher verifying their OWN pending upload proves ownership
+      // via can_teacher_verify_social_media evaluated as the caller (the
+      // RPC keys on auth.uid()); it returns true only for the owner's own
+      // pending teacher row at this exact path.
+      if (payloadPath) {
+        const isTeacherOwner = await rpcAsUser(
+          "can_teacher_verify_social_media",
+          { p_storage_path: payloadPath },
+        );
+        if (isTeacherOwner === true) signals.userIsTeacherOwner = true;
       }
       const isAdmin = await rpcAsUser("has_role", { p_role: "super_admin" });
       if (isAdmin === true) signals.userIsAdmin = true;
@@ -132,6 +147,23 @@ Deno.serve(async (req) => {
       const { data, error } = await supabase
         .rpc("register_social_media_upload", {
           p_learner_id: learnerId,
+          p_storage_path: path,
+          p_verified_mime: mime,
+          p_file_size_bytes: size,
+          p_duration_seconds: info?.durationSeconds ?? null,
+          p_width: info?.width ?? null,
+          p_height: info?.height ?? null,
+          p_thumbnail_storage_path: info?.thumbnailStoragePath ?? null,
+        })
+        .single();
+      if (error) return { ok: false, error: error.message };
+      const row = data as { id?: string } | null;
+      return { ok: true, mediaId: row?.id };
+    },
+    registerTeacherMedia: async (teacherId, path, mime, size, info) => {
+      const { data, error } = await supabase
+        .rpc("register_teacher_social_media_upload", {
+          p_teacher_user_id: teacherId,
           p_storage_path: path,
           p_verified_mime: mime,
           p_file_size_bytes: size,

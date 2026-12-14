@@ -1930,5 +1930,18 @@
   },
   "teacherSocialPostingRestrictedBody": "Posting is restricted for your account. You can still read the community feed.",
   "teacherSocialHomeCardTitle": "Teacher community",
-  "teacherSocialHomeCardBody": "Read and contribute to posts from learners, parents and fellow teachers."
+  "teacherSocialHomeCardBody": "Read and contribute to posts from learners, parents and fellow teachers.",
+  "teacherSocialFollowAction": "Follow",
+  "teacherSocialUnfollowAction": "Unfollow",
+  "teacherSocialFollowed": "Following this contributor.",
+  "teacherSocialUnfollowed": "Unfollowed. Their posts stay in your feed.",
+  "teacherSocialMuteAction": "Mute contributor",
+  "teacherSocialMuted": "Muted. Their posts are hidden from your feed.",
+  "teacherSocialBlockAction": "Block contributor",
+  "teacherSocialBlockTitle": "Block contributor?",
+  "teacherSocialBlockBody": "Their posts will no longer appear in your feed.",
+  "teacherSocialBlockConfirm": "Block",
+  "teacherSocialCancel": "Cancel",
+  "teacherSocialBlocked": "Blocked. Their posts are hidden from your feed.",
+  "teacherSocialPostCreatedWithPoints": "Post shared with the community! (+10 pts)"
 }

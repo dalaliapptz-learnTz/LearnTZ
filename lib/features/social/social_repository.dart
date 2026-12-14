@@ -2039,15 +2039,255 @@ class SocialRepository {
   }
 
   // --------------------------------------------------------------------------
-  // Workstream B: teacher social participation (Increment 2, text-only).
+  // Workstream B: teacher social participation (B1 text + B2 media/resources).
   //
   // Every RPC below is scoped to `auth.uid()` server-side (the teacher's own
   // Supabase auth session) — there is no learner/session-token parameter, so
-  // these methods never take a viewer/learner id. Media is intentionally
-  // absent: `sign-social-media` only accepts learner viewers and B1 has no
-  // teacher media RPCs, so the teacher feed renders text only and learner
-  // post media stays hidden until the B2 media follow-up.
+  // these methods never take a viewer/learner id. B2 adds teacher media
+  // upload/signing (sign-social-media viewer_kind='teacher') and lesson
+  // resource shares; learner post media renders in the teacher feed through
+  // the teacher signed-read gate.
   // --------------------------------------------------------------------------
+
+  /// B2: prepares a teacher media upload; returns the server-minted
+  /// `teachers/{uid}/...` storage path (pending row created server-side).
+  Future<Map<String, dynamic>> prepareTeacherSocialMediaUpload({
+    required String declaredMime,
+  }) async {
+    final response = await _guardedRpc(
+      'prepare_teacher_social_media_upload',
+      params: {'p_declared_mime': declaredMime},
+      action: 'media_prepare',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid prepare teacher media response: $response');
+  }
+
+  /// B2: prepares an upload slot and pushes raw bytes to the private
+  /// `social-media` bucket under the signed-in teacher's prefix. Returns the
+  /// server-minted storage path.
+  Future<String> uploadTeacherSocialMediaBytes({
+    required List<int> bytes,
+    required String declaredMime,
+  }) async {
+    final prepared = await prepareTeacherSocialMediaUpload(
+      declaredMime: declaredMime,
+    );
+    final path = prepared['storage_path'] as String?;
+    if (path == null) {
+      throw StateError('Teacher media preparation did not return a path');
+    }
+    await _supabase.storage
+        .from('social-media')
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: const FileOptions(upsert: false),
+        );
+    return path;
+  }
+
+  /// B2: asks the shared edge verifier to sniff previously uploaded teacher
+  /// bytes and approve them (teacher register RPC server-side). Returns the
+  /// verifier status map (`status`: approved|rejected, `media_id`).
+  Future<Map<String, dynamic>> verifyUploadedTeacherSocialMedia({
+    required String storagePath,
+    required String declaredMime,
+    String? thumbnailStoragePath,
+  }) async {
+    final verified = await _supabase.functions.invoke(
+      'verify-social-media',
+      body: {
+        'storage_path': storagePath,
+        'declared_mime': declaredMime,
+        'thumbnail_storage_path': ?thumbnailStoragePath,
+      },
+    );
+    final data = verified.data;
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw StateError('Invalid teacher media verification response: $data');
+  }
+
+  /// B2: uploads bytes to a prepared teacher path, then verifies them.
+  Future<Map<String, dynamic>> uploadAndVerifyTeacherSocialMedia({
+    required List<int> bytes,
+    required String declaredMime,
+    String? thumbnailStoragePath,
+  }) async {
+    final path = await uploadTeacherSocialMediaBytes(
+      bytes: bytes,
+      declaredMime: declaredMime,
+    );
+    return verifyUploadedTeacherSocialMedia(
+      storagePath: path,
+      declaredMime: declaredMime,
+      thumbnailStoragePath: thumbnailStoragePath,
+    );
+  }
+
+  /// B2: resolves an approved media path the signed-in teacher may see
+  /// (own media, or any approved media on a post visible to the teacher),
+  /// then mints a short-lived signed URL via `sign-social-media` with
+  /// `viewer_kind: 'teacher'`. Returns null when access is denied.
+  Future<String?> getSignedTeacherMediaUrl({
+    required String storagePath,
+  }) async {
+    final response = await _supabase.functions.invoke(
+      'sign-social-media',
+      body: {'storage_path': storagePath, 'viewer_kind': 'teacher'},
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data['url'] as String?;
+    if (data is Map) return data['url'] as String?;
+    return null;
+  }
+
+  /// B2: attaches an approved teacher-owned media item to the teacher's
+  /// own post (server enforces ownership + 4-items/1-video caps).
+  Future<bool> attachTeacherMediaToPost({
+    required String postId,
+    required String mediaId,
+  }) async {
+    final response = await _supabase.rpc(
+      'attach_teacher_media_to_post',
+      params: {'p_post_id': postId, 'p_media_id': mediaId},
+    );
+    return response as bool? ?? false;
+  }
+
+  /// B2: published lessons the signed-in teacher may share (verified
+  /// in-specialisation or staff author), for the composer lesson picker.
+  /// Each item: lesson_id/title/lesson_type/subject_id/subject_name.
+  Future<List<SocialSharedResource>> getTeacherShareableLessons({
+    int limit = 50,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_teacher_shareable_lessons',
+      params: {'p_limit': limit},
+    );
+    if (response is List) {
+      return response
+          .map(
+            (item) => SocialSharedResource.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// B2: shares a published lesson the teacher is eligible to share as a
+  /// `resource_share` post. The server re-validates eligibility; recipients
+  /// only see the lesson card while they remain eligible/accessible.
+  Future<Map<String, dynamic>> shareTeacherLessonResource({
+    required String lessonId,
+    required String title,
+    required String content,
+    String? communityId,
+  }) async {
+    final response = await _guardedRpc(
+      'share_teacher_lesson_resource',
+      params: {
+        'p_lesson_id': lessonId,
+        'p_title': title,
+        'p_content': content,
+        'p_community_id': ?communityId,
+      },
+      action: 'resource_share',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'post_type': 'resource_share', 'lesson_id': lessonId};
+  }
+
+  /// B2: follows/unfollows a learner or another teacher as the signed-in
+  /// teacher. Exactly one target must be set. Returns
+  /// `{action: followed|unfollowed, is_following, ...}`.
+  Future<Map<String, dynamic>> toggleFollowTeacherTarget({
+    String? targetLearnerId,
+    String? targetTeacherUserId,
+  }) async {
+    final response = await _guardedRpc(
+      'toggle_follow_teacher_target',
+      params: {
+        'p_target_learner_id': ?targetLearnerId,
+        'p_target_teacher_user_id': ?targetTeacherUserId,
+      },
+      action: 'follow_toggle',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'unfollowed', 'is_following': false};
+  }
+
+  /// B2: blocks a learner or teacher as the signed-in teacher (also removes
+  /// mutual follows server-side).
+  Future<bool> blockTeacherTarget({
+    String? blockedLearnerId,
+    String? blockedTeacherUserId,
+    String? reason,
+  }) async {
+    final response = await _supabase.rpc(
+      'block_teacher_target',
+      params: {
+        'p_blocked_learner_id': ?blockedLearnerId,
+        'p_blocked_teacher_user_id': ?blockedTeacherUserId,
+        'p_reason': ?reason,
+      },
+    );
+    return response as bool? ?? false;
+  }
+
+  /// B2: lifts a teacher block.
+  Future<bool> unblockTeacherTarget({
+    String? blockedLearnerId,
+    String? blockedTeacherUserId,
+  }) async {
+    final response = await _supabase.rpc(
+      'unblock_teacher_target',
+      params: {
+        'p_blocked_learner_id': ?blockedLearnerId,
+        'p_blocked_teacher_user_id': ?blockedTeacherUserId,
+      },
+    );
+    return response as bool? ?? false;
+  }
+
+  /// B2: mutes a learner or teacher as the signed-in teacher (their posts
+  /// are hidden from the teacher's feed server-side).
+  Future<bool> muteTeacherTarget({
+    String? mutedLearnerId,
+    String? mutedTeacherUserId,
+    String? reason,
+  }) async {
+    final response = await _supabase.rpc(
+      'mute_teacher_target',
+      params: {
+        'p_muted_learner_id': ?mutedLearnerId,
+        'p_muted_teacher_user_id': ?mutedTeacherUserId,
+        'p_reason': ?reason,
+      },
+    );
+    return response as bool? ?? false;
+  }
+
+  /// B2: lifts a teacher mute.
+  Future<bool> unmuteTeacherTarget({
+    String? mutedLearnerId,
+    String? mutedTeacherUserId,
+  }) async {
+    final response = await _supabase.rpc(
+      'unmute_teacher_target',
+      params: {
+        'p_muted_learner_id': ?mutedLearnerId,
+        'p_muted_teacher_user_id': ?mutedTeacherUserId,
+      },
+    );
+    return response as bool? ?? false;
+  }
 
   /// Teacher feed page: scope ∈ for_you|following|community|country|trending
   /// (no 'school' — B1 has no school scope for teachers). Same cursor shape
@@ -2234,9 +2474,7 @@ class SocialRepository {
       return TeacherSocialProfile.fromJson(response);
     }
     if (response is Map) {
-      return TeacherSocialProfile.fromJson(
-        Map<String, dynamic>.from(response),
-      );
+      return TeacherSocialProfile.fromJson(Map<String, dynamic>.from(response));
     }
     throw StateError(
       'Invalid response when fetching teacher social profile: $response',
@@ -2270,9 +2508,7 @@ class SocialRepository {
       return TeacherSocialProfile.fromJson(response);
     }
     if (response is Map) {
-      return TeacherSocialProfile.fromJson(
-        Map<String, dynamic>.from(response),
-      );
+      return TeacherSocialProfile.fromJson(Map<String, dynamic>.from(response));
     }
     throw StateError(
       'Invalid response when updating teacher social profile: $response',

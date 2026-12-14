@@ -11,6 +11,11 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // is_authorized_learner_parent / has_role), so that branch calls the RPC
 // with the caller's JWT instead of the service client — otherwise auth.uid()
 // is the service role and every parent-managed sign call 403s.
+//
+// B2 teacher viewers send viewer_kind='teacher' (teachers are real auth
+// users, no learner id/session token): the gate runs as the caller via
+// get_teacher_social_media_signed_path, which covers teacher-owned media
+// and learner media on posts the teacher may view.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -36,6 +41,7 @@ Deno.serve(async (req) => {
   let payload: {
     storage_path?: unknown;
     viewer_learner_id?: unknown;
+    viewer_kind?: unknown;
     session_token?: unknown;
   };
   try {
@@ -45,8 +51,11 @@ Deno.serve(async (req) => {
   }
   const path = payload.storage_path;
   const viewer = payload.viewer_learner_id;
+  const isTeacherViewer = payload.viewer_kind === "teacher";
   if (typeof path !== "string") return json(400, { error: "storage_path_required" });
-  if (typeof viewer !== "string") return json(400, { error: "viewer_learner_id_required" });
+  if (!isTeacherViewer && typeof viewer !== "string") {
+    return json(400, { error: "viewer_learner_id_required" });
+  }
   const token = typeof payload.session_token === "string" ? payload.session_token : null;
 
   const url = Deno.env.get("SUPABASE_URL");
@@ -58,7 +67,34 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
   let approvedPath: string | null = null;
-  if (token) {
+  if (isTeacherViewer) {
+    // Teacher viewer: run the gate as the caller so auth.uid() inside
+    // get_teacher_social_media_signed_path is the signed-in teacher. Same
+    // publishable-key pattern as the parent branch below. A session token
+    // is never valid for teachers (they hold real auth JWTs).
+    if (token) return json(403, { error: "forbidden" });
+    const bearer = authHeader.slice("Bearer ".length);
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? serviceKey;
+    try {
+      const res = await fetch(
+        `${url}/rest/v1/rpc/get_teacher_social_media_signed_path`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${bearer}`,
+            apikey: anonKey,
+          },
+          body: JSON.stringify({ p_storage_path: path }),
+        },
+      );
+      if (!res.ok) return json(403, { error: "forbidden" });
+      const data = await res.json() as unknown;
+      approvedPath = typeof data === "string" ? data : null;
+    } catch {
+      return json(403, { error: "forbidden" });
+    }
+  } else if (token) {
     // Learner session token: validate_learner_session does not depend on
     // auth.uid(), so the service client can evaluate the gate.
     const { data, error } = await supabase

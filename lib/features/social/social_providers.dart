@@ -835,6 +835,30 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
     }
   }
 
+  /// Removes posts by an author locally after block/mute (B2); the server
+  /// response remains authoritative on next refresh. Exactly one of
+  /// [authorTeacherUserId]/[authorLearnerId] should be set (post XOR).
+  void removeAuthorPosts({
+    String? authorTeacherUserId,
+    String? authorLearnerId,
+  }) {
+    final current = state.asData?.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        posts: current.posts
+            .where(
+              (p) =>
+                  (authorTeacherUserId == null ||
+                      p.authorTeacherUserId != authorTeacherUserId) &&
+                  (authorLearnerId == null ||
+                      p.authorLearnerId != authorLearnerId),
+            )
+            .toList(),
+      ),
+    );
+  }
+
   /// Replaces one post in-place (optimistic reactions/saves/shares).
   void replacePost(SocialPost updated) {
     final current = state.asData?.value;
@@ -900,15 +924,24 @@ final teacherPostCommentsProvider = FutureProvider.autoDispose
     });
 
 /// Posts saved by the signed-in teacher, newest first.
-final teacherSavedPostsProvider =
-    FutureProvider.autoDispose<List<SocialPost>>((ref) async {
-      final repo = ref.watch(socialRepositoryProvider);
-      return repo.getMyTeacherSavedPosts(limit: 50);
-    });
+final teacherSavedPostsProvider = FutureProvider.autoDispose<List<SocialPost>>((
+  ref,
+) async {
+  final repo = ref.watch(socialRepositoryProvider);
+  return repo.getMyTeacherSavedPosts(limit: 50);
+});
 
 /// The signed-in teacher's own social profile.
 final myTeacherSocialProfileProvider =
     FutureProvider.autoDispose<TeacherSocialProfile>((ref) async {
       final repo = ref.watch(socialRepositoryProvider);
       return repo.getMyTeacherSocialProfile();
+    });
+
+/// B2: published lessons the signed-in teacher may share as a
+/// `resource_share` post (composer lesson picker source).
+final teacherShareableLessonsProvider =
+    FutureProvider.autoDispose<List<SocialSharedResource>>((ref) async {
+      final repo = ref.watch(socialRepositoryProvider);
+      return repo.getTeacherShareableLessons(limit: 50);
     });

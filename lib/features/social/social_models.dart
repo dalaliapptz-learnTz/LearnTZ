@@ -549,7 +549,8 @@ class SocialPost {
           : null,
       // Raw row payloads (create_teacher_post returns social_posts) omit
       // author_kind; a teacher author id implies 'teacher'.
-      authorKind: json['author_kind'] as String? ??
+      authorKind:
+          json['author_kind'] as String? ??
           (json['author_teacher_user_id'] != null ? 'teacher' : 'learner'),
       authorIsVerified: json['author_is_verified'] as bool? ?? false,
       authorIsDemo: json['author_is_demo'] as bool? ?? false,
@@ -570,6 +571,7 @@ class SocialPost {
     bool? viewerHasSaved,
     bool? viewerHasShared,
     String? viewerReactionType,
+    bool? viewerIsFollowingAuthor,
   }) => SocialPost(
     id: id,
     authorLearnerId: authorLearnerId,
@@ -600,7 +602,8 @@ class SocialPost {
     authorIsDemo: authorIsDemo,
     authorFollowersCount: authorFollowersCount,
     viewerReactionType: viewerReactionType ?? this.viewerReactionType,
-    viewerIsFollowingAuthor: viewerIsFollowingAuthor,
+    viewerIsFollowingAuthor:
+        viewerIsFollowingAuthor ?? this.viewerIsFollowingAuthor,
   );
 
   Map<String, dynamic> toJson() => {
@@ -832,7 +835,8 @@ class PostComment {
       postId: json['post_id'] as String? ?? '',
       authorLearnerId: json['author_learner_id'] as String? ?? '',
       authorTeacherUserId: json['author_teacher_user_id'] as String?,
-      authorKind: json['author_kind'] as String? ??
+      authorKind:
+          json['author_kind'] as String? ??
           (json['author_teacher_user_id'] != null ? 'teacher' : 'learner'),
       authorIsVerified: json['author_is_verified'] as bool? ?? false,
       authorDisplayName: json['author_display_name'] as String? ?? 'Learner',
@@ -910,8 +914,7 @@ class TeacherSocialProfile {
       points: (json['points'] as num?)?.toInt() ?? 0,
       badgesCount: (json['badges_count'] as num?)?.toInt() ?? 0,
       profileVisibility: json['profile_visibility'] as String? ?? 'public',
-      allowFollowerRequests:
-          json['allow_follower_requests'] as bool? ?? true,
+      allowFollowerRequests: json['allow_follower_requests'] as bool? ?? true,
       // `update_my_teacher_social_profile` returns the raw row, which has
       // no verified flag; missing means false here (the read RPC computes it).
       isVerifiedTeacher: json['is_verified_teacher'] as bool? ?? false,

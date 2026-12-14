@@ -224,3 +224,80 @@ Deno.test("verify gate rejects publishable-key / no-credential calls", () => {
   assertEquals(decideVerifyAuthorization(gateSignals({})), false);
 });
 
+// --- B2 teacher media ---------------------------------------------------------
+const TEACHER_PATH =
+  "teachers/22345678-1234-4234-8234-123456789abc/photo.png";
+const TEACHER_ID = "22345678-1234-4234-8234-123456789abc";
+
+Deno.test("handler approves teacher png via teacher registration", async () => {
+  const calls: string[] = [];
+  const deps: MediaVerifierDeps = {
+    downloadObject: () => Promise.resolve(pngBytes()),
+    registerMedia: () => Promise.resolve({ ok: true }),
+    registerTeacherMedia: (_t, _p, mime) => {
+      calls.push(`teacher-register:${mime}`);
+      return Promise.resolve({ ok: true, mediaId: "media-t1" });
+    },
+    rejectMedia: (_p, reason) => {
+      calls.push(`reject:${reason}`);
+      return Promise.resolve();
+    },
+    removeObject: () => Promise.resolve(),
+  };
+  const req = new Request("https://edge.local/verify-social-media", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storage_path: TEACHER_PATH, declared_mime: "image/png" }),
+  });
+  const resp = await handleVerifySocialMedia(req, deps);
+  assertEquals(resp.status, 200);
+  assertEquals(calls.join(","), "teacher-register:image/png");
+});
+
+Deno.test("handler rejects teacher path content via shared reject path", async () => {
+  const calls: string[] = [];
+  const deps: MediaVerifierDeps = {
+    downloadObject: () => Promise.resolve(new TextEncoder().encode("exe")),
+    registerMedia: () => Promise.resolve({ ok: true }),
+    registerTeacherMedia: () => Promise.resolve({ ok: true }),
+    rejectMedia: (_p, reason) => {
+      calls.push(`reject:${reason}`);
+      return Promise.resolve();
+    },
+    removeObject: () => {
+      calls.push("remove");
+      return Promise.resolve();
+    },
+  };
+  const req = new Request("https://edge.local/verify-social-media", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storage_path: TEACHER_PATH }),
+  });
+  const resp = await handleVerifySocialMedia(req, deps);
+  assertEquals(resp.status, 200);
+  assertEquals(calls.join(","), "reject:unsupported_content,remove");
+});
+
+Deno.test("parseMediaPath resolves teacher prefix and rejects forgeries", async () => {
+  const { parseMediaPath } = await import("../_shared/social_media.ts");
+  const parsed = parseMediaPath(TEACHER_PATH);
+  assertEquals(parsed && "teacherId" in parsed ? parsed.teacherId : null, TEACHER_ID);
+  assertEquals(parseMediaPath("teachers/not-a-uuid/photo.png"), null);
+  assertEquals(parseMediaPath("admins/" + TEACHER_ID + "/photo.png"), null);
+  assertEquals(parseMediaPath("teachers/" + TEACHER_ID + "/nested/photo.png"), null);
+});
+
+Deno.test("verify gate allows teacher owner JWT, rejects bare bearer", () => {
+  assertEquals(
+    decideVerifyAuthorization(
+      gateSignals({ hasUserBearer: true, userIsTeacherOwner: true }),
+    ),
+    true,
+  );
+  assertEquals(
+    decideVerifyAuthorization(gateSignals({ hasUserBearer: true })),
+    false,
+  );
+});
+

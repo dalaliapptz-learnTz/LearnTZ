@@ -2,6 +2,8 @@
 // Client-declared MIME types are never trusted: the verifier sniffs the
 // actual leading bytes and only approves PNG/JPEG/WebP (<=10MB) and
 // MP4/WebM videos (<=50MB, <=300s) within per-kind limits.
+// Teacher uploads (B2) share the same sniffing; only the path prefix,
+// owner resolution, and register RPC differ.
 
 export const MAX_SOCIAL_MEDIA_BYTES = 10 * 1024 * 1024;
 export const MAX_SOCIAL_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -234,12 +236,16 @@ export interface VerifyCallerSignals {
   hasUserBearer: boolean;
   userIsAuthorizedParent: boolean;
   userIsAdmin: boolean;
+  /// B2: valid user JWT that owns the pending teacher row at this path
+  /// (resolved server-side via can_teacher_verify_social_media as-user).
+  userIsTeacherOwner?: boolean;
 }
 
 export function decideVerifyAuthorization(s: VerifyCallerSignals): boolean {
   if (s.isServiceKey) return true;
   if (s.hasSessionToken && s.sessionOwnsPath) return true;
   if (s.hasUserBearer && (s.userIsAuthorizedParent || s.userIsAdmin)) return true;
+  if (s.hasUserBearer && s.userIsTeacherOwner) return true;
   return false;
 }
 
@@ -247,6 +253,14 @@ export interface MediaVerifierDeps {
   downloadObject: (path: string) => Promise<Uint8Array | null>;
   registerMedia: (
     learnerId: string,
+    path: string,
+    verifiedMime: VerifiedMime,
+    sizeBytes: number,
+    info?: MediaRegisterInfo,
+  ) => Promise<{ ok: boolean; error?: string; mediaId?: string }>;
+  /// B2 teacher branch: registers approval of a teacher-owned pending row.
+  registerTeacherMedia?: (
+    teacherId: string,
     path: string,
     verifiedMime: VerifiedMime,
     sizeBytes: number,
@@ -261,11 +275,12 @@ const UUID_RE =
 
 export function parseMediaPath(
   path: string,
-): { learnerId: string } | null {
+): { learnerId: string } | { teacherId: string } | null {
   const parts = path.split("/");
-  if (parts.length !== 3 || parts[0] !== "learners") return null;
-  if (!UUID_RE.test(parts[1])) return null;
-  return { learnerId: parts[1] };
+  if (parts.length !== 3 || !UUID_RE.test(parts[1])) return null;
+  if (parts[0] === "learners") return { learnerId: parts[1] };
+  if (parts[0] === "teachers") return { teacherId: parts[1] };
+  return null;
 }
 
 export async function handleVerifySocialMedia(
@@ -316,18 +331,21 @@ export async function handleVerifySocialMedia(
       payload.thumbnail_storage_path.length > 0
     ? payload.thumbnail_storage_path
     : null;
-  const registered = await deps.registerMedia(
-    parsed.learnerId,
-    path,
-    result.mime,
-    bytes.length,
-    {
-      durationSeconds: result.durationSeconds ?? null,
-      width: result.width ?? null,
-      height: result.height ?? null,
-      thumbnailStoragePath: thumb,
-    },
-  );
+  const registerInfo: MediaRegisterInfo = {
+    durationSeconds: result.durationSeconds ?? null,
+    width: result.width ?? null,
+    height: result.height ?? null,
+    thumbnailStoragePath: thumb,
+  };
+  const registered = "teacherId" in parsed
+    ? (deps.registerTeacherMedia
+      ? await deps.registerTeacherMedia(
+        parsed.teacherId, path, result.mime, bytes.length, registerInfo,
+      )
+      : { ok: false, error: "teacher_registration_not_configured" })
+    : await deps.registerMedia(
+      parsed.learnerId, path, result.mime, bytes.length, registerInfo,
+    );
   if (!registered.ok) {
     return json(502, { error: "registration_failed", detail: registered.error ?? null });
   }

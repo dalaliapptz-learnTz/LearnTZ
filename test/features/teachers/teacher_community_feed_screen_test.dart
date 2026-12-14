@@ -18,11 +18,13 @@ import 'package:learntz/features/teachers/teacher_providers.dart';
 import 'package:learntz/features/teachers/teacher_repository.dart';
 import 'package:learntz/l10n/generated/app_localizations.dart';
 
-/// Workstream B Increment 2 — text-only teacher community feed:
-///  * feed renders teacher/learner posts with kind chips; NO media gallery
-///    even when the post carries approved media paths (B2 deferral);
+/// Workstream B — teacher community feed (B1 text + B2 media/resources):
+///  * feed renders teacher/learner posts with kind chips; approved media
+///    renders through the teacher-signed gallery (B2);
 ///  * verified teachers show the verified badge; reaction goes through
 ///    `toggleTeacherReaction` (never the learner RPC);
+///  * author menu: follow toggles via teacher RPC, mute/block remove the
+///    author's posts locally (block asks for confirmation first);
 ///  * suspended teachers are read-only (banner, no composer);
 ///  * save/share toggle through the teacher RPCs and update the card;
 ///  * create-post submits `createTeacherPost` and refreshes the feed;
@@ -46,6 +48,15 @@ class _StubSocialRepository extends SocialRepository {
   bool saveResult = true;
   final List<String> shareCalls = [];
   Object? mutationError;
+
+  // B2 relation + media + resource calls.
+  final List<Map<String, Object?>> followCalls = [];
+  bool followResult = true;
+  final List<Map<String, Object?>> muteCalls = [];
+  final List<Map<String, Object?>> blockCalls = [];
+  final List<Map<String, Object?>> shareLessonCalls = [];
+  List<SocialSharedResource> shareableLessons = const [];
+  String? signedTeacherMediaUrl;
 
   Map<String, Object?>? createPostParams;
   Object? createError;
@@ -134,6 +145,85 @@ class _StubSocialRepository extends SocialRepository {
     if (mutationError != null) throw mutationError!;
     shareCalls.add(postId);
     return {'action': 'shared', 'post_id': postId};
+  }
+
+  @override
+  Future<Map<String, dynamic>> toggleFollowTeacherTarget({
+    String? targetLearnerId,
+    String? targetTeacherUserId,
+  }) async {
+    if (mutationError != null) throw mutationError!;
+    followCalls.add({
+      'targetLearnerId': targetLearnerId,
+      'targetTeacherUserId': targetTeacherUserId,
+    });
+    return {
+      'action': followResult ? 'followed' : 'unfollowed',
+      'is_following': followResult,
+    };
+  }
+
+  @override
+  Future<bool> muteTeacherTarget({
+    String? mutedLearnerId,
+    String? mutedTeacherUserId,
+    String? reason,
+  }) async {
+    if (mutationError != null) throw mutationError!;
+    muteCalls.add({
+      'mutedLearnerId': mutedLearnerId,
+      'mutedTeacherUserId': mutedTeacherUserId,
+    });
+    return true;
+  }
+
+  @override
+  Future<bool> blockTeacherTarget({
+    String? blockedLearnerId,
+    String? blockedTeacherUserId,
+    String? reason,
+  }) async {
+    if (mutationError != null) throw mutationError!;
+    blockCalls.add({
+      'blockedLearnerId': blockedLearnerId,
+      'blockedTeacherUserId': blockedTeacherUserId,
+    });
+    return true;
+  }
+
+  @override
+  Future<String?> getSignedTeacherMediaUrl({
+    required String storagePath,
+  }) async {
+    return signedTeacherMediaUrl;
+  }
+
+  @override
+  Future<List<SocialSharedResource>> getTeacherShareableLessons({
+    int limit = 50,
+  }) async {
+    return shareableLessons;
+  }
+
+  @override
+  Future<Map<String, dynamic>> shareTeacherLessonResource({
+    required String lessonId,
+    required String title,
+    required String content,
+    String? communityId,
+  }) async {
+    if (mutationError != null) throw mutationError!;
+    shareLessonCalls.add({
+      'lessonId': lessonId,
+      'title': title,
+      'content': content,
+      'communityId': communityId,
+    });
+    return {
+      'post_id': 'post-share',
+      'lesson_id': lessonId,
+      'post_type': 'resource_share',
+    };
   }
 
   @override
@@ -427,11 +517,12 @@ void main() {
   });
 
   group('TeacherCommunityFeedScreen', () {
-    testWidgets('renders posts, hides media, shows verified badge', (
+    testWidgets('renders posts, media gallery, shows verified badge', (
       tester,
     ) async {
       final social = _StubSocialRepository()
         ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false)
+        ..signedTeacherMediaUrl = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
         ..profile = const TeacherSocialProfile(
           userId: 'teacher-1',
           displayName: 'Amina Juma',
@@ -445,8 +536,12 @@ void main() {
       expect(find.text('Amina Juma'), findsWidgets);
       expect(find.text('Teacher'), findsWidgets);
       expect(find.byIcon(Icons.verified), findsWidgets);
-      // Media is deferred to B2: no gallery despite approved media paths.
-      expect(find.byType(SocialMediaGallery), findsNothing);
+      // B2: approved media renders through the teacher-signed gallery.
+      expect(find.byType(SocialMediaGallery), findsOneWidget);
+      final gallery = tester.widget<SocialMediaGallery>(
+        find.byType(SocialMediaGallery),
+      );
+      expect(gallery.isTeacherViewer, isTrue);
       // Profile header: points + edit affordance.
       expect(find.textContaining('42 points'), findsOneWidget);
       expect(find.text('Edit profile'), findsOneWidget);
@@ -457,6 +552,8 @@ void main() {
       final social = _StubSocialRepository()
         ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false);
       await _pump(tester, social);
+      await tester.ensureVisible(find.byIcon(Icons.thumb_up_alt_outlined).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.thumb_up_alt_outlined).first);
       await tester.pumpAndSettle();
       expect(social.reactionCalls, ['post-1:helpful']);
@@ -467,6 +564,8 @@ void main() {
       final social = _StubSocialRepository()
         ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false);
       await _pump(tester, social);
+      await tester.ensureVisible(find.byIcon(Icons.share_outlined).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.share_outlined).first);
       await tester.pumpAndSettle();
       expect(social.shareCalls, ['post-1']);
@@ -489,9 +588,7 @@ void main() {
       await _expectNoOverflow(tester);
     });
 
-    testWidgets('feed failure is a retryable error, not empty', (
-      tester,
-    ) async {
+    testWidgets('feed failure is a retryable error, not empty', (tester) async {
       final social = _StubSocialRepository()
         ..feedError = StateError('network down');
       await _pump(tester, social);
@@ -519,10 +616,7 @@ void main() {
       // Composer is blocked with the restriction message.
       await tester.tap(find.text('New post'));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Posting is restricted'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Posting is restricted'), findsOneWidget);
       await _expectNoOverflow(tester);
     });
 
@@ -544,7 +638,10 @@ void main() {
       );
       await tester.tap(find.text('Publish post'));
       await tester.pumpAndSettle();
-      expect(social.createPostParams?['title'], 'Teaching fractions with walls');
+      expect(
+        social.createPostParams?['title'],
+        'Teaching fractions with walls',
+      );
       expect(social.createPostParams?['postType'], 'question');
       expect(
         (social.createPostParams?['content'] as String?)?.contains(
@@ -573,12 +670,17 @@ void main() {
           ),
         ];
       await _pump(tester, social);
+      await tester.ensureVisible(find.byIcon(Icons.chat_bubble_outline));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.chat_bubble_outline));
       await tester.pumpAndSettle();
       expect(find.text('Try fraction walls first.'), findsOneWidget);
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'Write a helpful academic answer or tip...'),
+        find.widgetWithText(
+          TextField,
+          'Write a helpful academic answer or tip...',
+        ),
         'Great suggestion — visuals first, then symbols.',
       );
       await tester.tap(find.byIcon(Icons.send));
@@ -594,6 +696,104 @@ void main() {
       await _expectNoOverflow(tester);
     });
 
+    testWidgets('author menu follows and mutes via teacher RPCs', (
+      tester,
+    ) async {
+      // Author is another teacher (menu hidden on own posts).
+      final social = _StubSocialRepository()
+        ..signedTeacherMediaUrl = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
+        ..feedPage = SocialFeedPage(
+          posts: [_post(authorTeacherUserId: 'teacher-2')],
+          hasMore: false,
+        );
+      await _pump(tester, social);
+      await tester.ensureVisible(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.text('Follow'), findsOneWidget);
+      expect(find.text('Mute contributor'), findsOneWidget);
+      expect(find.text('Block contributor'), findsOneWidget);
+
+      await tester.tap(find.text('Follow'));
+      await tester.pumpAndSettle();
+      expect(social.followCalls, [
+        {'targetLearnerId': null, 'targetTeacherUserId': 'teacher-2'},
+      ]);
+      expect(find.text('Following this contributor.'), findsOneWidget);
+
+      await tester.ensureVisible(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mute contributor'));
+      await tester.pumpAndSettle();
+      expect(social.muteCalls, [
+        {'mutedLearnerId': null, 'mutedTeacherUserId': 'teacher-2'},
+      ]);
+      // Author's posts removed locally after mute (the confirmation
+      // snack-bar is transient in fake-async, so it is not asserted here).
+      expect(find.text('How do I teach fractions?'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('author menu block asks confirmation then blocks', (
+      tester,
+    ) async {
+      final social = _StubSocialRepository()
+        ..signedTeacherMediaUrl = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
+        ..feedPage = SocialFeedPage(
+          posts: [_post(authorTeacherUserId: 'teacher-2')],
+          hasMore: false,
+        );
+      await _pump(tester, social);
+      await tester.ensureVisible(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Block contributor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Block contributor?'), findsOneWidget);
+      expect(social.blockCalls, isEmpty);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Block'));
+      await tester.pumpAndSettle();
+      expect(social.blockCalls, [
+        {'blockedLearnerId': null, 'blockedTeacherUserId': 'teacher-2'},
+      ]);
+      expect(find.text('How do I teach fractions?'), findsNothing);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('shared lesson card renders resource payload', (tester) async {
+      final social = _StubSocialRepository()
+        ..feedPage = SocialFeedPage(
+          posts: [
+            SocialPost(
+              id: 'post-resource',
+              authorLearnerId: '',
+              authorTeacherUserId: 'teacher-2',
+              authorDisplayName: 'Baraka Juma',
+              authorAvatarPreset: 'owl_scholar',
+              postType: 'resource_share',
+              title: 'Try this fractions lesson',
+              content: 'My class loved this lesson.',
+              resourceLesson: const SocialSharedResource(
+                lessonId: 'lesson-9',
+                title: 'Fractions Basics',
+                subjectName: 'Mathematics',
+              ),
+              createdAt: DateTime(2026, 12, 13, 9),
+            ),
+          ],
+          hasMore: false,
+        );
+      await _pump(tester, social);
+      expect(find.text('Fractions Basics'), findsOneWidget);
+      expect(find.textContaining('Tap to open lesson'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
     testWidgets('author-kind chip filters the feed', (tester) async {
       final social = _StubSocialRepository()
         ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false);
@@ -605,4 +805,3 @@ void main() {
     });
   });
 }
-

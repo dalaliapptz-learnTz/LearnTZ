@@ -19,11 +19,17 @@ class SocialMediaGallery extends ConsumerStatefulWidget {
   final String viewerLearnerId;
   final String? sessionToken;
 
+  /// B2: when true, the viewer is the signed-in teacher and URLs are minted
+  /// through the teacher signed-read gate (`viewer_kind: 'teacher'`) instead
+  /// of the learner session/parent path. [viewerLearnerId] is then unused.
+  final bool isTeacherViewer;
+
   const SocialMediaGallery({
     super.key,
     required this.media,
     required this.viewerLearnerId,
     this.sessionToken,
+    this.isTeacherViewer = false,
   });
 
   @override
@@ -38,13 +44,17 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
   Future<String?> _signedUrl(String path) {
     return _signedFutures.putIfAbsent(
       path,
-      () => ref
-          .read(socialRepositoryProvider)
-          .getSignedMediaUrl(
-            storagePath: path,
-            viewerLearnerId: widget.viewerLearnerId,
-            sessionToken: widget.sessionToken,
-          ),
+      () => widget.isTeacherViewer
+          ? ref
+                .read(socialRepositoryProvider)
+                .getSignedTeacherMediaUrl(storagePath: path)
+          : ref
+                .read(socialRepositoryProvider)
+                .getSignedMediaUrl(
+                  storagePath: path,
+                  viewerLearnerId: widget.viewerLearnerId,
+                  sessionToken: widget.sessionToken,
+                ),
     );
   }
 

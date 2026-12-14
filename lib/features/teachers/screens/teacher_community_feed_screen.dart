@@ -1,12 +1,22 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_environment.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../social/social_models.dart';
 import '../../social/social_providers.dart';
+import '../../social/video_thumbnail_extractor.dart';
 import '../../social/widgets/social_feed_layout.dart';
+import '../../social/widgets/social_media_gallery.dart';
 import '../../social/widgets/social_post_widgets.dart';
 import '../../social/widgets/social_sheet_chrome.dart';
 import '../../social/widgets/teacher_comments_sheet.dart';
@@ -14,13 +24,14 @@ import '../teacher_models.dart';
 import '../teacher_providers.dart';
 import '../widgets/teacher_workspace_state_widgets.dart';
 
-/// Teacher community feed (Workstream B, Increment 2 — text only).
+/// Teacher community feed (Workstream B: B1 text + B2 media/resources).
 ///
 /// Reads `get_teacher_feed` and writes through the `auth.uid()`-scoped
 /// teacher RPCs; there is no learner identity or session token in this
-/// workspace. Post media is deliberately not rendered: `sign-social-media`
-/// only accepts learner viewers and B1 has no teacher media RPCs, so media
-/// display (and uploading) is deferred to the B2 media follow-up. Suspended
+/// workspace. B2 renders post media through the teacher signed-read gate
+/// (`SocialMediaGallery(isTeacherViewer: true)`) for both teacher-owned and
+/// learner-owned approved media, recipient-gated shared-lesson cards, and
+/// author follow/mute/block actions (B1 RPCs wired in B2). Suspended
 /// teachers keep read access (server: `can_teacher_use_social` denies
 /// suspended actors entirely, so even reads may fail there — the banner
 /// plus disabled actions keep the UI honest either way).
@@ -61,6 +72,7 @@ class _TeacherCommunityFeedScreenState
     ('study_tip', 'Study Tips 🎯'),
     ('revision_notes', 'Notes 📝'),
     ('discovery', 'Discoveries 🔬'),
+    ('resource_share', 'Resources 📚'),
   ];
 
   @override
@@ -98,8 +110,7 @@ class _TeacherCommunityFeedScreenState
 
   bool _isSuspended() {
     final profile = ref.read(myTeacherProfileProvider).asData?.value;
-    return profile?.verificationStatus ==
-        TeacherVerificationStatus.suspended;
+    return profile?.verificationStatus == TeacherVerificationStatus.suspended;
   }
 
   void _showCreatePost(BuildContext context) {
@@ -142,7 +153,10 @@ class _TeacherCommunityFeedScreenState
     final l10n = AppLocalizations.of(context)!;
     final feedArgs = _args();
     final feedAsync = ref.watch(teacherFeedProvider(feedArgs));
-    final socialProfile = ref.watch(myTeacherSocialProfileProvider).asData?.value;
+    final socialProfile = ref
+        .watch(myTeacherSocialProfileProvider)
+        .asData
+        ?.value;
     final isSuspended =
         ref.watch(myTeacherProfileProvider).asData?.value?.verificationStatus ==
         TeacherVerificationStatus.suspended;
@@ -274,9 +288,8 @@ class _TeacherCommunityFeedScreenState
               Text('Error loading posts: $err'),
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: () => ref
-                    .read(teacherFeedProvider(feedArgs).notifier)
-                    .refetch(),
+                onPressed: () =>
+                    ref.read(teacherFeedProvider(feedArgs).notifier).refetch(),
                 child: const Text('Retry'),
               ),
             ],
@@ -436,11 +449,13 @@ class _TeacherProfileHeader extends StatelessWidget {
   }
 }
 
-/// Text-only post card for the teacher feed. Mirrors the learner `_PostCard`
-/// author/title/interaction layout, but: no media gallery (B2), no learner
-/// moderation menu (teacher block/mute/follow RPCs are out of scope for
-/// Increment 2), and reactions/saves/shares go through the teacher RPCs.
-/// When [isInteractive] is false (suspended teacher) actions are disabled.
+/// Post card for the teacher feed. Mirrors the learner `_PostCard`
+/// author/title/interaction layout. B2 adds: approved-media gallery signed
+/// through the teacher gate (teacher- and learner-owned media), the
+/// recipient-gated shared-lesson card, and an author menu (follow/unfollow,
+/// mute, block) wired to the B1 teacher relation RPCs. Reactions/saves/
+/// shares go through the teacher RPCs. When [isInteractive] is false
+/// (suspended teacher) actions are disabled.
 class _TeacherPostCard extends ConsumerWidget {
   final SocialPost post;
   final bool isInteractive;
@@ -640,7 +655,23 @@ class _TeacherPostCard extends ConsumerWidget {
                 visualDensity: VisualDensity.compact,
               ),
             ],
-            // Media deliberately not rendered in Increment 2 (see screen doc).
+            // B2: approved media (teacher + learner owned) signed through
+            // the teacher signed-read gate; pending/removed never included.
+            if (post.effectiveMedia.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SocialMediaGallery(
+                media: post.effectiveMedia,
+                viewerLearnerId: '',
+                isTeacherViewer: true,
+              ),
+            ],
+            // B2: recipient-gated shared lesson. Server only includes it
+            // while the lesson is published and this teacher may access it;
+            // otherwise the post simply has no lesson card.
+            if (post.resourceLesson != null) ...[
+              const SizedBox(height: 10),
+              _TeacherSharedLessonCard(resource: post.resourceLesson!),
+            ],
             const SizedBox(height: 12),
             const Divider(height: 1),
             const SizedBox(height: 8),
@@ -652,6 +683,7 @@ class _TeacherPostCard extends ConsumerWidget {
   }
 
   Widget _buildActions(BuildContext context, WidgetRef ref, ThemeData theme) {
+    final l10n = AppLocalizations.of(context)!;
     final notifier = feedNotifier;
     return Row(
       children: [
@@ -703,9 +735,9 @@ class _TeacherPostCard extends ConsumerWidget {
                 _applyShareResult(result);
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Share error: $e')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Share error: $e')));
                 }
               }
             },
@@ -739,25 +771,220 @@ class _TeacherPostCard extends ConsumerWidget {
                 }
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Save error: $e')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Save error: $e')));
                 }
               }
             },
           ),
+          if (_isOwnPost(ref))
+            const SizedBox.shrink()
+          else
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, size: 20),
+              onSelected: (val) => _handleAuthorAction(context, ref, val),
+              itemBuilder: (ctx) => [
+                PopupMenuItem(
+                  value: 'follow',
+                  child: Text(
+                    post.viewerIsFollowingAuthor
+                        ? l10n.teacherSocialUnfollowAction
+                        : l10n.teacherSocialFollowAction,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'mute',
+                  child: Text(l10n.teacherSocialMuteAction),
+                ),
+                PopupMenuItem(
+                  value: 'block',
+                  child: Text(l10n.teacherSocialBlockAction),
+                ),
+              ],
+            ),
         ],
       ],
     );
   }
+
+  bool _isOwnPost(WidgetRef ref) {
+    final myId = ref.read(myTeacherSocialProfileProvider).asData?.value.userId;
+    final authorId = post.authorTeacherUserId;
+    return authorId != null && myId != null && authorId == myId;
+  }
+
+  void _removeAuthorPostsFromFeed() {
+    final notifier = feedNotifier;
+    if (notifier != null) {
+      notifier.removeAuthorPosts(
+        authorTeacherUserId: post.authorTeacherUserId,
+        authorLearnerId: post.authorLearnerId.isEmpty
+            ? null
+            : post.authorLearnerId,
+      );
+    } else {
+      onChanged();
+    }
+  }
+
+  Future<void> _handleAuthorAction(
+    BuildContext context,
+    WidgetRef ref,
+    String val,
+  ) async {
+    final repo = ref.read(socialRepositoryProvider);
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      if (val == 'follow') {
+        final result = await repo.toggleFollowTeacherTarget(
+          targetLearnerId: post.authorLearnerId.isEmpty
+              ? null
+              : post.authorLearnerId,
+          targetTeacherUserId: post.authorTeacherUserId,
+        );
+        final nowFollowing =
+            result['is_following'] as bool? ?? !post.viewerIsFollowingAuthor;
+        final notifier = feedNotifier;
+        if (notifier != null) {
+          notifier.replacePost(
+            post.copyWith(viewerIsFollowingAuthor: nowFollowing),
+          );
+        } else {
+          onChanged();
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                nowFollowing
+                    ? l10n.teacherSocialFollowed
+                    : l10n.teacherSocialUnfollowed,
+              ),
+            ),
+          );
+        }
+      } else if (val == 'mute') {
+        await repo.muteTeacherTarget(
+          mutedLearnerId: post.authorLearnerId.isEmpty
+              ? null
+              : post.authorLearnerId,
+          mutedTeacherUserId: post.authorTeacherUserId,
+        );
+        _removeAuthorPostsFromFeed();
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.teacherSocialMuted)));
+        }
+      } else if (val == 'block') {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l10n.teacherSocialBlockTitle),
+            content: Text(l10n.teacherSocialBlockBody),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.teacherSocialCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.teacherSocialBlockConfirm),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        await repo.blockTeacherTarget(
+          blockedLearnerId: post.authorLearnerId.isEmpty
+              ? null
+              : post.authorLearnerId,
+          blockedTeacherUserId: post.authorTeacherUserId,
+        );
+        _removeAuthorPostsFromFeed();
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.teacherSocialBlocked)));
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Action failed: $e')));
+      }
+    }
+  }
 }
 
-/// Text-only create-post sheet for teachers. Mirrors the learner composer
-/// validation (title ≥4, content ≥10, no phone/email/link) without media or
-/// `resource_share` (no teacher media/lesson RPCs in B1; deferred to B2).
-/// No subject picker: B1 validates `subject_id` against `subjects`, and the
-/// learner composer's name-as-id values are not uuids — Increment 2 posts
-/// cross-subject (`subjectId: null`).
+/// B2 shared-lesson card: opens the lesson reader in-app. The card only
+/// exists when the server confirmed this teacher may access the (still
+/// published) lesson; tapping never bypasses lesson access checks.
+class _TeacherSharedLessonCard extends StatelessWidget {
+  final SocialSharedResource resource;
+
+  const _TeacherSharedLessonCard({required this.resource});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push(AppRoutes.lessonReader(resource.lessonId)),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(Icons.menu_book_outlined, color: theme.colorScheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      resource.title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (resource.subjectName != null) resource.subjectName!,
+                        'Tap to open lesson',
+                      ].join(' · '),
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.grey),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Create-post sheet for teachers. B2 mirrors the learner composer: media is
+/// picked locally, uploaded + safety-verified BEFORE the post is created
+/// (teacher RPCs), then attached to the author's post; retries reuse the
+/// created post id so a failed attach never duplicates it. `resource_share`
+/// posts go through `share_teacher_lesson_resource` with a picker fed by
+/// `get_teacher_shareable_lessons` (server-filtered eligibility). No subject
+/// picker: B1 validates `subject_id` against `subjects`, and the learner
+/// composer's name-as-id values are not uuids — posts cross-subject
+/// (`subjectId: null`) except resource shares (subject from the lesson).
 class _CreateTeacherPostSheet extends ConsumerStatefulWidget {
   final VoidCallback onCreated;
 
@@ -776,6 +1003,297 @@ class _CreateTeacherPostSheetState
   final _tagsController = TextEditingController();
   String _postType = 'question';
   bool _isSubmitting = false;
+
+  /// Set once `create_teacher_post` succeeds; retries reuse it so a failed
+  /// attach never creates a duplicate post.
+  String? _createdPostId;
+
+  final List<_TeacherComposerMedia> _mediaQueue = [];
+  String? _mediaError;
+
+  /// B2: lesson chosen for a `resource_share` post (server-filtered pool).
+  SocialSharedResource? _selectedLesson;
+
+  static const _allowedMimes = {
+    'image/png': 'image/png',
+    'image/jpeg': 'image/jpeg',
+    'image/jpg': 'image/jpeg',
+    'image/webp': 'image/webp',
+    'video/mp4': 'video/mp4',
+    'video/webm': 'video/webm',
+  };
+
+  List<SocialPostMedia> get _selectedAsMedia => [
+    for (final m in _mediaQueue)
+      SocialPostMedia(
+        storagePath: m.file.path,
+        kind: m.kind,
+        verifiedMime: m.declaredMime,
+      ),
+  ];
+
+  String? _extensionFor(String path) {
+    final dot = path.toLowerCase().lastIndexOf('.');
+    return dot < 0 ? null : path.toLowerCase().substring(dot + 1);
+  }
+
+  Future<void> _pickImages() async {
+    final picker = ImagePicker();
+    List<XFile> files;
+    try {
+      files = await picker.pickMultiImage();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _mediaError = 'Could not open your photo library.');
+      }
+      return;
+    }
+    for (final file in files) {
+      await _enqueue(file, SocialMediaKind.image);
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    final picker = ImagePicker();
+    XFile? file;
+    try {
+      file = await picker.pickImage(source: ImageSource.camera);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _mediaError =
+              'Camera is not available. Please allow camera access or add '
+              'a photo from your gallery.',
+        );
+      }
+      return;
+    }
+    if (file == null) return;
+    await _enqueue(file, SocialMediaKind.image);
+  }
+
+  Future<void> _pickVideo() async {
+    await _pickVideoFrom(ImageSource.gallery);
+  }
+
+  Future<void> _recordVideo() async {
+    await _pickVideoFrom(ImageSource.camera);
+  }
+
+  Future<void> _pickVideoFrom(ImageSource source) async {
+    final picker = ImagePicker();
+    XFile? file;
+    try {
+      file = await picker.pickVideo(source: source);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _mediaError = source == ImageSource.camera
+              ? 'Camera is not available. Please allow camera access or add '
+                    'a video from your gallery.'
+              : 'Could not open your video library.',
+        );
+      }
+      return;
+    }
+    if (file == null) return;
+    await _enqueue(file, SocialMediaKind.video);
+  }
+
+  Future<void> _enqueue(XFile file, SocialMediaKind kind) async {
+    final mimeKey = file.mimeType ?? _extensionFor(file.path) ?? '';
+    final mime = _allowedMimes[mimeKey];
+    if (mime == null || socialMediaKindForMime(mime) != kind) {
+      setState(() {
+        _mediaError = kind == SocialMediaKind.image
+            ? 'Please choose a PNG, JPG or WebP image.'
+            : 'Please choose an MP4 or WebM video.';
+      });
+      return;
+    }
+    final bytes = await file.readAsBytes();
+    final validationError = validateSocialMediaAddition(
+      current: _selectedAsMedia,
+      candidateKind: kind,
+      candidateSizeBytes: bytes.length,
+    );
+    if (validationError != null) {
+      setState(() => _mediaError = validationError);
+      return;
+    }
+    Uint8List? thumb;
+    if (kind == SocialMediaKind.video) {
+      try {
+        thumb = await extractVideoThumbnail(file.path);
+      } catch (_) {
+        thumb = null;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _mediaError = null;
+      _mediaQueue.add(
+        _TeacherComposerMedia(
+          file: file,
+          kind: kind,
+          declaredMime: mime,
+          sizeBytes: bytes.length,
+          thumbnailBytes: thumb,
+        ),
+      );
+    });
+  }
+
+  void _removeMedia(int index) {
+    setState(() => _mediaQueue.removeAt(index));
+  }
+
+  /// Uploads (unless already uploaded) + verifies one queued item via the
+  /// teacher RPCs. Returns true when approved (carries a media id). Retry
+  /// after a verify-only failure reuses the uploaded storage path.
+  Future<bool> _uploadOne(_TeacherComposerMedia item) async {
+    if (item.mediaId != null) {
+      if (item.status == _TeacherComposerMediaStatus.failed && mounted) {
+        setState(() {
+          item.status = _TeacherComposerMediaStatus.approved;
+          item.error = null;
+        });
+      }
+      return true;
+    }
+    final repo = ref.read(socialRepositoryProvider);
+    try {
+      setState(() {
+        item.status = _TeacherComposerMediaStatus.uploading;
+        item.error = null;
+      });
+      var path = item.storagePath;
+      if (path == null) {
+        final bytes = await item.file.readAsBytes();
+        path = await repo.uploadTeacherSocialMediaBytes(
+          bytes: bytes,
+          declaredMime: item.declaredMime,
+        );
+        item.storagePath = path;
+        if (item.kind == SocialMediaKind.video &&
+            item.thumbnailBytes != null &&
+            item.thumbnailStoragePath == null) {
+          try {
+            item.thumbnailStoragePath = await repo
+                .uploadTeacherSocialMediaBytes(
+                  bytes: item.thumbnailBytes!,
+                  declaredMime: 'image/jpeg',
+                );
+          } catch (_) {
+            item.thumbnailStoragePath = null;
+          }
+        }
+      }
+      setState(() => item.status = _TeacherComposerMediaStatus.verifying);
+      final result = await repo.verifyUploadedTeacherSocialMedia(
+        storagePath: path,
+        declaredMime: item.declaredMime,
+        thumbnailStoragePath: item.thumbnailStoragePath,
+      );
+      if (result['status'] == 'approved') {
+        item.mediaId = result['media_id'] as String?;
+        setState(() => item.status = _TeacherComposerMediaStatus.approved);
+        return item.mediaId != null;
+      }
+      final reason = result['reason']?.toString() ?? 'rejected';
+      setState(() {
+        item.status = _TeacherComposerMediaStatus.failed;
+        item.error = _friendlyMediaError(reason);
+        item.storagePath = null;
+        item.thumbnailStoragePath = null;
+        item.mediaId = null;
+      });
+      return false;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          item.status = _TeacherComposerMediaStatus.failed;
+          item.error = 'Upload failed — tap retry. (${_shortError(e)})';
+        });
+      }
+      return false;
+    }
+  }
+
+  String _shortError(Object e) {
+    var msg = _errorMessage(e).trim();
+    if (msg.isEmpty || msg.startsWith('Closure:')) {
+      msg = 'Unexpected error';
+    }
+    msg = _stripErrorPrefix(msg);
+    msg = msg.replaceAll(RegExp(r'\s+'), ' ');
+    return msg.length > 90 ? '${msg.substring(0, 90)}…' : msg;
+  }
+
+  String _stripErrorPrefix(String msg) {
+    for (final prefix in const [
+      'Bad state: ',
+      'StateError: ',
+      'Exception: ',
+      'PostgrestException(message: ',
+      'FunctionException(message: ',
+      'StorageException(message: ',
+      'AuthException(message: ',
+    ]) {
+      if (msg.startsWith(prefix)) {
+        var rest = msg.substring(prefix.length);
+        if (rest.endsWith(')')) rest = rest.substring(0, rest.length - 1);
+        return rest.trim();
+      }
+    }
+    return msg;
+  }
+
+  String _errorMessage(Object e) {
+    if (e is PostgrestException) return e.message;
+    if (e is FunctionException) return _functionExceptionMessage(e);
+    if (e is StorageException) return e.message;
+    if (e is AuthException) return e.message;
+    if (e is StateError) return e.message;
+    if (e is FormatException) return e.message;
+    return e.toString();
+  }
+
+  String _functionExceptionMessage(FunctionException e) {
+    final details = e.details;
+    if (details is Map) {
+      for (final key in const ['error', 'message', 'detail', 'code']) {
+        final value = details[key];
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+      }
+    }
+    if (details is String && details.trim().isNotEmpty) {
+      return details.trim();
+    }
+    final message = e.toString().trim();
+    if (message.isNotEmpty && !message.startsWith('Closure:')) {
+      return message;
+    }
+    return 'Unexpected error';
+  }
+
+  String _friendlyMediaError(String reason) {
+    switch (reason) {
+      case 'video_too_long':
+        return 'Video is too long (max 5 minutes).';
+      case 'file_too_large':
+        return 'File is too large.';
+      case 'content_mismatch':
+        return 'File contents do not match its type.';
+      case 'unsupported_content':
+      case 'truncated_or_invalid_image':
+        return 'That file could not be verified. Please choose another.';
+      default:
+        return 'Rejected by safety check ($reason).';
+    }
+  }
 
   @override
   void dispose() {
@@ -807,20 +1325,114 @@ class _CreateTeacherPostSheetState
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSubmitting = true);
     try {
-      await ref
-          .read(socialRepositoryProvider)
-          .createTeacherPost(
+      final repo = ref.read(socialRepositoryProvider);
+      final l10n = AppLocalizations.of(context)!;
+      // B2: resource shares go through share_teacher_lesson_resource, which
+      // re-validates lesson publication + teacher eligibility server-side
+      // (the picker only offers eligible lessons).
+      if (_postType == 'resource_share') {
+        final lesson = _selectedLesson;
+        if (lesson == null) {
+          throw StateError('Please choose a lesson to share.');
+        }
+        await repo.shareTeacherLessonResource(
+          lessonId: lesson.lessonId,
+          title: _titleController.text.trim(),
+          content: _contentController.text.trim(),
+        );
+        if (!mounted) return;
+        widget.onCreated();
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lesson shared with the community! (+10 pts)'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        return;
+      }
+      // Media is uploaded + verified BEFORE the post is created, so a media
+      // failure never leaves a text-only post behind.
+      final mediaFailures = <String>[];
+      for (final item in List<_TeacherComposerMedia>.from(_mediaQueue)) {
+        if (item.mediaId == null) {
+          final ok = await _uploadOne(item);
+          if (!ok || item.mediaId == null) {
+            mediaFailures.add(item.error ?? 'Media upload failed');
+          }
+        }
+      }
+      if (mediaFailures.isNotEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Media could not be uploaded, so nothing was posted: ${mediaFailures.join(' ')}',
+              ),
+              backgroundColor: Colors.orange.shade800,
+            ),
+          );
+        }
+        return;
+      }
+
+      final createdId =
+          _createdPostId ??
+          (await repo.createTeacherPost(
             postType: _postType,
             title: _titleController.text.trim(),
             content: _contentController.text.trim(),
             tags: _parseTags(),
+          )).id;
+      _createdPostId = createdId;
+
+      // Attach approved media. A failure keeps the composer open with the
+      // created post id cached, so retrying Publish re-attaches instead of
+      // duplicating the post.
+      for (final item in List<_TeacherComposerMedia>.from(_mediaQueue)) {
+        if (item.status == _TeacherComposerMediaStatus.attached) continue;
+        final mediaId = item.mediaId;
+        if (mediaId == null) continue;
+        try {
+          await repo.attachTeacherMediaToPost(
+            postId: createdId,
+            mediaId: mediaId,
           );
+          if (mounted) {
+            setState(() => item.status = _TeacherComposerMediaStatus.attached);
+          }
+        } catch (e) {
+          if (mounted) {
+            setState(() {
+              item.status = _TeacherComposerMediaStatus.failed;
+              item.error =
+                  'Could not attach media — tap Publish again to retry. (${_shortError(e)})';
+            });
+          }
+        }
+      }
+      if (_mediaQueue.any(
+        (i) => i.status == _TeacherComposerMediaStatus.failed,
+      )) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Post created, but some media was not attached. Tap Publish again to retry.',
+              ),
+              backgroundColor: Colors.orange.shade800,
+            ),
+          );
+        }
+        return;
+      }
+
       if (!mounted) return;
       widget.onCreated();
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Post shared with the community! (+10 pts)'),
+        SnackBar(
+          content: Text(l10n.teacherSocialPostCreatedWithPoints),
           backgroundColor: Colors.green,
         ),
       );
@@ -869,12 +1481,24 @@ class _CreateTeacherPostSheetState
                   value: 'discovery',
                   child: Text('Educational Discovery 🔬'),
                 ),
+                DropdownMenuItem(
+                  value: 'resource_share',
+                  child: Text('Resource Recommendation 📚'),
+                ),
               ],
               onChanged: (val) {
                 if (val != null) setState(() => _postType = val);
               },
             ),
             const SizedBox(height: 14),
+            // B2 lesson picker for resource shares (server-filtered pool).
+            if (_postType == 'resource_share') ...[
+              _TeacherLessonPickerField(
+                selectedLesson: _selectedLesson,
+                onChanged: (lesson) => setState(() => _selectedLesson = lesson),
+              ),
+              const SizedBox(height: 14),
+            ],
             TextFormField(
               controller: _titleController,
               maxLength: 140,
@@ -915,6 +1539,84 @@ class _CreateTeacherPostSheetState
               },
             ),
             const SizedBox(height: 14),
+            // Optional media (server-verified before publish): up to 4
+            // items, at most one video <=5 minutes. Hidden for resource
+            // shares, mirroring the learner composer.
+            if (_postType != 'resource_share') ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.image_outlined),
+                      label: const Text('Add photo'),
+                      onPressed: _isSubmitting ? null : _pickImages,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: const Text('Take photo'),
+                      onPressed: _isSubmitting ? null : _takePhoto,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.video_library_outlined),
+                      label: const Text('Add video'),
+                      onPressed: _isSubmitting ? null : _pickVideo,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: const Text('Record video'),
+                      onPressed: _isSubmitting ? null : _recordVideo,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Photos are safety-checked before anyone can see them. '
+                'Videos: max 1, up to 5 minutes.',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+              ),
+              if (_mediaQueue.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (var i = 0; i < _mediaQueue.length; i++)
+                        _TeacherComposerMediaTile(
+                          item: _mediaQueue[i],
+                          onRemove: () =>
+                              _isSubmitting ? null : _removeMedia(i),
+                          onRetry: _isSubmitting
+                              ? null
+                              : () => _uploadOne(_mediaQueue[i]),
+                        ),
+                    ],
+                  ),
+                ),
+              if (_mediaError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _mediaError!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                ),
+              const SizedBox(height: 14),
+            ],
             TextFormField(
               controller: _tagsController,
               decoration: const InputDecoration(
@@ -1096,9 +1798,9 @@ class _EditTeacherSocialProfileSheetState
       if (!mounted) return;
       ref.invalidate(myTeacherSocialProfileProvider);
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Social profile updated')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Social profile updated')));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -1178,8 +1880,7 @@ class _EditTeacherSocialProfileSheetState
               contentPadding: EdgeInsets.zero,
               title: const Text('Allow follower requests'),
               value: _allowFollowerRequests,
-              onChanged: (val) =>
-                  setState(() => _allowFollowerRequests = val),
+              onChanged: (val) => setState(() => _allowFollowerRequests = val),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -1198,6 +1899,270 @@ class _EditTeacherSocialProfileSheetState
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Lifecycle of one picked media item in the teacher composer queue.
+enum _TeacherComposerMediaStatus {
+  ready,
+  uploading,
+  verifying,
+  approved,
+  attached,
+  failed,
+}
+
+/// A locally picked file awaiting server upload/verification (or already
+/// approved and attachable). Bytes are read at pick time so the picker can
+/// size/type-check immediately; the server still sniffs authoritatively.
+class _TeacherComposerMedia {
+  final XFile file;
+  final SocialMediaKind kind;
+  final String declaredMime;
+  final int sizeBytes;
+  final Uint8List? thumbnailBytes;
+  _TeacherComposerMediaStatus status = _TeacherComposerMediaStatus.ready;
+  String? storagePath;
+  String? thumbnailStoragePath;
+  String? mediaId;
+  String? error;
+
+  _TeacherComposerMedia({
+    required this.file,
+    required this.kind,
+    required this.declaredMime,
+    required this.sizeBytes,
+    this.thumbnailBytes,
+  });
+}
+
+/// Preview tile for one picked media item in the teacher composer:
+/// thumbnail, kind icon, per-item status with retry, and remove affordance.
+class _TeacherComposerMediaTile extends StatelessWidget {
+  final _TeacherComposerMedia item;
+  final VoidCallback? onRemove;
+  final VoidCallback? onRetry;
+
+  const _TeacherComposerMediaTile({
+    required this.item,
+    this.onRemove,
+    this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isVideo = item.kind == SocialMediaKind.video;
+    final thumbBytes = item.thumbnailBytes;
+    Widget preview;
+    if (thumbBytes != null) {
+      preview = Image.memory(
+        thumbBytes,
+        width: 84,
+        height: 64,
+        fit: BoxFit.cover,
+      );
+    } else if (!isVideo && !kIsWeb) {
+      preview = Image.file(
+        File(item.file.path),
+        width: 84,
+        height: 64,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const SizedBox(
+          width: 84,
+          height: 64,
+          child: Icon(Icons.image_outlined),
+        ),
+      );
+    } else {
+      preview = const SizedBox(
+        width: 84,
+        height: 64,
+        child: ColoredBox(
+          color: Colors.black87,
+          child: Icon(Icons.videocam_outlined, color: Colors.white),
+        ),
+      );
+    }
+    return SizedBox(
+      width: 128,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: preview),
+              Positioned(
+                top: 2,
+                right: 2,
+                child: IconButton(
+                  iconSize: 18,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    maxWidth: 28,
+                    maxHeight: 28,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.5),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+              if (isVideo)
+                const Positioned(
+                  left: 4,
+                  bottom: 4,
+                  child: Icon(
+                    Icons.play_circle_fill,
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          _statusLabel(),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusLabel() {
+    switch (item.status) {
+      case _TeacherComposerMediaStatus.ready:
+        return Text(
+          item.kind == SocialMediaKind.video ? 'Video ready' : 'Photo ready',
+          style: const TextStyle(fontSize: 11),
+        );
+      case _TeacherComposerMediaStatus.uploading:
+        return const Row(
+          children: [
+            SizedBox(
+              width: 12,
+              height: 12,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 4),
+            Text('Uploading…', style: TextStyle(fontSize: 11)),
+          ],
+        );
+      case _TeacherComposerMediaStatus.verifying:
+        return const Row(
+          children: [
+            SizedBox(
+              width: 12,
+              height: 12,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 4),
+            Text('Safety check…', style: TextStyle(fontSize: 11)),
+          ],
+        );
+      case _TeacherComposerMediaStatus.approved:
+        return const Row(
+          children: [
+            Icon(Icons.check_circle, size: 14, color: Colors.green),
+            SizedBox(width: 4),
+            Text('Approved', style: TextStyle(fontSize: 11)),
+          ],
+        );
+      case _TeacherComposerMediaStatus.attached:
+        return const Row(
+          children: [
+            Icon(Icons.check_circle, size: 14, color: Colors.green),
+            SizedBox(width: 4),
+            Text('Attached', style: TextStyle(fontSize: 11)),
+          ],
+        );
+      case _TeacherComposerMediaStatus.failed:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.error ?? 'Failed',
+              style: const TextStyle(fontSize: 11, color: Colors.red),
+            ),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 14),
+              label: const Text('Retry', style: TextStyle(fontSize: 11)),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        );
+    }
+  }
+}
+
+/// Lesson picker for teacher resource-share posts (B2). Lists only lessons
+/// from the server-filtered eligible pool; the server re-validates on share.
+class _TeacherLessonPickerField extends ConsumerWidget {
+  final SocialSharedResource? selectedLesson;
+  final ValueChanged<SocialSharedResource?> onChanged;
+
+  const _TeacherLessonPickerField({
+    required this.selectedLesson,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lessonsAsync = ref.watch(teacherShareableLessonsProvider);
+    return lessonsAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: LinearProgressIndicator(),
+      ),
+      error: (err, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          'Could not load shareable lessons: $err',
+          style: TextStyle(color: Colors.red.shade700, fontSize: 13),
+        ),
+      ),
+      data: (lessons) {
+        if (lessons.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('No lessons available to share yet.'),
+          );
+        }
+        return DropdownButtonFormField<String>(
+          initialValue: selectedLesson?.lessonId,
+          decoration: const InputDecoration(
+            labelText: 'Lesson to Share',
+            border: OutlineInputBorder(),
+          ),
+          items: lessons
+              .map(
+                (lesson) => DropdownMenuItem(
+                  value: lesson.lessonId,
+                  child: Text(
+                    lesson.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (lessonId) {
+            SocialSharedResource? picked;
+            for (final lesson in lessons) {
+              if (lesson.lessonId == lessonId) {
+                picked = lesson;
+                break;
+              }
+            }
+            onChanged(picked);
+          },
+        );
+      },
     );
   }
 }

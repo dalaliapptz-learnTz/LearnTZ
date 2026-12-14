@@ -1930,5 +1930,18 @@
   },
   "teacherSocialPostingRestrictedBody": "Kuchapisha kumepigwa marufuku kwenye akaunti yako. Bado unaweza kusoma mlipisho wa jamii.",
   "teacherSocialHomeCardTitle": "Jamii ya walimu",
-  "teacherSocialHomeCardBody": "Soma na changia katika chapisho kutoka kwa wanafunzi, wazazi na walimu wenzako."
+  "teacherSocialHomeCardBody": "Soma na changia katika chapisho kutoka kwa wanafunzi, wazazi na walimu wenzako.",
+  "teacherSocialFollowAction": "Fuata",
+  "teacherSocialUnfollowAction": "Acha kufuata",
+  "teacherSocialFollowed": "Unamfuata mchangiaji huyu.",
+  "teacherSocialUnfollowed": "Umeacha kumfuata. Chapisho zake zinabaki kwenye fidi yako.",
+  "teacherSocialMuteAction": "Nymaza mchangiaji",
+  "teacherSocialMuted": "Umenyamazisha. Chapisho zake zimefichwa kwenye fidi yako.",
+  "teacherSocialBlockAction": "Zuwa mchangiaji",
+  "teacherSocialBlockTitle": "Umzuwe mchangiaji?",
+  "teacherSocialBlockBody": "Chapisho zake hazitaonekana tena kwenye fidi yako.",
+  "teacherSocialBlockConfirm": "Zuwa",
+  "teacherSocialCancel": "Ghairi",
+  "teacherSocialBlocked": "Umezuiwa. Chapisho zake zimefichwa kwenye fidi yako.",
+  "teacherSocialPostCreatedWithPoints": "Chapisho limechangia kwa jamii! (+10 pts)"
 }
