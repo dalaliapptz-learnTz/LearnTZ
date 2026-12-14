@@ -47,8 +47,13 @@ select has_function('public', 'get_contact_match_suggestions', array[]::text[], 
 select has_function('public', 'withdraw_contact_matching_consent', array[]::text[], 'withdraw_contact_matching_consent exists');
 select has_function('public', 'normalize_and_hash_phone', array['text'], 'normalize_and_hash_phone exists');
 
--- Function privileges: anon can read geography reference data only;
--- everything else is authenticated-only and contact matching never anon.
+-- Function privileges: anon can read geography reference data, and can
+-- execute session-aware learner reads (assignment read-back) whose bodies
+-- self-authorize via can_access_social_learner (valid learner session token
+-- OR authorized parent/super-admin) — the anon EXECUTE grant is the
+-- transport, not the authorization (20261218000000 grant-only change;
+-- unauthorized/forged-token reads are asserted to throw 42501 below);
+-- writes and contact matching remain authenticated-only.
 select ok(has_function_privilege('anon', 'public.get_administrative_area_levels(text)', 'execute'),
   'anon can list geography levels (public reference data)');
 select ok(not has_function_privilege('anon', 'public.get_my_contact_matching_consent()', 'execute'),
@@ -59,8 +64,8 @@ select ok(has_function_privilege('authenticated', 'public.sync_contact_hashes(te
   'authenticated can execute sync_contact_hashes');
 select ok(has_function_privilege('authenticated', 'public.get_learner_administrative_assignments(uuid, text)', 'execute'),
   'authenticated can execute assignment reads');
-select ok(not has_function_privilege('anon', 'public.get_learner_administrative_assignments(uuid, text)', 'execute'),
-  'anon cannot execute assignment reads');
+select ok(has_function_privilege('anon', 'public.get_learner_administrative_assignments(uuid, text)', 'execute'),
+  'anon can execute assignment reads (session-token transport; RPC self-authorizes)');
 -- Seeded levels: DB-configured per country (never hardcoded client-side).
 select is(
   (select count(*)::int from public.administrative_area_levels where country_code = 'TZ'),
