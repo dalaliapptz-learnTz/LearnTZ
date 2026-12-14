@@ -81,7 +81,9 @@ http.StreamedResponse _jsonResponse(
   Map<String, String> headers = const {},
   http.BaseRequest? request,
 }) {
-  final encoded = body == null ? '' : jsonEncode(body);
+  // A pre-encoded string body is sent verbatim (e.g. the literal `null`
+  // PostgREST returns for an SQL NULL RPC result); anything else is encoded.
+  final encoded = body is String ? body : jsonEncode(body);
   return http.StreamedResponse(
     Stream<List<int>>.value(utf8.encode(encoded)),
     statusCode,
@@ -377,6 +379,90 @@ void main() {
       expect(created.httpClient.requests.single.jsonBody['prefixes'], [
         'teachers/x/y.pdf',
       ]);
+    });
+
+    test(
+      'getMyTeacherAccessApplication maps JSON null to null (never applied)',
+      () async {
+        final created = await _createSignedInRepository((request) {
+          expect(
+            request.url.path,
+            '/rest/v1/rpc/get_my_teacher_access_application',
+          );
+          return _jsonResponse(200, 'null');
+        });
+        addTearDown(created.client.dispose);
+        await expectLater(
+          created.repository.getMyTeacherAccessApplication(),
+          completion(isNull),
+        );
+      },
+    );
+
+    test(
+      'getMyTeacherAccessApplication maps an all-null composite to null',
+      () async {
+        // Older servers returned an all-null composite object instead of
+        // SQL NULL for "never applied"; it must not crash the parse.
+        final created = await _createSignedInRepository((request) {
+          return _jsonResponse(200, {
+            'id': null,
+            'applicant_user_id': null,
+            'country_code': null,
+            'education_system_id': null,
+            'curriculum_id': null,
+            'education_level_id': null,
+            'grade_id': null,
+            'subject_id': null,
+            'school_id': null,
+            'professional_title': null,
+            'qualification_summary': null,
+            'statement': null,
+            'status': null,
+            'reviewed_by': null,
+            'review_reason': null,
+            'reviewed_at': null,
+            'created_at': null,
+            'updated_at': null,
+          });
+        });
+        addTearDown(created.client.dispose);
+        await expectLater(
+          created.repository.getMyTeacherAccessApplication(),
+          completion(isNull),
+        );
+      },
+    );
+
+    test('getMyTeacherAccessApplication parses a full row', () async {
+      final created = await _createSignedInRepository((request) {
+        return _jsonResponse(200, {
+          'id': 'app-9',
+          'applicant_user_id': _userId,
+          'country_code': 'TZ',
+          'education_system_id': 'sys-1',
+          'curriculum_id': 'cur-1',
+          'education_level_id': 'lvl-1',
+          'grade_id': null,
+          'subject_id': 'sub-2',
+          'school_id': null,
+          'professional_title': 'English Teacher',
+          'qualification_summary': null,
+          'statement': 'I teach.',
+          'status': 'under_review',
+          'reviewed_by': null,
+          'review_reason': null,
+          'reviewed_at': null,
+          'created_at': '2026-12-01T08:00:00.000Z',
+          'updated_at': '2026-12-02T08:00:00.000Z',
+        });
+      });
+      addTearDown(created.client.dispose);
+      final app = await created.repository.getMyTeacherAccessApplication();
+      expect(app, isNotNull);
+      expect(app!.id, 'app-9');
+      expect(app.status, TeacherAccessApplicationStatus.underReview);
+      expect(app.subjectId, 'sub-2');
     });
 
     test('upload without a signed-in user throws before HTTP', () async {

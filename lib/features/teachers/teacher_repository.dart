@@ -354,7 +354,12 @@ class TeacherRepository {
     _currentUserId; // signed-in guard, consistent with sibling reads
     final row = await _client.rpc('get_my_teacher_access_application');
     if (row == null) return null;
-    return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
+    final map = row as Map<String, dynamic>;
+    // Older servers returned an all-null composite for "never applied"
+    // instead of SQL NULL; treat a null id as the same successful answer
+    // rather than crashing the parse (a real row always has an id).
+    if (map['id'] == null) return null;
+    return TeacherAccessApplication.fromJson(map);
   }
 
   /// Submits a new teacher access application via the server RPC. The RPC

@@ -1,5 +1,5 @@
 begin;
-select plan(53);
+select plan(55);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
   email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -253,6 +253,19 @@ select is(
 select throws_ok(
   $$select public.unsuspend_teacher_profile('00000000-0000-0000-0000-000000000201','not suspended')$$,
   '23514', null, 'unsuspend rejects non-suspended profile');
+
+-- get_my_teacher_access_application(): JSON null (PostgREST literal null)
+-- when the signed-in user has never applied — never an all-null composite —
+-- and the caller's latest row as jsonb otherwise.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000207',true);
+select ok(
+  public.get_my_teacher_access_application() is null,
+  'never-applied user gets JSON null, not an all-null composite');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000201',true);
+select is(
+  (public.get_my_teacher_access_application() ->> 'id')::uuid,
+  current_setting('learntz.a1_app')::uuid,
+  'applicant gets their latest application row');
 
 select * from finish();
 rollback;
