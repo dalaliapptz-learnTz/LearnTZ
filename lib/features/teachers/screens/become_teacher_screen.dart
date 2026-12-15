@@ -17,10 +17,10 @@ import '../widgets/teacher_workspace_state_widgets.dart';
 
 /// "Become a Teacher" (Increment A1): self-service application for teacher
 /// access. The signed-in user picks an education scope (country → system →
-/// curriculum → level → level-wide subjects: one required plus one
-/// optional, optional school) plus an optional CV (PDF), and submits via
-/// the server RPCs. Subjects are always level-wide — there is no grade
-/// choice.
+/// curriculum → level → subjects pulled from that country curriculum: one
+/// required plus one optional, optional school) plus a required CV (PDF),
+/// and submits via the server RPCs. Subjects are deduped by name and there
+/// is no grade choice.
 ///
 /// Authority boundary: submitting NEVER creates a `teacher_profiles` row.
 /// Approval provisions one server-side via `provision_teacher_profile` as
@@ -67,10 +67,10 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
 
   bool _isBusy = false;
 
-  /// Required scope decisions the user has been told are missing (set on
-  /// a blocked submit; each entry clears the moment its decision is
-  /// completed). Keys: country, system, curriculum, level, subject.
-  /// School and the CV are optional and never appear here.
+  /// Required decisions the user has been told are missing (set on a
+  /// blocked submit; each entry clears the moment its decision is
+  /// completed). Keys: country, system, curriculum, level, subject, cv.
+  /// School is optional and never appears here.
   final Set<String> _scopeErrors = {};
 
   /// Application id the form was last seeded from; reseeding happens only
@@ -129,6 +129,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     'curriculum' => _curriculumId != null,
     'level' => _educationLevelId != null,
     'subject' => _subjectId != null,
+    'cv' => _pickedCv != null || _attachedCvPath != null,
     _ => false,
   };
 
@@ -138,6 +139,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     'curriculum',
     'level',
     'subject',
+    'cv',
   ];
 
   /// Every required decision not yet completed, in cascade order.
@@ -146,13 +148,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
       if (!_isDecided(f)) f,
   ];
 
-  /// Subjects are always level-wide (`gradeId` null) — no grade choice.
-  ({
-    String countryCode,
-    String curriculumId,
-    String educationLevelId,
-    String? gradeId,
-  })?
+  /// Subjects come from the chosen country curriculum at the chosen level
+  /// (published, deduped by name) — no grade dimension.
+  ({String countryCode, String curriculumId, String educationLevelId})?
   get _subjectScope {
     if (_countryCode == null ||
         _curriculumId == null ||
@@ -163,7 +161,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
       countryCode: _countryCode!,
       curriculumId: _curriculumId!,
       educationLevelId: _educationLevelId!,
-      gradeId: null,
     );
   }
 
@@ -181,6 +178,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     'curriculum' => l10n.teacherScopeCurriculumLabel,
     'level' => l10n.becomeTeacherDegreeLabel,
     'subject' => l10n.teacherScopeSubjectLabel,
+    'cv' => l10n.becomeTeacherCvLabel,
     _ => field,
   };
 
@@ -791,13 +789,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
 
   Widget _buildSubjectsSection(
     AppLocalizations l10n,
-    ({
-      String countryCode,
-      String curriculumId,
-      String educationLevelId,
-      String? gradeId,
-    })
-    scope,
+    ({String countryCode, String curriculumId, String educationLevelId}) scope,
     TeacherAccessApplication? application,
   ) {
     final subjectsAsync = ref.watch(teacherAccessSubjectsProvider(scope));
@@ -833,8 +825,8 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
             ),
           );
         }
-        // Subjects are always level-wide, so the optional second picker
-        // always exists (the server requires both subjects distinct).
+        // The optional second picker always exists once subjects load (the
+        // server requires both subjects distinct).
         const showSecondSubject = true;
         // Keep a seeded subject visible/selectable even if it no longer
         // appears in the published list (e.g. unpublished since): the
@@ -920,12 +912,16 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     );
   }
 
-  /// CV (PDF) attachment section: label + hint, the picked file's name (or
-  /// "No CV attached"), Attach/Remove actions and any inline picker error.
+  /// Required CV (PDF) attachment section: label + hint, the picked file's
+  /// name (or "No CV attached"), Attach/Remove actions and any inline
+  /// picker/required error.
   Widget _buildCvSection(AppLocalizations l10n) {
     final picked = _pickedCv;
     final attachedName = _attachedCvPath?.split('/').last;
     final fileLabel = picked?.fileName ?? attachedName;
+    final cvError =
+        _cvError ??
+        (_scopeErrors.contains('cv') ? l10n.becomeTeacherCvRequired : null);
     return Padding(
       padding: const EdgeInsets.only(bottom: LearnTzSpacing.md),
       child: Column(
@@ -970,6 +966,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                           _pickedCv = null;
                           _attachedCvPath = null;
                           _cvError = null;
+                          _scopeErrors.remove('cv');
                         }),
                 ),
             ],
@@ -983,10 +980,10 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                   : LearnTzColors.textPrimary,
             ),
           ),
-          if (_cvError != null) ...[
+          if (cvError != null) ...[
             const SizedBox(height: LearnTzSpacing.xs),
             Text(
-              _cvError!,
+              cvError,
               style: LearnTzTypography.bodySmall.copyWith(
                 color: LearnTzColors.error,
               ),
@@ -1024,6 +1021,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     setState(() {
       _pickedCv = (bytes: bytes, fileName: file.name);
       _cvError = null;
+      _scopeErrors.remove('cv');
     });
   }
 

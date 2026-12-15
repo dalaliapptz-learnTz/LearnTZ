@@ -1915,7 +1915,7 @@
   "becomeTeacherBody": "Omba ufikiaji wa mwalimu ukiweka eneo lako la elimu. Msimamizi wa elimu aliyeidhinishwa hukagua ombi lako — kuidhinishwa kunakupa ufikiaji wa mwalimu wa kukamilisha (bado utahitaji kuwasilisha nyaraka za uthibitisho kabla ya kuandaa masomo). Ombi ulilowasilisha lenyewe halikufanyi kuwa mwalimu.",
   "becomeTeacherApplyAction": "Omba kuwa mwalimu",
   "becomeTeacherApplyTitle": "Omba ufikiaji wa mwalimu",
-  "becomeTeacherApplyIntro": "Chagua wigo wako wa elimu na hadi masomo mawili. Unaweza pia kuambatishwa wasifu wako (PDF) kwa mkaguzi.",
+  "becomeTeacherApplyIntro": "Chagua wigo wako wa elimu na hadi masomo mawili, na ambatisha wasifu wako (PDF) kwa mkaguzi.",
   "becomeTeacherSchoolNone": "Hakuna shule (acha bila kuchaguliwa)",
   "becomeTeacherProfessionalTitleLabel": "Cheo cha kitaaluma",
   "becomeTeacherProfessionalTitleHint": "km. Mwalimu wa Hisabati",
@@ -2020,12 +2020,13 @@
   "teacherSocialCancel": "Ghairi",
   "teacherSocialBlocked": "Umezuiwa. Chapisho zake zimefichwa kwenye fidi yako.",
   "teacherSocialPostCreatedWithPoints": "Chapisho limechangia kwa jamii! (+10 pts)",
-  "becomeTeacherCvLabel": "Wasifu (PDF, hiari)",
+  "becomeTeacherCvLabel": "Wasifu (PDF)",
   "becomeTeacherCvHint": "Ambatisha wasifu wako kama PDF (MB 10 kiwango cha juu)",
   "becomeTeacherCvNone": "Hakuna wasifu ulioambatishwa",
   "becomeTeacherCvRemove": "Ondoa wasifu",
   "becomeTeacherCvUnsupported": "Faili za PDF pekee ndizo zinazoruhusiwa",
   "becomeTeacherCvTooLarge": "Wasifu lazima uwe MB 10 au chini",
   "becomeTeacherCvAttached": "Wasifu umeambatishwa",
-  "becomeTeacherCvAttachAction": "Ambatisha wasifu"
+  "becomeTeacherCvAttachAction": "Ambatisha wasifu",
+  "becomeTeacherCvRequired": "Wasifu (PDF) unahitajika"
 }

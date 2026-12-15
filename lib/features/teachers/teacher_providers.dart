@@ -107,18 +107,14 @@ final myTeacherAccessApplicationProvider =
       return repository.getMyTeacherAccessApplication();
     });
 
-/// Published subjects for one exact access scope tuple (Increment A1):
-/// country + curriculum + level + grade (null = level-wide). The record
-/// key keeps the tuple value-comparable for Riverpod family caching.
+/// Published subjects for one access scope (Increment A1): country +
+/// curriculum + level, deduped by subject name — no grade dimension (there
+/// is no grade choice on the form). The record key keeps the tuple
+/// value-comparable for Riverpod family caching.
 final teacherAccessSubjectsProvider = FutureProvider.autoDispose
     .family<
       List<TeacherAccessSubject>,
-      ({
-        String countryCode,
-        String curriculumId,
-        String educationLevelId,
-        String? gradeId,
-      })
+      ({String countryCode, String curriculumId, String educationLevelId})
     >((ref, scope) async {
       ref.watch(authStateChangesProvider);
       final repository = ref.watch(teacherRepositoryProvider);
@@ -127,6 +123,5 @@ final teacherAccessSubjectsProvider = FutureProvider.autoDispose
         countryCode: scope.countryCode,
         curriculumId: scope.curriculumId,
         educationLevelId: scope.educationLevelId,
-        gradeId: scope.gradeId,
       );
     });

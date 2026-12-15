@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 -- Fixtures --------------------------------------------------------------------
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
@@ -54,11 +54,14 @@ select throws_ok(
   $$select public.update_teacher_access_application('TZ','10000000-0000-0000-0000-000000000501','20000000-0000-0000-0000-000000000501','30000000-0000-0000-0000-000000000501',null,'50000000-0000-0000-0000-000000000501',null,'Teacher','','',null,'teachers/00000000-0000-0000-0000-000000000502/cv.pdf')$$,
   '42501', null, 'foreign-folder CV path rejected');
 
--- Applicant B may submit with no CV -------------------------------------------
+-- Applicant B: a CV is required ------------------------------------------------
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000502',true);
-select lives_ok(
+select throws_ok(
   $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000501','20000000-0000-0000-0000-000000000501','30000000-0000-0000-0000-000000000501',null,'50000000-0000-0000-0000-000000000501',null,'Teacher','','',null,null)$$,
-  'submit without a CV accepted');
+  '22023', null, 'submit without a CV rejected (CV required)');
+select throws_ok(
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000501','20000000-0000-0000-0000-000000000501','30000000-0000-0000-0000-000000000501',null,'50000000-0000-0000-0000-000000000501',null,'Teacher','','',null,'')$$,
+  '22023', null, 'submit with an empty CV path rejected (CV required)');
 
 select * from finish();
 rollback;

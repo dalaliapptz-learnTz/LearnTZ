@@ -514,33 +514,44 @@ class TeacherRepository {
     return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
   }
 
-  /// Published subjects matching one exact access scope tuple — the same
-  /// filter the server applies in `validate_teacher_access_scope`
-  /// (country, curriculum, level, grade-null-aware, `is_published`).
+  /// Published subjects for the chosen country + curriculum + level — the
+  /// same scope the server validates in `validate_teacher_access_scope`,
+  /// minus any grade restriction: grade-specific subject rows (e.g.
+  /// "Mathematics" per standard) are eligible for selection.
   ///
-  /// PostgREST cannot express `grade_id IS NULL` as a plain equality, so
-  /// the level-wide case filters on `grade_id IS NULL` explicitly
-  /// (mirrors the server's `grade_id is distinct from p_grade_id` check).
+  /// The curriculum may carry one row per grade with the same subject name;
+  /// results are deduped by normalized name (trimmed, case-insensitive),
+  /// preferring a level-wide row (`grade_id` null) over a grade-specific one
+  /// and keeping the first occurrence otherwise, so the teacher picks each
+  /// subject once. Rows arrive ordered by display order then name.
   Future<List<TeacherAccessSubject>> getTeacherAccessSubjects({
     required String countryCode,
     required String curriculumId,
     required String educationLevelId,
-    required String? gradeId,
   }) async {
-    final query = _client
+    final rows = await _client
         .from('subjects')
         .select(
-          'id, name, country_code, curriculum_id, education_level_id, grade_id',
+          'id, name, country_code, curriculum_id, education_level_id, grade_id, display_order',
         )
         .eq('is_published', true)
         .eq('country_code', countryCode.toUpperCase())
         .eq('curriculum_id', curriculumId)
-        .eq('education_level_id', educationLevelId);
-    final rows = gradeId == null
-        ? await query.isFilter('grade_id', null)
-        : await query.eq('grade_id', gradeId);
-    return rows
+        .eq('education_level_id', educationLevelId)
+        .order('display_order', ascending: true)
+        .order('name', ascending: true);
+    final parsed = rows
         .map((row) => TeacherAccessSubject.fromJson(row))
         .toList(growable: false);
+    final byName = <String, TeacherAccessSubject>{};
+    for (final subject in parsed) {
+      final key = subject.name.trim().toLowerCase();
+      final existing = byName[key];
+      if (existing == null ||
+          (existing.gradeId != null && subject.gradeId == null)) {
+        byName[key] = subject;
+      }
+    }
+    return byName.values.toList(growable: false);
   }
 }

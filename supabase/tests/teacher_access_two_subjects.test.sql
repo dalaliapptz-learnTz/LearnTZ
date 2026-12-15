@@ -41,22 +41,24 @@ select set_config('request.jwt.claim.role','authenticated',true);
 -- Applicant A: two distinct level-wide subjects ------------------------------
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000401',true);
 select lives_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S','50000000-0000-0000-0000-000000000402')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S','50000000-0000-0000-0000-000000000402','teachers/00000000-0000-0000-0000-000000000401/cv.pdf')$$,
   'two distinct level-wide subjects accepted');
 select set_config('learntz.two_app_a',
   (select id::text from public.teacher_access_applications where applicant_user_id='00000000-0000-0000-0000-000000000401' and status='submitted'),true);
 -- Duplicate primary+second rejected
 select throws_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S','50000000-0000-0000-0000-000000000401')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S','50000000-0000-0000-0000-000000000401','teachers/00000000-0000-0000-0000-000000000401/cv.pdf')$$,
   '22023', null, 'identical primary and second subject rejected');
--- Grade-scoped second subject rejected
+-- Grade-specific second subject (pulled from the country curriculum) is
+-- eligible; with an active application already in progress the submit is
+-- blocked by the duplicate-active guard (23505), not by scope.
 select throws_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S','50000000-0000-0000-0000-000000000403')$$,
-  '22023', null, 'grade-scoped second subject rejected');
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S','50000000-0000-0000-0000-000000000403','teachers/00000000-0000-0000-0000-000000000401/cv.pdf')$$,
+  '23505', null, 'grade-specific second subject accepted by scope validation');
 -- Applicant B: one subject only ----------------------------------------------
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000402',true);
 select lives_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000401','20000000-0000-0000-0000-000000000401','30000000-0000-0000-0000-000000000401',null,'50000000-0000-0000-0000-000000000401',null,'T','Q','S',null,'teachers/00000000-0000-0000-0000-000000000402/cv.pdf')$$,
   'single level-wide subject accepted');
 select set_config('learntz.two_app_b',
   (select id::text from public.teacher_access_applications where applicant_user_id='00000000-0000-0000-0000-000000000402' and status='submitted'),true);

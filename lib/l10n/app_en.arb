@@ -1915,7 +1915,7 @@
   "becomeTeacherBody": "Apply for teacher access with your education scope. An authorised education administrator reviews your application — approval gives you teacher access to complete (you will still need to submit verification documents before you can author lessons). A submitted application does not by itself make you a teacher.",
   "becomeTeacherApplyAction": "Apply to become a teacher",
   "becomeTeacherApplyTitle": "Apply for teacher access",
-  "becomeTeacherApplyIntro": "Choose your education scope and up to two subjects. You can also attach your CV (PDF) for the reviewer.",
+  "becomeTeacherApplyIntro": "Choose your education scope and up to two subjects, and attach your CV (PDF) for the reviewer.",
   "becomeTeacherSchoolNone": "No school (leave unselected)",
   "becomeTeacherProfessionalTitleLabel": "Professional title",
   "becomeTeacherProfessionalTitleHint": "e.g. Mathematics Teacher",
@@ -2020,12 +2020,13 @@
   "teacherSocialCancel": "Cancel",
   "teacherSocialBlocked": "Blocked. Their posts are hidden from your feed.",
   "teacherSocialPostCreatedWithPoints": "Post shared with the community! (+10 pts)",
-  "becomeTeacherCvLabel": "CV (PDF, optional)",
+  "becomeTeacherCvLabel": "CV (PDF)",
   "becomeTeacherCvHint": "Attach your CV as a PDF (max 10 MB)",
   "becomeTeacherCvNone": "No CV attached",
   "becomeTeacherCvRemove": "Remove CV",
   "becomeTeacherCvUnsupported": "Only PDF files are supported",
   "becomeTeacherCvTooLarge": "CV must be 10 MB or smaller",
   "becomeTeacherCvAttached": "CV attached",
-  "becomeTeacherCvAttachAction": "Attach CV"
+  "becomeTeacherCvAttachAction": "Attach CV",
+  "becomeTeacherCvRequired": "A CV (PDF) is required"
 }

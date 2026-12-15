@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(60);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
   email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -42,33 +42,39 @@ insert into public.subjects (id, country_code, curriculum_id, education_level_id
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 
--- Applicant TZ submits (grade-scoped published subject)
+-- Applicant TZ submits. A stored grade tuple (p_grade_id set) is still
+-- rejected: the form has no grade choice. A grade-specific subject ROW is
+-- eligible (pulled from the country curriculum, deduped by name client-side).
+-- A CV (PDF) is required on every submit/update.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000201',true);
 select throws_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011','40000000-0000-0000-0000-000000000011','50000000-0000-0000-0000-000000000011',null,'Mathematics Teacher','Degree','I teach mathematics.')$$,
-  '22023', null, 'grade-scoped submission rejected (level-wide only)');
-select lives_ok(
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011','40000000-0000-0000-0000-000000000011','50000000-0000-0000-0000-000000000011',null,'Mathematics Teacher','Degree','I teach mathematics.',null,'teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
+  '22023', null, 'stored-grade tuple rejected (level-wide only)');
+select throws_ok(
   $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,'Mathematics Teacher','Degree','I teach mathematics.','50000000-0000-0000-0000-000000000015')$$,
-  'applicant submits valid application with two level-wide subjects');
+  '22023', null, 'submit without a CV rejected (CV required)');
+select lives_ok(
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,'Mathematics Teacher','Degree','I teach mathematics.','50000000-0000-0000-0000-000000000015','teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
+  'applicant submits valid application with two subjects and a CV');
 select set_config('learntz.a1_app',
   (select id::text from public.teacher_access_applications where applicant_user_id='00000000-0000-0000-0000-000000000201' and status='submitted'), true);
 select is(
   (select count(*)::integer from public.teacher_profiles where user_id='00000000-0000-0000-0000-000000000201'),
   0, 'submission never creates teacher profile');
 select throws_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,null,null,null,null,'teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
   '23505', null, 'duplicate active application rejected');
 select throws_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000013')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000013',null,null,null,null,null,'teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
   '22023', null, 'unpublished subject rejected');
 select throws_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000011')$$,
-  '22023', null, 'grade-scoped subject rejected (level-wide only)');
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000011',null,null,null,null,null,'teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
+  '23505', null, 'grade-specific subject passes scope validation (blocked only by active application)');
 select throws_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011','40000000-0000-0000-0000-000000000011','50000000-0000-0000-0000-000000000012')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011','40000000-0000-0000-0000-000000000011','50000000-0000-0000-0000-000000000012',null,null,null,null,null,'teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
   '22023', null, 'specific-grade tuple rejected (level-wide only)');
 select throws_ok(
-  $$select public.submit_teacher_access_application('KE','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012')$$,
+  $$select public.submit_teacher_access_application('KE','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,null,null,null,null,'teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
   '22023', null, 'cross-country scope rejected');
 select throws_ok(
   $$insert into public.teacher_profiles (user_id, country_code, provisioned_by)
@@ -85,7 +91,7 @@ select is(
   (select status from public.teacher_access_applications where id=current_setting('learntz.a1_app')::uuid),
   'submitted', 'application starts submitted');
 select lives_ok(
-  $$select public.update_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,'Senior Mathematics Teacher','Degree','Updated statement.','50000000-0000-0000-0000-000000000015')$$,
+  $$select public.update_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,'Senior Mathematics Teacher','Degree','Updated statement.','50000000-0000-0000-0000-000000000015','teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
   'applicant updates own submitted application');
 select is(
   (select professional_title from public.teacher_access_applications where id=current_setting('learntz.a1_app')::uuid),
@@ -135,7 +141,7 @@ select is(
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000201',true);
 select lives_ok(
-  $$select public.update_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,'Senior Mathematics Teacher','Degree','Clarified statement.','50000000-0000-0000-0000-000000000015')$$,
+  $$select public.update_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,'Senior Mathematics Teacher','Degree','Clarified statement.','50000000-0000-0000-0000-000000000015','teachers/00000000-0000-0000-0000-000000000201/cv.pdf')$$,
   'applicant updates returned application');
 select lives_ok(
   $$select public.resubmit_teacher_access_application()$$,
@@ -176,7 +182,7 @@ select is(
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000206',true);
 select lives_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,null,null,null,null,'teachers/00000000-0000-0000-0000-000000000206/cv.pdf')$$,
   'provisioned teacher may also hold an application');
 select set_config('learntz.a1_app2',
   (select id::text from public.teacher_access_applications where applicant_user_id='00000000-0000-0000-0000-000000000206' and status='submitted'), true);
@@ -184,7 +190,7 @@ select set_config('learntz.a1_app2',
 -- Super admin approves KE application (global access), CA KE sees it in-scope
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000202',true);
 select lives_ok(
-  $$select public.submit_teacher_access_application('KE','10000000-0000-0000-0000-000000000012','20000000-0000-0000-0000-000000000012','30000000-0000-0000-0000-000000000012',null,'50000000-0000-0000-0000-000000000014',null,'KE Teacher','Certificate','I teach in KE.')$$,
+  $$select public.submit_teacher_access_application('KE','10000000-0000-0000-0000-000000000012','20000000-0000-0000-0000-000000000012','30000000-0000-0000-0000-000000000012',null,'50000000-0000-0000-0000-000000000014',null,'KE Teacher','Certificate','I teach in KE.',null,'teachers/00000000-0000-0000-0000-000000000202/cv.pdf')$$,
   'KE applicant submits application');
 select set_config('learntz.a1_app_ke',
   (select id::text from public.teacher_access_applications where applicant_user_id='00000000-0000-0000-0000-000000000202'), true);
@@ -219,7 +225,7 @@ select is(
   (select status from public.teacher_access_applications where id=current_setting('learntz.a1_app2')::uuid),
   'withdrawn', 'withdrawn application is terminal');
 select lives_ok(
-  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012')$$,
+  $$select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011',null,'50000000-0000-0000-0000-000000000012',null,null,null,null,null,'teachers/00000000-0000-0000-0000-000000000206/cv.pdf')$$,
   'user may submit new application after withdrawal');
 
 -- Social restrictions are independent of verification_status

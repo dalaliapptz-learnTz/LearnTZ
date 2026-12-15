@@ -423,8 +423,10 @@ class TeacherAccessApplication {
 
 /// One published subject available for a teacher access scope. Subjects
 /// are not part of [EducationCatalog]; they are loaded separately
-/// (mirroring `getPublishedSubjectNames`) filtered to the exact scope
-/// tuple the server validates in `validate_teacher_access_scope`.
+/// (mirroring `getPublishedSubjectNames`) for the chosen country +
+/// curriculum + level, deduped by subject name (a grade-specific row may
+/// stand in for its level-wide namesake). There is no grade choice on the
+/// form, but a [gradeId] may still be set on the underlying subject row.
 @immutable
 class TeacherAccessSubject {
   const TeacherAccessSubject({

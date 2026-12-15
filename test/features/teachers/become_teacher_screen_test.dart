@@ -122,12 +122,7 @@ class _FakeTeacherRepository extends TeacherRepository {
   int withdrawCalls = 0;
   int resubmitCalls = 0;
 
-  ({
-    String countryCode,
-    String curriculumId,
-    String educationLevelId,
-    String? gradeId,
-  })?
+  ({String countryCode, String curriculumId, String educationLevelId})?
   lastSubjectsScope;
 
   List<TeacherAccessSubject> subjects = const [
@@ -177,13 +172,11 @@ class _FakeTeacherRepository extends TeacherRepository {
     required String countryCode,
     required String curriculumId,
     required String educationLevelId,
-    required String? gradeId,
   }) async {
     lastSubjectsScope = (
       countryCode: countryCode,
       curriculumId: curriculumId,
       educationLevelId: educationLevelId,
-      gradeId: gradeId,
     );
     if (subjectsError != null) throw subjectsError!;
     return subjects;
@@ -343,7 +336,6 @@ Future<ProviderContainer> _pump(
           countryCode: scope.countryCode,
           curriculumId: scope.curriculumId,
           educationLevelId: scope.educationLevelId,
-          gradeId: scope.gradeId,
         );
       }),
     ],
@@ -406,8 +398,17 @@ Future<void> _pick(
   String keyPrefix,
   String optionText,
 ) async {
-  await _scrollTo(tester, find.byKey(ValueKey('$keyPrefix-null')));
-  await tester.tap(find.byKey(ValueKey('$keyPrefix-null')));
+  // The dropdown key encodes its current value ('$keyPrefix-$value'), so
+  // match by prefix: works both unseeded (value null) and seeded from a
+  // stored application (value already set).
+  final dropdown = find.byWidgetPredicate(
+    (widget) =>
+        widget.key is ValueKey<String> &&
+        (widget.key as ValueKey<String>).value.startsWith('$keyPrefix-'),
+    description: 'dropdown $keyPrefix',
+  );
+  await _scrollTo(tester, dropdown);
+  await tester.tap(dropdown);
   await tester.pumpAndSettle();
   await tester.tap(find.text(optionText).last);
   await tester.pumpAndSettle();
@@ -580,6 +581,7 @@ void main() {
       expect(find.text('Curriculum is required.'), findsOneWidget);
       expect(find.text('Education level is required.'), findsOneWidget);
       expect(find.text('Subject is required.'), findsOneWidget);
+      expect(find.text('A CV (PDF) is required'), findsOneWidget);
       expect(repo.submitCalls, 0);
       await _expectNoOverflow(tester);
     });
@@ -613,7 +615,7 @@ void main() {
       await _expectNoOverflow(tester);
     });
 
-    testWidgets('no grade field: level alone unlocks level-wide subjects', (
+    testWidgets('no grade field: level alone unlocks curriculum subjects', (
       tester,
     ) async {
       final repo = _FakeTeacherRepository(_fakeClient());
@@ -623,20 +625,55 @@ void main() {
       await _pick(tester, 'curriculum', 'National Curriculum');
       await _pick(tester, 'level', 'Primary');
       await tester.pumpAndSettle();
-      // No Grade dropdown anywhere: subjects load level-wide directly.
+      // No Grade dropdown anywhere: subjects load for the level directly.
       expect(find.text('Grade'), findsNothing);
       expect(find.byKey(const ValueKey('grade-null')), findsNothing);
-      expect(repo.lastSubjectsScope?.gradeId, isNull);
+      expect(repo.lastSubjectsScope?.countryCode, 'TZ');
+      expect(repo.lastSubjectsScope?.curriculumId, 'cur-1');
+      expect(repo.lastSubjectsScope?.educationLevelId, 'lvl-1');
       await _scrollTo(tester, find.text('Submit application'));
       await tester.tap(find.text('Submit application'));
       await tester.pumpAndSettle();
-      // Only the subject decision remains missing.
+      // Subject and CV decisions remain missing.
       expect(find.text('Subject is required.'), findsOneWidget);
+      expect(find.text('A CV (PDF) is required'), findsOneWidget);
       expect(repo.submitCalls, 0);
       await _expectNoOverflow(tester);
     });
 
-    testWidgets('level-wide decision submits with a null grade', (
+    testWidgets('grade-specific curriculum subject selectable, CV required', (
+      tester,
+    ) async {
+      final repo = _FakeTeacherRepository(_fakeClient())
+        ..subjects = const [
+          TeacherAccessSubject(
+            id: 'sub-grade-5',
+            name: 'Mathematics',
+            countryCode: 'TZ',
+            curriculumId: 'cur-1',
+            educationLevelId: 'lvl-1',
+            // Grade-specific subject row (pulled from the country
+            // curriculum) stands in for the deduped "Mathematics" entry.
+            gradeId: 'grd-5',
+          ),
+        ];
+      await _pump(tester, repo);
+      await _pick(tester, 'country', 'Tanzania');
+      await _pick(tester, 'system', 'Mainland System');
+      await _pick(tester, 'curriculum', 'National Curriculum');
+      await _pick(tester, 'level', 'Primary');
+      await tester.pumpAndSettle();
+      await _pick(tester, 'subject', 'Mathematics');
+      // CV is required: without one the submit stays blocked.
+      await _scrollTo(tester, find.text('Submit application'));
+      await tester.tap(find.text('Submit application'));
+      await tester.pumpAndSettle();
+      expect(repo.submitCalls, 0);
+      expect(find.text('A CV (PDF) is required'), findsOneWidget);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('curriculum decision submits with a null grade', (
       tester,
     ) async {
       final repo = _FakeTeacherRepository(_fakeClient())
@@ -649,14 +686,18 @@ void main() {
             educationLevelId: 'lvl-1',
             gradeId: null,
           ),
-        ];
+        ]
+        ..application = _application(
+          status: TeacherAccessApplicationStatus.withdrawn,
+          cvStoragePath: 'teachers/u1/123-cv.pdf',
+        );
       await _pump(tester, repo);
       await _pick(tester, 'country', 'Tanzania');
       await _pick(tester, 'system', 'Mainland System');
       await _pick(tester, 'curriculum', 'National Curriculum');
       await _pick(tester, 'level', 'Primary');
       await tester.pumpAndSettle();
-      expect(repo.lastSubjectsScope?.gradeId, isNull);
+      expect(repo.lastSubjectsScope?.educationLevelId, 'lvl-1');
       await _pick(tester, 'subject', 'Science');
       await _scrollTo(tester, find.text('Submit application'));
       await tester.tap(find.text('Submit application'));
@@ -667,7 +708,7 @@ void main() {
       await _expectNoOverflow(tester);
     });
 
-    testWidgets('two level-wide subjects submit both ids', (tester) async {
+    testWidgets('two subjects submit both ids', (tester) async {
       final repo = _FakeTeacherRepository(_fakeClient())
         ..subjects = const [
           TeacherAccessSubject(
@@ -686,7 +727,11 @@ void main() {
             educationLevelId: 'lvl-1',
             gradeId: null,
           ),
-        ];
+        ]
+        ..application = _application(
+          status: TeacherAccessApplicationStatus.withdrawn,
+          cvStoragePath: 'teachers/u1/123-cv.pdf',
+        );
       await _pump(tester, repo);
       await _pick(tester, 'country', 'Tanzania');
       await _pick(tester, 'system', 'Mainland System');
@@ -717,8 +762,8 @@ void main() {
         );
       await _pump(tester, repo);
       // The stored CV's file name is shown with a Remove action; removing
-      // it clears the path sent on the next save.
-      expect(find.text('CV (PDF, optional)'), findsWidgets);
+      // it leaves the form without a CV, so saving is blocked (CV required).
+      expect(find.text('CV (PDF)'), findsWidgets);
       expect(find.textContaining('123-amina-cv.pdf'), findsOneWidget);
       await _scrollTo(tester, find.text('Remove CV'));
       await tester.tap(find.text('Remove CV'));
@@ -727,16 +772,19 @@ void main() {
       await _scrollTo(tester, find.text('Save changes'));
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
-      expect(repo.updateCalls, 1);
-      expect(repo.lastParams?['cvStoragePath'], isNull);
-      expect(repo.lastParams?['gradeId'], isNull);
+      expect(find.text('A CV (PDF) is required'), findsOneWidget);
+      expect(repo.updateCalls, 0);
       await _expectNoOverflow(tester);
     });
 
     testWidgets('changing country resets every downstream decision', (
       tester,
     ) async {
-      final repo = _FakeTeacherRepository(_fakeClient());
+      final repo = _FakeTeacherRepository(_fakeClient())
+        ..application = _application(
+          status: TeacherAccessApplicationStatus.withdrawn,
+          cvStoragePath: 'teachers/u1/123-cv.pdf',
+        );
       await _pump(tester, repo);
       await _pick(tester, 'country', 'Tanzania');
       await _pick(tester, 'system', 'Mainland System');
@@ -770,7 +818,11 @@ void main() {
     });
 
     testWidgets('full cascade submits the exact scope tuple', (tester) async {
-      final repo = _FakeTeacherRepository(_fakeClient());
+      final repo = _FakeTeacherRepository(_fakeClient())
+        ..application = _application(
+          status: TeacherAccessApplicationStatus.withdrawn,
+          cvStoragePath: 'teachers/u1/123-cv.pdf',
+        );
       await _pump(tester, repo);
 
       await _pick(tester, 'country', 'Tanzania');
@@ -782,7 +834,6 @@ void main() {
       expect(repo.lastSubjectsScope?.countryCode, 'TZ');
       expect(repo.lastSubjectsScope?.curriculumId, 'cur-1');
       expect(repo.lastSubjectsScope?.educationLevelId, 'lvl-1');
-      expect(repo.lastSubjectsScope?.gradeId, isNull);
 
       await _pick(tester, 'subject', 'Mathematics');
 
@@ -803,7 +854,7 @@ void main() {
         'professionalTitle': '',
         'qualificationSummary': null,
         'statement': null,
-        'cvStoragePath': null,
+        'cvStoragePath': 'teachers/u1/123-cv.pdf',
       });
       expect(find.textContaining('has been submitted'), findsWidgets);
       await _expectNoOverflow(tester);
@@ -813,7 +864,11 @@ void main() {
       tester,
     ) async {
       final repo = _FakeTeacherRepository(_fakeClient())
-        ..submitError = StateError('server secret detail');
+        ..submitError = StateError('server secret detail')
+        ..application = _application(
+          status: TeacherAccessApplicationStatus.withdrawn,
+          cvStoragePath: 'teachers/u1/123-cv.pdf',
+        );
       await _pump(tester, repo);
       await _pick(tester, 'country', 'Tanzania');
       await _pick(tester, 'system', 'Mainland System');

@@ -60,7 +60,7 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000303',true);
-select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000201','20000000-0000-0000-0000-000000000201','30000000-0000-0000-0000-000000000201',null,'50000000-0000-0000-0000-000000000201',null,'Teacher Chiku','Degree','I teach mathematics.');
+select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000201','20000000-0000-0000-0000-000000000201','30000000-0000-0000-0000-000000000201',null,'50000000-0000-0000-0000-000000000201',null,'Teacher Chiku','Degree','I teach mathematics.',null,'teachers/00000000-0000-0000-0000-000000000303/cv.pdf');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000306',true);
 select public.review_teacher_access_application(
   (select id from public.teacher_access_applications where applicant_user_id='00000000-0000-0000-0000-000000000303' and status='submitted'),
