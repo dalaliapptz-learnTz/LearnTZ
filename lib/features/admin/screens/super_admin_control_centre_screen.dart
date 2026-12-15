@@ -128,6 +128,11 @@ class _SuperAdminControlCentreScreenState
             icon: Icons.trending_up_outlined,
           ),
           AdminNavItem(
+            route: 'teacher-access',
+            label: 'Become a Teacher',
+            icon: Icons.school_outlined,
+          ),
+          AdminNavItem(
             route: 'teacher-verification',
             label: 'Teacher Verification',
             icon: Icons.verified_outlined,
@@ -216,6 +221,10 @@ class _SuperAdminControlCentreScreenState
     }
     if (route == 'teacher-verification') {
       context.push(AppRoutes.adminTeacherVerification);
+      return;
+    }
+    if (route == 'teacher-access') {
+      context.push(AppRoutes.adminTeacherAccess);
       return;
     }
 

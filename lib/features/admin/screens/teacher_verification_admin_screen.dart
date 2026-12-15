@@ -142,6 +142,11 @@ class _TeacherVerificationAdminScreenState
           title: 'Teacher Operations',
           items: [
             AdminNavItem(
+              route: '/admin/teacher-access',
+              label: 'Become a Teacher',
+              icon: Icons.school_outlined,
+            ),
+            AdminNavItem(
               route: '/admin/verification',
               label: 'Teacher Verification',
               icon: Icons.verified_outlined,

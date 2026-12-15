@@ -218,7 +218,14 @@ class _AdminPortalContentState extends ConsumerState<_AdminPortalContent> {
                               icon: const Icon(Icons.edit_note_outlined),
                               label: const Text('Content Management Studio'),
                             ),
-                          if (widget.capabilities.isCountryAdmin)
+                          if (widget.capabilities.isCountryAdmin) ...[
+                            FilledButton.icon(
+                              key: const Key('admin-open-teacher-access-btn'),
+                              onPressed: () =>
+                                  context.push(AppRoutes.adminTeacherAccess),
+                              icon: const Icon(Icons.school_outlined),
+                              label: Text(l10n.adminTeacherAccessTitle),
+                            ),
                             FilledButton.icon(
                               key: const Key(
                                 'admin-open-teacher-verification-btn',
@@ -229,6 +236,7 @@ class _AdminPortalContentState extends ConsumerState<_AdminPortalContent> {
                               icon: const Icon(Icons.verified_outlined),
                               label: Text(l10n.adminVerificationTitle),
                             ),
+                          ],
                         ],
                       ),
                     ],
