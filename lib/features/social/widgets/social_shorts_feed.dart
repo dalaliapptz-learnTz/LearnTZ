@@ -158,7 +158,10 @@ class _SocialShortsFeedState extends ConsumerState<SocialShortsFeed> {
                 ),
               ),
             ),
-            TextButton(onPressed: notifier.loadMore, child: const Text('Retry')),
+            TextButton(
+              onPressed: notifier.loadMore,
+              child: const Text('Retry'),
+            ),
           ],
         ),
       ),
@@ -207,11 +210,12 @@ class _ShortPage extends ConsumerWidget {
                     ),
                   )
                 : SocialMediaGallery(
-                    key: ValueKey('short-${post.id}-$isCurrent'),
+                    key: ValueKey('short-${post.id}'),
                     media: videos,
                     viewerLearnerId: viewerLearnerId,
                     sessionToken: sessionToken,
                     fillCover: true,
+                    autoplay: isCurrent,
                   ),
           ),
           Positioned(
@@ -249,6 +253,7 @@ class _ShortPage extends ConsumerWidget {
       ),
     );
   }
+
   Widget _authorBlock(BuildContext context, WidgetRef ref, ThemeData theme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,9 +356,7 @@ class _ShortPage extends ConsumerWidget {
         _RailAction(
           key: const Key('shorts-save-button'),
           icon: post.viewerHasSaved ? Icons.bookmark : Icons.bookmark_border,
-          iconColor: post.viewerHasSaved
-              ? Colors.amber.shade800
-              : Colors.white,
+          iconColor: post.viewerHasSaved ? Colors.amber.shade800 : Colors.white,
           label: null,
           tooltip: 'Save for revision',
           onPressed: () => _toggleSave(context, ref),
@@ -370,6 +373,7 @@ class _ShortPage extends ConsumerWidget {
       ],
     );
   }
+
   Future<void> _toggleLike(BuildContext context, WidgetRef ref) async {
     final original = feedNotifier.applyOptimisticReaction(post.id, 'helpful');
     try {
@@ -563,4 +567,3 @@ class _ShortsEmpty extends StatelessWidget {
     );
   }
 }
-

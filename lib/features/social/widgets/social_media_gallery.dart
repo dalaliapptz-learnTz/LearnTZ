@@ -29,6 +29,11 @@ class SocialMediaGallery extends ConsumerStatefulWidget {
   /// page. Only meaningful for single-video galleries.
   final bool fillCover;
 
+  /// Whether a single-video gallery should autoplay. Shorts pagers pass
+  /// the current-page state here so prebuilt adjacent pages remain paused
+  /// until they become visible. Defaults to true for ordinary post cards.
+  final bool autoplay;
+
   const SocialMediaGallery({
     super.key,
     required this.media,
@@ -36,6 +41,7 @@ class SocialMediaGallery extends ConsumerStatefulWidget {
     this.sessionToken,
     this.isTeacherViewer = false,
     this.fillCover = false,
+    this.autoplay = true,
   });
 
   @override
@@ -88,7 +94,7 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
         thumbnailSignedUrl: items.single.thumbnailStoragePath == null
             ? null
             : _signedUrl(items.single.thumbnailStoragePath!),
-        autoplay: true,
+        autoplay: widget.autoplay,
         fillCover: widget.fillCover,
         onRetry: () => _retry(items.single.storagePath),
         onOpenViewer: () => _openViewer(0),
