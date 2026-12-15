@@ -623,14 +623,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       );
     }
 
-    return Row(
-      children: [
-        card('parent', 'Parent', "Manage my children's learning",
-            Icons.family_restroom_rounded),
-        const SizedBox(width: 12),
-        card('teacher', 'Teacher', 'Teach, share and connect',
-            Icons.school_rounded),
-      ],
+    // IntrinsicHeight + stretch keeps both role cards the same height even
+    // when a subtitle wraps to an extra line.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          card('parent', 'Parent', "Manage my children's learning",
+              Icons.family_restroom_rounded),
+          const SizedBox(width: 12),
+          card('teacher', 'Teacher', 'Teach, share, connect and monetize',
+              Icons.school_rounded),
+        ],
+      ),
     );
   }
 }

@@ -211,9 +211,9 @@ class _OnboardingRegisterScreenState
               _buildProgressHeader(currentStep: 2, totalSteps: 5),
               const SizedBox(height: 24),
 
-              // Title
+              // Title (neutral: the screen serves both Parent and Teacher)
               Text(
-                'Create Parent Account',
+                'Create your Account',
                 style: LearnTzTypography.h1.copyWith(
                   color: LearnTzColors.textPrimary,
                   fontSize: isWide ? 34 : 28,
@@ -295,7 +295,7 @@ class _OnboardingRegisterScreenState
                   children: [
                     // Full Name
                     Text(
-                      'Parent / Guardian Full Name',
+                      'Full Name',
                       style: LearnTzTypography.bodyRegular.copyWith(
                         fontWeight: FontWeight.w700,
                         color: LearnTzColors.textPrimary,
@@ -363,7 +363,7 @@ class _OnboardingRegisterScreenState
                           borderRadius: BorderRadius.circular(12),
                         ),
                         helperText:
-                            'Used for SMS verification and parental account security.',
+                            'Used for SMS verification and account security.',
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -591,8 +591,12 @@ class _OnboardingRegisterScreenState
   /// user cannot proceed without selecting; there is no default.
   Widget _buildRoleSelection() {
     bool selected(String role) => _selectedRole == role;
-    return Row(
-      children: [
+    // IntrinsicHeight + stretch keeps both role cards the same height even
+    // when a subtitle wraps to an extra line.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         Expanded(
           child: _roleCard(
             key: const Key('onboarding-role-parent'),
@@ -609,12 +613,13 @@ class _OnboardingRegisterScreenState
             key: const Key('onboarding-role-teacher'),
             role: 'teacher',
             title: 'Teacher',
-            subtitle: 'Teach, share and connect',
+            subtitle: 'Teach, share, connect and monetize',
             icon: Icons.school_rounded,
             isSelected: selected('teacher'),
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -705,7 +710,7 @@ class _OnboardingRegisterScreenState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'STEP $currentStep OF $totalSteps: PARENT REGISTRATION',
+              'STEP $currentStep OF $totalSteps: REGISTRATION',
               style: LearnTzTypography.caption.copyWith(
                 color: LearnTzColors.primary,
                 fontWeight: FontWeight.w800,

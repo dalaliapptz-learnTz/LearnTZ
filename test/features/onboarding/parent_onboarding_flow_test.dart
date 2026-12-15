@@ -260,7 +260,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Create Parent Account'), findsOneWidget);
+      expect(find.text('Create your Account'), findsOneWidget);
+      expect(find.text('Create Parent Account'), findsNothing);
+      // The step header and Teacher copy are role-neutral too.
+      expect(find.textContaining('REGISTRATION'), findsOneWidget);
+      expect(find.text('STEP 2 OF 5: PARENT REGISTRATION'), findsNothing);
+      expect(find.text('Teach, share, connect and monetize'), findsOneWidget);
       expect(find.text('Child Privacy & Data Protection Guarantee'), findsOneWidget);
       // Mandatory account-role selection is presented before registration.
       expect(find.text('How would you like to use LearnTZ?'), findsOneWidget);
@@ -268,7 +273,15 @@ void main() {
       expect(find.text('Teacher'), findsWidgets);
       expect(find.byKey(const Key('onboarding-role-parent')), findsOneWidget);
       expect(find.byKey(const Key('onboarding-role-teacher')), findsOneWidget);
-      expect(find.text('Parent / Guardian Full Name'), findsOneWidget);
+      // Both role cards have equal heights even when a subtitle wraps.
+      final parentCardSize = tester.getSize(
+        find.byKey(const Key('onboarding-role-parent')),
+      );
+      final teacherCardSize = tester.getSize(
+        find.byKey(const Key('onboarding-role-teacher')),
+      );
+      expect(teacherCardSize.height, parentCardSize.height);
+      expect(find.text('Full Name'), findsOneWidget);
       expect(find.text('Mobile Phone Number'), findsOneWidget);
       expect(find.text('Security Password'), findsOneWidget);
 
