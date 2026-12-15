@@ -75,7 +75,12 @@ class _TeacherAccessReviewScreenState
   void _refreshAll() {
     ref.invalidate(teacherAccessDetailProvider(widget.applicationId));
     ref.invalidate(teacherAccessAuditProvider(widget.applicationId));
-    ref.invalidate(teacherAccessStatsProvider(null));
+    // A decision must also refresh the dashboard underneath: invalidating
+    // the whole list/stats families covers every filter/country instance
+    // (the previous stats-only invalidate left cached rows showing the
+    // pre-decision status, e.g. "Pending" after a rejection).
+    ref.invalidate(teacherAccessApplicationsProvider);
+    ref.invalidate(teacherAccessStatsProvider);
   }
 
   @override

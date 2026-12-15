@@ -181,6 +181,8 @@ abstract final class AppRoutes {
   static const learnerDashboard = '/learner/dashboard';
   static const teacher = '/teacher';
   static const teacherOnboarding = '/teacher/onboarding';
+  static const teacherOnboardingVerification =
+      '/teacher/onboarding?step=verification';
   static const teacherProfile = '/teacher/profile';
   static const teacherLessons = '/teacher/lessons';
   static const teacherSocial = '/teacher/social';
@@ -941,7 +943,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.teacherOnboarding,
-            builder: (context, state) => const TeacherOnboardingScreen(),
+            builder: (context, state) => TeacherOnboardingScreen(
+              startAtVerificationStep:
+                  state.uri.queryParameters['step'] == 'verification',
+            ),
           ),
           GoRoute(
             path: AppRoutes.teacherProfile,

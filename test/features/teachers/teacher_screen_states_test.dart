@@ -530,7 +530,11 @@ GoRouter _router(Widget home, {void Function(Object? extra)? onAuthorLaunch}) =>
         ),
         GoRoute(
           path: AppRoutes.teacherOnboarding,
-          builder: (_, _) => const Text('teacher-onboarding-route'),
+          builder: (_, state) => Text(
+            state.uri.queryParameters['step'] == 'verification'
+                ? 'teacher-onboarding-verification-route'
+                : 'teacher-onboarding-route',
+          ),
         ),
       ],
     );
@@ -2806,6 +2810,77 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
+
+    testWidgets('deep link lands directly on verification step', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherOnboardingScreen(startAtVerificationStep: true),
+        profile: const AsyncValue.data(_unverifiedProfile),
+      );
+
+      expect(find.text('Step 5 of 5: Your status'), findsOneWidget);
+      expect(
+        find.text('Submit your documents for verification'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, 'Submit application'),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('home verification action opens verification route', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherHomeScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+        lessons: const AsyncValue.data([]),
+        capabilityDenied: true,
+      );
+
+      final action = find.widgetWithText(
+        AppButton,
+        'Submit documents for verification',
+      );
+      expect(action, findsOneWidget);
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('teacher-onboarding-verification-route'),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('profile verification action opens verification route', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const TeacherProfileScreen(),
+        profile: const AsyncValue.data(_unverifiedProfile),
+      );
+
+      final action = find.widgetWithText(
+        AppButton,
+        'Submit documents for verification',
+      );
+      expect(action, findsOneWidget);
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('teacher-onboarding-verification-route'),
+        findsOneWidget,
+      );
+      await _expectNoOverflow(tester);
+    });
 
     testWidgets('unverified without application shows submission', (
       tester,

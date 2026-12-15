@@ -243,6 +243,29 @@ class TeacherVerificationApplication {
   }
 }
 
+/// Whether the teacher should be offered the verification-document
+/// submission flow for [status] and [latestApplication].
+///
+/// This is a presentation gate only: the submission RPC remains
+/// authoritative (it rechecks eligibility, document bounds/paths and the
+/// single in-progress application rule). Suspended teachers are withheld
+/// here by product policy even though the backend tolerates them.
+bool canSubmitTeacherVerification({
+  required TeacherVerificationStatus status,
+  TeacherVerificationApplication? latestApplication,
+}) {
+  switch (status) {
+    case TeacherVerificationStatus.unverified:
+    case TeacherVerificationStatus.rejected:
+      break;
+    case TeacherVerificationStatus.pending:
+    case TeacherVerificationStatus.verified:
+    case TeacherVerificationStatus.suspended:
+      return false;
+  }
+  return latestApplication == null || !latestApplication.status.isActive;
+}
+
 /// Own draft/revision-requested lesson visible under current RLS.
 /// Only the teacher-safe columns are modelled.
 @immutable

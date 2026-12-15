@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:learntz/core/design_system/components/app_button.dart';
 import 'package:learntz/features/teachers/teacher_dashboard.dart';
 import 'package:learntz/features/teachers/teacher_models.dart';
 import 'package:learntz/features/teachers/widgets/teacher_specialisation_tile.dart';
@@ -224,6 +225,129 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Verification status'), findsOneWidget);
     expect(find.text('Not verified yet'), findsOneWidget);
+  });
+
+  group('canSubmitTeacherVerification', () {
+    TeacherVerificationApplication application(
+      TeacherApplicationStatus status,
+    ) => TeacherVerificationApplication(
+      id: 'app-1',
+      status: status,
+      createdAt: DateTime(2026, 1, 1),
+    );
+
+    test('allows unverified/rejected without an active application', () {
+      expect(
+        canSubmitTeacherVerification(
+          status: TeacherVerificationStatus.unverified,
+        ),
+        isTrue,
+      );
+      expect(
+        canSubmitTeacherVerification(
+          status: TeacherVerificationStatus.unverified,
+          latestApplication: application(TeacherApplicationStatus.rejected),
+        ),
+        isTrue,
+      );
+      expect(
+        canSubmitTeacherVerification(
+          status: TeacherVerificationStatus.rejected,
+          latestApplication: application(TeacherApplicationStatus.withdrawn),
+        ),
+        isTrue,
+      );
+    });
+
+    test('blocks pending, verified, suspended and active applications', () {
+      for (final status in [
+        TeacherVerificationStatus.pending,
+        TeacherVerificationStatus.verified,
+        TeacherVerificationStatus.suspended,
+      ]) {
+        expect(
+          canSubmitTeacherVerification(status: status),
+          isFalse,
+          reason: '$status should not offer submission',
+        );
+      }
+      expect(
+        canSubmitTeacherVerification(
+          status: TeacherVerificationStatus.unverified,
+          latestApplication: application(TeacherApplicationStatus.submitted),
+        ),
+        isFalse,
+      );
+      expect(
+        canSubmitTeacherVerification(
+          status: TeacherVerificationStatus.rejected,
+          latestApplication: application(TeacherApplicationStatus.underReview),
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  testWidgets('eligible verification card shows submit action and taps', (
+    tester,
+  ) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      _harness(
+        TeacherVerificationStatusCard(
+          status: TeacherVerificationStatus.unverified,
+          latestApplication: null,
+          onSubmitVerification: () => tapped = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final button = find.widgetWithText(
+      AppButton,
+      'Submit documents for verification',
+    );
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pump();
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('ineligible or callback-less verification card hides action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _harness(
+        TeacherVerificationStatusCard(
+          status: TeacherVerificationStatus.unverified,
+          latestApplication: TeacherVerificationApplication(
+            id: 'app-active',
+            status: TeacherApplicationStatus.submitted,
+            createdAt: DateTime(2026, 1, 1),
+          ),
+          onSubmitVerification: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(AppButton, 'Submit documents for verification'),
+      findsNothing,
+    );
+
+    await tester.pumpWidget(
+      _harness(
+        const TeacherVerificationStatusCard(
+          status: TeacherVerificationStatus.unverified,
+          latestApplication: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(AppButton, 'Submit documents for verification'),
+      findsNothing,
+    );
   });
 
   testWidgets('rejected card shows decision reason to owner', (tester) async {

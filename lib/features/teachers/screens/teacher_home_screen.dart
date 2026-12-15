@@ -182,6 +182,8 @@ class TeacherHomeScreen extends ConsumerWidget {
                 data: (latestApp) => TeacherVerificationStatusCard(
                   status: profile.verificationStatus,
                   latestApplication: latestApp,
+                  onSubmitVerification: () =>
+                      context.push(AppRoutes.teacherOnboardingVerification),
                 ),
               ),
               if (showProfilePrompt && dashboard?.needsAttention != true) ...[
@@ -399,8 +401,7 @@ class TeacherHomeScreen extends ConsumerWidget {
                       label: l10n.teacherSocialOpenAction,
                       variant: AppButtonVariant.outlined,
                       isFullWidth: true,
-                      onPressed: () =>
-                          context.push(AppRoutes.teacherSocial),
+                      onPressed: () => context.push(AppRoutes.teacherSocial),
                     ),
                   ],
                 ),

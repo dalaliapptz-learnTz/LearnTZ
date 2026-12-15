@@ -76,11 +76,11 @@ class _TeacherVerificationAdminScreenState
   }
 
   void _refresh() {
-    final caps = ref.read(adminCapabilitiesProvider).asData?.value;
-    ref.invalidate(teacherVerificationStatsProvider(_countryFilter));
-    if (caps != null) {
-      ref.invalidate(teacherVerificationApplicationsProvider(_queryFor(caps)));
-    }
+    // Invalidate the whole families so the watched instances refresh
+    // regardless of the effective-country computation (a country admin's
+    // scope is locked to their assigned country, not [_countryFilter]).
+    ref.invalidate(teacherVerificationApplicationsProvider);
+    ref.invalidate(teacherVerificationStatsProvider);
   }
 
   @override
@@ -154,7 +154,9 @@ class _TeacherVerificationAdminScreenState
           ],
         ),
       ],
-      onNavigate: (_) {},
+      onNavigate: (route) {
+        if (route != '/admin/verification') context.go(route);
+      },
       child: child,
     );
   }

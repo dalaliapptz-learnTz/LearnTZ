@@ -78,11 +78,11 @@ class _TeacherAccessAdminScreenState
   }
 
   void _refresh() {
-    final caps = ref.read(adminCapabilitiesProvider).asData?.value;
-    ref.invalidate(teacherAccessStatsProvider(_countryFilter));
-    if (caps != null) {
-      ref.invalidate(teacherAccessApplicationsProvider(_queryFor(caps)));
-    }
+    // Invalidate the whole families so the watched instances refresh
+    // regardless of the effective-country computation (a country admin's
+    // scope is locked to their assigned country, not [_countryFilter]).
+    ref.invalidate(teacherAccessApplicationsProvider);
+    ref.invalidate(teacherAccessStatsProvider);
   }
 
   @override
@@ -155,7 +155,9 @@ class _TeacherAccessAdminScreenState
           ],
         ),
       ],
-      onNavigate: (_) {},
+      onNavigate: (route) {
+        if (route != '/admin/teacher-access') context.go(route);
+      },
       child: child,
     );
   }

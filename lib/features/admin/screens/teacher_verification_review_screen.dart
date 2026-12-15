@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
@@ -10,6 +11,13 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../teachers/teacher_models.dart';
 import '../teacher_verification_admin_models.dart';
 import '../teacher_verification_admin_providers.dart';
+
+/// Opens a URL externally (an evidence signed URL). Injectable so widget
+/// tests can record calls without a platform channel.
+typedef TeacherVerificationEvidenceOpener = Future<bool> Function(Uri uri);
+
+Future<bool> _defaultEvidenceOpener(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
 
 /// Single-application review screen (Increment 3A, Phase 2–5).
 ///
@@ -26,10 +34,15 @@ import '../teacher_verification_admin_providers.dart';
 class TeacherVerificationReviewScreen extends ConsumerStatefulWidget {
   const TeacherVerificationReviewScreen({
     required this.applicationId,
+    this.onOpenEvidence = _defaultEvidenceOpener,
     super.key,
   });
 
   final String applicationId;
+
+  /// Opens a minted evidence signed URL externally. Defaults to
+  /// `url_launcher` in external-application mode.
+  final TeacherVerificationEvidenceOpener onOpenEvidence;
 
   @override
   ConsumerState<TeacherVerificationReviewScreen> createState() =>
@@ -44,6 +57,7 @@ class _TeacherVerificationReviewScreenState
   bool _isError = false;
   bool _isSubmitting = false;
   final Map<String, Future<Uint8List>> _evidenceBytes = {};
+  final Set<String> _openingEvidencePaths = {};
 
   @override
   void dispose() {
@@ -67,7 +81,12 @@ class _TeacherVerificationReviewScreenState
   void _refreshAll() {
     ref.invalidate(teacherVerificationDetailProvider(widget.applicationId));
     ref.invalidate(teacherVerificationAuditProvider(widget.applicationId));
-    ref.invalidate(teacherVerificationStatsProvider(null));
+    // A decision must also refresh the dashboard underneath: invalidating
+    // the whole list/stats families covers every filter/country instance
+    // (the previous stats-only invalidate left cached rows showing the
+    // pre-decision status, e.g. "Pending" after a rejection).
+    ref.invalidate(teacherVerificationApplicationsProvider);
+    ref.invalidate(teacherVerificationStatsProvider);
   }
 
   Future<Uint8List> _loadEvidence(String path) {
@@ -84,6 +103,45 @@ class _TeacherVerificationReviewScreenState
     setState(() {
       _evidenceBytes.remove(path);
     });
+  }
+
+  /// Mints a short-lived signed URL for [doc] and opens it externally.
+  /// Signing is authorized server-side by the private-storage read policy,
+  /// so this never constructs a public URL. Any failure (signing error,
+  /// unparseable URL, or the platform refusing to open it) surfaces the
+  /// localized inline error instead of failing silently.
+  Future<void> _openEvidence(AdminVerificationEvidenceDocument doc) async {
+    if (_openingEvidencePaths.contains(doc.storagePath)) return;
+    final repo = ref.read(teacherVerificationAdminRepositoryProvider);
+    if (repo == null) return;
+    final l10n = AppLocalizations.of(context)!;
+
+    setState(() => _openingEvidencePaths.add(doc.storagePath));
+    try {
+      final signed = await repo.createEvidenceSignedUrl(doc.storagePath);
+      final uri = Uri.tryParse(signed);
+      var opened = false;
+      if (uri != null) {
+        opened = await widget.onOpenEvidence(uri);
+      }
+      if (!mounted) return;
+      if (!opened) {
+        setState(() {
+          _statusMessage = l10n.adminVerificationEvidenceOpenFailed;
+          _isError = true;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = l10n.adminVerificationEvidenceOpenFailed;
+        _isError = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _openingEvidencePaths.remove(doc.storagePath));
+      }
+    }
   }
 
   @override
@@ -404,6 +462,26 @@ class _TeacherVerificationReviewScreenState
     );
   }
 
+  Widget _buildOpenEvidenceButton(AdminVerificationEvidenceDocument doc) {
+    final l10n = AppLocalizations.of(context)!;
+    final isOpening = _openingEvidencePaths.contains(doc.storagePath);
+    return FilledButton.tonalIcon(
+      key: ValueKey('admin-verification-open-evidence-${doc.storagePath}'),
+      onPressed: isOpening ? null : () => _openEvidence(doc),
+      icon: isOpening
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(
+              doc.isImage ? Icons.visibility_outlined : Icons.open_in_new,
+              size: 18,
+            ),
+      label: Text(l10n.adminVerificationOpenAction),
+    );
+  }
+
   Widget _buildEvidenceTile(AdminVerificationEvidenceDocument doc) {
     final l10n = AppLocalizations.of(context)!;
     if (doc.isImage) {
@@ -419,7 +497,7 @@ class _TeacherVerificationReviewScreenState
                 Expanded(child: Text(doc.fileName)),
                 Semantics(
                   label: l10n.adminVerificationEvidencePreviewLabel,
-                  child: const Icon(Icons.visibility_outlined, size: 20),
+                  child: _buildOpenEvidenceButton(doc),
                 ),
               ],
             ),
@@ -451,23 +529,36 @@ class _TeacherVerificationReviewScreenState
         ),
       );
     }
+    final isOpening = _openingEvidencePaths.contains(doc.storagePath);
     return Padding(
       padding: const EdgeInsets.only(bottom: LearnTzSpacing.xs),
-      child: Row(
-        children: [
-          Icon(
-            doc.isPdf
-                ? Icons.picture_as_pdf_outlined
-                : Icons.insert_drive_file_outlined,
-            size: 20,
+      child: InkWell(
+        key: ValueKey('admin-verification-evidence-${doc.storagePath}'),
+        onTap: isOpening ? null : () => _openEvidence(doc),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: LearnTzSpacing.xs),
+          child: Row(
+            children: [
+              Icon(
+                doc.isPdf
+                    ? Icons.picture_as_pdf_outlined
+                    : Icons.insert_drive_file_outlined,
+                size: 20,
+              ),
+              const SizedBox(width: LearnTzSpacing.xs),
+              Expanded(child: Text(doc.fileName)),
+              if (isOpening)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                const Icon(Icons.open_in_new, size: 18),
+            ],
           ),
-          const SizedBox(width: LearnTzSpacing.xs),
-          Expanded(child: Text(doc.fileName)),
-          Semantics(
-            label: l10n.adminVerificationOpenAction,
-            child: const Icon(Icons.open_in_new, size: 18),
-          ),
-        ],
+        ),
       ),
     );
   }

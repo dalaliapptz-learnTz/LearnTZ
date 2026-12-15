@@ -13,11 +13,18 @@ class TeacherVerificationStatusCard extends StatelessWidget {
   const TeacherVerificationStatusCard({
     required this.status,
     required this.latestApplication,
+    this.onSubmitVerification,
     super.key,
   });
 
   final TeacherVerificationStatus status;
   final TeacherVerificationApplication? latestApplication;
+
+  /// Optional submission entry point. The button is rendered only when
+  /// this is non-null and [canSubmitTeacherVerification] passes, so
+  /// onboarding's status step (which already shows the submission form
+  /// inline) simply omits the callback.
+  final VoidCallback? onSubmitVerification;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +78,10 @@ class TeacherVerificationStatusCard extends StatelessWidget {
                 Icons.shield_outlined,
               ),
     };
+
+    final showSubmitDocuments =
+        onSubmitVerification != null &&
+        canSubmitTeacherVerification(status: status, latestApplication: app);
 
     return AppCard(
       child: Row(
@@ -131,6 +142,18 @@ class TeacherVerificationStatusCard extends StatelessWidget {
                     color: LearnTzColors.textSecondary,
                   ),
                 ),
+                if (showSubmitDocuments) ...[
+                  const SizedBox(height: LearnTzSpacing.md),
+                  AppButton(
+                    key: const ValueKey(
+                      'teacher-verification-submit-documents',
+                    ),
+                    label: l10n.teacherVerificationSubmitDocumentsAction,
+                    icon: Icons.upload_file_outlined,
+                    isFullWidth: true,
+                    onPressed: onSubmitVerification,
+                  ),
+                ],
               ],
             ),
           ),

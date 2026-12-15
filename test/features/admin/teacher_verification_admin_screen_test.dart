@@ -42,6 +42,7 @@ class _FakeAdminRepository extends TeacherVerificationAdminRepository {
   Object? listError;
   Object? detailError;
   Object? reviewError;
+  Object? evidenceUrlError;
   String? lastDecision;
   String? lastReason;
   String? lastListCountryCode;
@@ -56,6 +57,8 @@ class _FakeAdminRepository extends TeacherVerificationAdminRepository {
   int auditCalls = 0;
   int evidenceCalls = 0;
   int evidenceFailuresRemaining = 0;
+  int evidenceUrlCalls = 0;
+  String? lastEvidenceSignedPath;
   String? lastReviewApplicationId;
   int reviewCalls = 0;
 
@@ -139,6 +142,14 @@ class _FakeAdminRepository extends TeacherVerificationAdminRepository {
       createdAt: current.summary.createdAt,
       decisionReason: reason,
     );
+  }
+
+  @override
+  Future<String> createEvidenceSignedUrl(String storagePath) async {
+    evidenceUrlCalls++;
+    lastEvidenceSignedPath = storagePath;
+    if (evidenceUrlError != null) throw evidenceUrlError!;
+    return 'https://example.test/storage/v1/object/sign/teacher-identity-evidence/$storagePath?token=x';
   }
 
   @override
@@ -235,7 +246,9 @@ Widget _app(
   AdminCapabilities caps, {
   Widget? home,
   Locale locale = const Locale('en'),
+  TeacherVerificationEvidenceOpener? onOpenEvidence,
 }) {
+  final opener = onOpenEvidence ?? (_) async => true;
   final container = ProviderContainer(
     overrides: [
       teacherVerificationAdminRepositoryProvider.overrideWithValue(repo),
@@ -257,6 +270,7 @@ Widget _app(
         path: '/admin/verification/:applicationId',
         builder: (_, state) => TeacherVerificationReviewScreen(
           applicationId: state.pathParameters['applicationId']!,
+          onOpenEvidence: opener,
         ),
       ),
     ],
@@ -945,6 +959,146 @@ void main() {
       expect(
         find.text('The request could not be completed. Please try again.'),
         findsNothing,
+      );
+    });
+
+    testWidgets('tapping a PDF evidence row opens its signed URL', (
+      tester,
+    ) async {
+      Uri? opened;
+      final repo = _FakeAdminRepository()..detail = _detailFor();
+
+      await tester.pumpWidget(
+        _app(
+          repo,
+          _superAdmin(),
+          home: TeacherVerificationReviewScreen(
+            applicationId: 'app-1',
+            onOpenEvidence: (uri) async {
+              opened = uri;
+              return true;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pdfTile = _byKey(
+        'admin-verification-evidence-teachers/teacher-1/1-0-cert.pdf',
+      );
+      expect(pdfTile, findsOneWidget);
+      await tester.ensureVisible(pdfTile);
+      await tester.tap(pdfTile);
+      await tester.pumpAndSettle();
+
+      expect(repo.evidenceUrlCalls, 1);
+      expect(repo.lastEvidenceSignedPath, 'teachers/teacher-1/1-0-cert.pdf');
+      expect(opened, isNotNull);
+      expect(
+        opened.toString(),
+        contains('/object/sign/teacher-identity-evidence/'),
+      );
+      expect(
+        find.text('The document could not be opened. Please try again.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('opening an image evidence opens its signed URL', (
+      tester,
+    ) async {
+      Uri? opened;
+      final repo = _FakeAdminRepository()..detail = _detailFor();
+
+      await tester.pumpWidget(
+        _app(
+          repo,
+          _superAdmin(),
+          home: TeacherVerificationReviewScreen(
+            applicationId: 'app-1',
+            onOpenEvidence: (uri) async {
+              opened = uri;
+              return true;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final openButton = _byKey(
+        'admin-verification-open-evidence-teachers/teacher-1/1-1-photo.png',
+      );
+      expect(openButton, findsOneWidget);
+      await tester.ensureVisible(openButton);
+      await tester.tap(openButton);
+      await tester.pumpAndSettle();
+
+      expect(repo.evidenceUrlCalls, 1);
+      expect(repo.lastEvidenceSignedPath, 'teachers/teacher-1/1-1-photo.png');
+      expect(opened, isNotNull);
+      expect(opened.toString(), contains('1-1-photo.png'));
+      expect(
+        find.text('The document could not be opened. Please try again.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('failed evidence open shows the localized error', (
+      tester,
+    ) async {
+      final repo = _FakeAdminRepository()..detail = _detailFor();
+
+      await tester.pumpWidget(
+        _app(
+          repo,
+          _superAdmin(),
+          home: TeacherVerificationReviewScreen(
+            applicationId: 'app-1',
+            onOpenEvidence: (_) async => false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pdfTile = _byKey(
+        'admin-verification-evidence-teachers/teacher-1/1-0-cert.pdf',
+      );
+      await tester.ensureVisible(pdfTile);
+      await tester.tap(pdfTile);
+      await tester.pumpAndSettle();
+
+      expect(repo.evidenceUrlCalls, 1);
+      expect(
+        find.text('The document could not be opened. Please try again.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('signing failure shows the localized error', (tester) async {
+      final repo = _FakeAdminRepository()
+        ..detail = _detailFor()
+        ..evidenceUrlError = StateError('signing failed');
+
+      await tester.pumpWidget(
+        _app(
+          repo,
+          _superAdmin(),
+          home: const TeacherVerificationReviewScreen(applicationId: 'app-1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final openButton = _byKey(
+        'admin-verification-open-evidence-teachers/teacher-1/1-1-photo.png',
+      );
+      await tester.ensureVisible(openButton);
+      await tester.tap(openButton);
+      await tester.pumpAndSettle();
+
+      expect(repo.evidenceUrlCalls, 1);
+      expect(
+        find.text('The document could not be opened. Please try again.'),
+        findsOneWidget,
       );
     });
 

@@ -24,7 +24,14 @@ import '../widgets/teacher_workspace_state_widgets.dart';
 /// private bucket + `submit_teacher_verification_application` RPC)
 /// when the profile is in an eligible state.
 class TeacherOnboardingScreen extends ConsumerStatefulWidget {
-  const TeacherOnboardingScreen({super.key});
+  const TeacherOnboardingScreen({
+    this.startAtVerificationStep = false,
+    super.key,
+  });
+
+  /// When true (deep link from Teacher Home/Profile), the wizard opens
+  /// directly on the final status/verification step instead of welcome.
+  final bool startAtVerificationStep;
 
   @override
   ConsumerState<TeacherOnboardingScreen> createState() =>
@@ -65,7 +72,7 @@ class _TeacherOnboardingScreenState
   final _qualController = TextEditingController();
   final _notesController = TextEditingController();
   final List<_PickedEvidenceDocument> _evidenceDocuments = [];
-  int _step = 0;
+  late int _step;
   bool _isSaving = false;
   bool _isSubmittingVerification = false;
   String? _verificationError;
@@ -77,6 +84,12 @@ class _TeacherOnboardingScreenState
   String? _savedTitle;
   String? _savedBio;
   String? _savedQual;
+
+  @override
+  void initState() {
+    super.initState();
+    _step = widget.startAtVerificationStep ? _stepCount - 1 : 0;
+  }
 
   @override
   void dispose() {
@@ -171,16 +184,10 @@ class _TeacherOnboardingScreenState
     TeacherProfile profile,
     TeacherVerificationApplication? latestApp,
   ) {
-    switch (profile.verificationStatus) {
-      case TeacherVerificationStatus.unverified:
-      case TeacherVerificationStatus.rejected:
-        break;
-      case TeacherVerificationStatus.pending:
-      case TeacherVerificationStatus.verified:
-      case TeacherVerificationStatus.suspended:
-        return false;
-    }
-    return latestApp == null || !latestApp.status.isActive;
+    return canSubmitTeacherVerification(
+      status: profile.verificationStatus,
+      latestApplication: latestApp,
+    );
   }
 
   String? _contentTypeForEvidence(String fileName) {

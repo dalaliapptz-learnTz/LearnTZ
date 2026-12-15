@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../learners/learner_models.dart';
@@ -225,6 +227,8 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
                 data: (latestApp) => TeacherVerificationStatusCard(
                   status: profile.verificationStatus,
                   latestApplication: latestApp,
+                  onSubmitVerification: () =>
+                      context.push(AppRoutes.teacherOnboardingVerification),
                 ),
               ),
               const SizedBox(height: 14),
