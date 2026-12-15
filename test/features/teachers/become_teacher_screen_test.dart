@@ -78,14 +78,17 @@ TeacherAccessApplication _application({
   TeacherAccessApplicationStatus status =
       TeacherAccessApplicationStatus.submitted,
   String? reviewReason,
+  String? gradeId = 'grd-1',
+  String? secondSubjectId,
 }) => TeacherAccessApplication(
   id: 'app-1',
   countryCode: 'TZ',
   educationSystemId: 'sys-1',
   curriculumId: 'cur-1',
   educationLevelId: 'lvl-1',
-  gradeId: 'grd-1',
+  gradeId: gradeId,
   subjectId: 'sub-1',
+  secondSubjectId: secondSubjectId,
   status: status,
   reviewReason: reviewReason,
   createdAt: DateTime(2026, 12, 1),
@@ -171,6 +174,7 @@ class _FakeTeacherRepository extends TeacherRepository {
     required String educationLevelId,
     required String? gradeId,
     required String subjectId,
+    required String? secondSubjectId,
     required String? schoolId,
     required String? professionalTitle,
     required String? qualificationSummary,
@@ -182,6 +186,7 @@ class _FakeTeacherRepository extends TeacherRepository {
     'educationLevelId': educationLevelId,
     'gradeId': gradeId,
     'subjectId': subjectId,
+    'secondSubjectId': secondSubjectId,
     'schoolId': schoolId,
     'professionalTitle': professionalTitle,
     'qualificationSummary': qualificationSummary,
@@ -196,6 +201,7 @@ class _FakeTeacherRepository extends TeacherRepository {
     required String educationLevelId,
     required String? gradeId,
     required String subjectId,
+    String? secondSubjectId,
     String? schoolId,
     String? professionalTitle,
     String? qualificationSummary,
@@ -209,6 +215,7 @@ class _FakeTeacherRepository extends TeacherRepository {
       educationLevelId: educationLevelId,
       gradeId: gradeId,
       subjectId: subjectId,
+      secondSubjectId: secondSubjectId,
       schoolId: schoolId,
       professionalTitle: professionalTitle,
       qualificationSummary: qualificationSummary,
@@ -227,6 +234,7 @@ class _FakeTeacherRepository extends TeacherRepository {
     required String educationLevelId,
     required String? gradeId,
     required String subjectId,
+    String? secondSubjectId,
     String? schoolId,
     String? professionalTitle,
     String? qualificationSummary,
@@ -240,6 +248,7 @@ class _FakeTeacherRepository extends TeacherRepository {
       educationLevelId: educationLevelId,
       gradeId: gradeId,
       subjectId: subjectId,
+      secondSubjectId: secondSubjectId,
       schoolId: schoolId,
       professionalTitle: professionalTitle,
       qualificationSummary: qualificationSummary,
@@ -394,6 +403,7 @@ void main() {
         'education_level_id': 'lvl-1',
         'grade_id': null,
         'subject_id': 'sub-2',
+        'second_subject_id': 'sub-3',
         'school_id': null,
         'professional_title': 'English Teacher',
         'qualification_summary': null,
@@ -409,6 +419,7 @@ void main() {
       expect(app.status.isActive, isTrue);
       expect(app.status.isEditable, isFalse);
       expect(app.gradeId, isNull);
+      expect(app.secondSubjectId, 'sub-3');
       expect(app.professionalTitle, 'English Teacher');
       expect(app.createdAt, DateTime.parse('2026-12-01T08:00:00Z'));
     });
@@ -526,11 +537,264 @@ void main() {
       await _scrollTo(tester, find.text('Submit application'));
       await tester.tap(find.text('Submit application'));
       await tester.pumpAndSettle();
+      // Submit names the first missing required decision (Country) and
+      // flags every required decision inline; the generic safety net is
+      // gone because the specific guidance replaces it.
+      expect(find.text('Please select Country.'), findsOneWidget);
       expect(
         find.text('Please complete every required scope selection.'),
-        findsOneWidget,
+        findsNothing,
       );
+      expect(find.text('Country is required.'), findsOneWidget);
+      expect(find.text('Education system is required.'), findsOneWidget);
+      expect(find.text('Curriculum is required.'), findsOneWidget);
+      expect(find.text('Education level is required.'), findsOneWidget);
+      expect(find.text('Grade is required.'), findsOneWidget);
+      expect(find.text('Subject is required.'), findsOneWidget);
       expect(repo.submitCalls, 0);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('missing-decision errors clear as each decision completes', (
+      tester,
+    ) async {
+      final repo = _FakeTeacherRepository(_fakeClient());
+      await _pump(tester, repo);
+      await _scrollTo(tester, find.text('Submit application'));
+      await tester.tap(find.text('Submit application'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please select Country.'), findsOneWidget);
+
+      await _pick(tester, 'country', 'Tanzania');
+      expect(find.text('Country is required.'), findsNothing);
+      expect(find.text('Education system is required.'), findsOneWidget);
+
+      await _pick(tester, 'system', 'Mainland System');
+      expect(find.text('Education system is required.'), findsNothing);
+      expect(find.text('Curriculum is required.'), findsOneWidget);
+
+      await _pick(tester, 'curriculum', 'National Curriculum');
+      expect(find.text('Curriculum is required.'), findsNothing);
+      expect(find.text('Education level is required.'), findsOneWidget);
+
+      await _pick(tester, 'level', 'Primary');
+      expect(find.text('Education level is required.'), findsNothing);
+      expect(find.text('Grade is required.'), findsOneWidget);
+      expect(find.text('Subject is required.'), findsOneWidget);
+      expect(repo.submitCalls, 0);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('grade decision missing named when level is decided', (
+      tester,
+    ) async {
+      final repo = _FakeTeacherRepository(_fakeClient());
+      await _pump(tester, repo);
+      await _pick(tester, 'country', 'Tanzania');
+      await _pick(tester, 'system', 'Mainland System');
+      await _pick(tester, 'curriculum', 'National Curriculum');
+      await _pick(tester, 'level', 'Primary');
+      // Grade decision (specific grade OR level-wide) not yet made.
+      await _scrollTo(tester, find.text('Submit application'));
+      await tester.tap(find.text('Submit application'));
+      await tester.pumpAndSettle();
+      expect(find.text('Grade is required.'), findsOneWidget);
+      expect(repo.submitCalls, 0);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('level-wide decision submits with a null grade', (
+      tester,
+    ) async {
+      final repo = _FakeTeacherRepository(_fakeClient())
+        ..subjects = const [
+          TeacherAccessSubject(
+            id: 'sub-lw',
+            name: 'Science',
+            countryCode: 'TZ',
+            curriculumId: 'cur-1',
+            educationLevelId: 'lvl-1',
+            gradeId: null,
+          ),
+        ];
+      await _pump(tester, repo);
+      await _pick(tester, 'country', 'Tanzania');
+      await _pick(tester, 'system', 'Mainland System');
+      await _pick(tester, 'curriculum', 'National Curriculum');
+      await _pick(tester, 'level', 'Primary');
+      await _pick(tester, 'grade', 'Level-wide (no specific grade)');
+      await tester.pumpAndSettle();
+      expect(repo.lastSubjectsScope?.gradeId, isNull);
+      await _pick(tester, 'subject', 'Science');
+      await _scrollTo(tester, find.text('Submit application'));
+      await tester.tap(find.text('Submit application'));
+      await tester.pumpAndSettle();
+      expect(repo.submitCalls, 1);
+      expect(repo.lastParams?['gradeId'], isNull);
+      expect(repo.lastParams?['subjectId'], 'sub-lw');
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('two level-wide subjects submit both ids', (tester) async {
+      final repo = _FakeTeacherRepository(_fakeClient())
+        ..subjects = const [
+          TeacherAccessSubject(
+            id: 'sub-lw-1',
+            name: 'Mathematics LW',
+            countryCode: 'TZ',
+            curriculumId: 'cur-1',
+            educationLevelId: 'lvl-1',
+            gradeId: null,
+          ),
+          TeacherAccessSubject(
+            id: 'sub-lw-2',
+            name: 'Science LW',
+            countryCode: 'TZ',
+            curriculumId: 'cur-1',
+            educationLevelId: 'lvl-1',
+            gradeId: null,
+          ),
+        ];
+      await _pump(tester, repo);
+      await _pick(tester, 'country', 'Tanzania');
+      await _pick(tester, 'system', 'Mainland System');
+      await _pick(tester, 'curriculum', 'National Curriculum');
+      await _pick(tester, 'level', 'Primary');
+      await _pick(tester, 'grade', 'Level-wide (no specific grade)');
+      await tester.pumpAndSettle();
+      // Both pickers exist for the level-wide decision (label + hint text
+      // render the same string while unselected).
+      expect(find.text('Second subject (optional)'), findsNWidgets(2));
+      await _pick(tester, 'subject', 'Mathematics LW');
+      await _pick(tester, 'second-subject', 'Science LW');
+      await _scrollTo(tester, find.text('Submit application'));
+      await tester.tap(find.text('Submit application'));
+      await tester.pumpAndSettle();
+      expect(repo.submitCalls, 1);
+      expect(repo.lastParams?['gradeId'], isNull);
+      expect(repo.lastParams?['subjectId'], 'sub-lw-1');
+      expect(repo.lastParams?['secondSubjectId'], 'sub-lw-2');
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('specific grade hides and clears the second subject', (
+      tester,
+    ) async {
+      final repo = _FakeTeacherRepository(_fakeClient())
+        ..subjects = const [
+          TeacherAccessSubject(
+            id: 'sub-lw-1',
+            name: 'Mathematics LW',
+            countryCode: 'TZ',
+            curriculumId: 'cur-1',
+            educationLevelId: 'lvl-1',
+            gradeId: null,
+          ),
+          TeacherAccessSubject(
+            id: 'sub-lw-2',
+            name: 'Science LW',
+            countryCode: 'TZ',
+            curriculumId: 'cur-1',
+            educationLevelId: 'lvl-1',
+            gradeId: null,
+          ),
+        ];
+      await _pump(tester, repo);
+      await _pick(tester, 'country', 'Tanzania');
+      await _pick(tester, 'system', 'Mainland System');
+      await _pick(tester, 'curriculum', 'National Curriculum');
+      await _pick(tester, 'level', 'Primary');
+      await _pick(tester, 'grade', 'Level-wide (no specific grade)');
+      await tester.pumpAndSettle();
+      await _pick(tester, 'subject', 'Mathematics LW');
+      await _pick(tester, 'second-subject', 'Science LW');
+      // Switching to a specific grade hides the second picker and clears
+      // the stored second subject. Swap the catalogue first so the
+      // scope-change refetch returns the grade-scoped subjects.
+      repo.subjects = const [
+        TeacherAccessSubject(
+          id: 'sub-1',
+          name: 'Mathematics',
+          countryCode: 'TZ',
+          curriculumId: 'cur-1',
+          educationLevelId: 'lvl-1',
+          gradeId: 'grd-1',
+        ),
+      ];
+      // After the level-wide pick the grade dropdown value is '' (key
+      // 'grade-'), so _pick's null-key lookup does not apply here.
+      await _scrollTo(tester, find.byKey(const ValueKey('grade-')));
+      await tester.tap(find.byKey(const ValueKey('grade-')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Grade 3').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Second subject (optional)'), findsNothing);
+      await _pick(tester, 'subject', 'Mathematics');
+      await _scrollTo(tester, find.text('Submit application'));
+      await tester.tap(find.text('Submit application'));
+      await tester.pumpAndSettle();
+      expect(repo.submitCalls, 1);
+      expect(repo.lastParams?['gradeId'], 'grd-1');
+      expect(repo.lastParams?['secondSubjectId'], isNull);
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('changing country resets every downstream decision', (
+      tester,
+    ) async {
+      final repo = _FakeTeacherRepository(_fakeClient());
+      await _pump(tester, repo);
+      await _pick(tester, 'country', 'Tanzania');
+      await _pick(tester, 'system', 'Mainland System');
+      await _pick(tester, 'curriculum', 'National Curriculum');
+      await _pick(tester, 'level', 'Primary');
+      await _pick(tester, 'grade', 'Grade 3');
+      await _pick(tester, 'subject', 'Mathematics');
+
+      await _scrollTo(tester, find.text('Submit application'));
+      await tester.tap(find.text('Submit application'));
+      await tester.pumpAndSettle();
+      expect(repo.submitCalls, 1);
+      // Dismiss the success snackbar (it overlays the form bottom).
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Re-deciding the country invalidates system/curriculum/level/
+      // grade/subject (stale cross-country tuples must never submit).
+      await _scrollTo(tester, find.byKey(const ValueKey('country-TZ')));
+      await tester.tap(find.byKey(const ValueKey('country-TZ')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tanzania').last);
+      await tester.pumpAndSettle();
+      // The form is now an update (submitted application seeded); save
+      // must be blocked naming the first reset decision (system).
+      await _scrollTo(tester, find.text('Save changes'));
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please select Education system.'), findsOneWidget);
+      expect(repo.updateCalls, 0); // blocked: downstream was reset
+      await _expectNoOverflow(tester);
+    });
+
+    testWidgets('stale seeded grade forces a fresh grade decision', (
+      tester,
+    ) async {
+      final repo = _FakeTeacherRepository(_fakeClient())
+        ..application = _application(gradeId: 'grd-gone');
+      await _pump(tester, repo);
+      // The saved grade no longer exists in the catalogue: the form must
+      // not crash and must render the grade decision as unselected
+      // (hint shown, no stale value) until the user re-decides.
+      expect(find.text('Grade'), findsWidgets);
+      expect(find.text('Grade is required.'), findsNothing);
+      await _scrollTo(tester, find.text('Save changes'));
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Grade is required.'), findsOneWidget);
+      expect(repo.updateCalls, 0);
+
+      await _pick(tester, 'grade', 'Grade 3');
+      expect(find.text('Grade is required.'), findsNothing);
       await _expectNoOverflow(tester);
     });
 
@@ -564,6 +828,7 @@ void main() {
         'educationLevelId': 'lvl-1',
         'gradeId': 'grd-1',
         'subjectId': 'sub-1',
+        'secondSubjectId': null,
         'schoolId': null,
         'professionalTitle': '',
         'qualificationSummary': '',

@@ -1860,7 +1860,7 @@
   "becomeTeacherBody": "Omba ufikiaji wa mwalimu ukiweka eneo lako la elimu. Msimamizi wa elimu aliyeidhinishwa hukagua ombi lako — kuidhinishwa kunakupa ufikiaji wa mwalimu wa kukamilisha (bado utahitaji kuwasilisha nyaraka za uthibitisho kabla ya kuandaa masomo). Ombi ulilowasilisha lenyewe halikufanyi kuwa mwalimu.",
   "becomeTeacherApplyAction": "Omba kuwa mwalimu",
   "becomeTeacherApplyTitle": "Omba ufikiaji wa mwalimu",
-  "becomeTeacherApplyIntro": "Chagua eneo la elimu unalofundisha. Seva huthibitisha kila chaguo unapowasilisha.",
+  "becomeTeacherApplyIntro": "Chagua eneo la elimu unalofundisha. Kwa ngazi nzima unaweza kuchagua hadi masomo mawili. Seva huthibitisha kila chaguo unapowasilisha.",
   "becomeTeacherSchoolNone": "Hakuna shule (acha bila kuchaguliwa)",
   "becomeTeacherProfessionalTitleLabel": "Cheo cha kitaaluma",
   "becomeTeacherProfessionalTitleHint": "km. Mwalimu wa Hisabati",
@@ -1899,7 +1899,21 @@
   "becomeTeacherNoReviewerNote": "Hakuna maelezo ya mkaguzi yaliyotolewa.",
   "becomeTeacherDegreeLabel": "Ngazi ya elimu",
   "becomeTeacherLevelWideHint": "Ngazi nzima (hakuna darasa mahususi)",
+  "becomeTeacherSecondSubjectLabel": "Somo la pili (hiari)",
+  "becomeTeacherSecondSubjectNone": "Hakuna",
   "becomeTeacherSubjectsLoadFailedBody": "Orodha ya masomo haikuweza kupakiwa. Tafadhali jaribu tena.",
+  "becomeTeacherScopeIncompleteMessage": "Tafadhali chagua {field}.",
+  "@becomeTeacherScopeIncompleteMessage": {
+    "placeholders": {
+      "field": {"type": "String"}
+    }
+  },
+  "becomeTeacherCountryRequiredMessage": "Nchi inahitajika.",
+  "becomeTeacherSystemRequiredMessage": "Mfumo wa elimu unahitajika.",
+  "becomeTeacherCurriculumRequiredMessage": "Mtaala unahitajika.",
+  "becomeTeacherLevelRequiredMessage": "Ngazi ya elimu inahitajika.",
+  "becomeTeacherGradeRequiredMessage": "Darasa linahitajika.",
+  "becomeTeacherSubjectRequiredMessage": "Somo linahitajika.",
   "@becomeTeacherStatusReturnedBody": {
     "placeholders": {
       "reason": {"type": "String"}

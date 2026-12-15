@@ -104,7 +104,7 @@ select throws_ok(
   $$insert into public.teacher_specialisations
       (teacher_user_id, country_code, education_system_id, curriculum_id, education_level_id, grade_id, subject_id)
     values ('00000000-0000-0000-0000-000000000101','TZ','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001')$$,
-  '23505', null, 'duplicate active specialisation rejected');
+  '23514', null, 'third active specialisation rejected (two-active cap)');
 select throws_ok(
   $$insert into public.teacher_specialisations
       (teacher_user_id, country_code, education_system_id, curriculum_id, education_level_id, grade_id, subject_id)

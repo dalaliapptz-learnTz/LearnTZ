@@ -50,9 +50,22 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
   bool _gradeTouched = false;
 
   String? _subjectId;
+
+  /// Optional second level-wide subject (up to two). Only meaningful once
+  /// the grade decision is level-wide; cleared on any upstream change, a
+  /// specific-grade choice, or a stale-grade reset, and never allowed to
+  /// equal [_subjectId] (a conflict swaps the two, mirroring a primary
+  /// change that collides with the second).
+  String? _secondSubjectId;
   String? _schoolId;
 
   bool _isBusy = false;
+
+  /// Required scope decisions the user has been told are missing (set on
+  /// a blocked submit; each entry clears the moment its decision is
+  /// completed). Keys: country, system, curriculum, level, grade,
+  /// subject. School is optional and never appears here.
+  final Set<String> _scopeErrors = {};
 
   /// Application id the form was last seeded from; reseeding happens only
   /// when the server row changes identity, never on rebuilds (dirty edits
@@ -83,7 +96,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     _educationLevelId = application.educationLevelId;
     _gradeId = application.gradeId;
     _gradeTouched = true;
+    _scopeErrors.clear();
     _subjectId = application.subjectId;
+    _secondSubjectId = application.secondSubjectId;
     _schoolId = application.schoolId;
     _titleController.text = application.professionalTitle ?? '';
     _qualificationController.text = application.qualificationSummary ?? '';
@@ -97,20 +112,41 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     _educationLevelId = null;
     _gradeId = null;
     _gradeTouched = false;
+    _scopeErrors.clear();
     _subjectId = null;
+    _secondSubjectId = null;
     _schoolId = null;
     _titleController.clear();
     _qualificationController.clear();
     _statementController.clear();
   }
 
-  bool get _scopeComplete =>
-      _countryCode != null &&
-      _educationSystemId != null &&
-      _curriculumId != null &&
-      _educationLevelId != null &&
-      _gradeTouched &&
-      _subjectId != null;
+  bool _isDecided(String field) => switch (field) {
+    'country' => _countryCode != null,
+    'system' => _educationSystemId != null,
+    'curriculum' => _curriculumId != null,
+    'level' => _educationLevelId != null,
+    // The grade *decision* (a specific grade OR explicit level-wide) is
+    // required once a level exists; untouched == undecided.
+    'grade' => _gradeTouched,
+    'subject' => _subjectId != null,
+    _ => false,
+  };
+
+  static const _scopeOrder = [
+    'country',
+    'system',
+    'curriculum',
+    'level',
+    'grade',
+    'subject',
+  ];
+
+  /// Every required decision not yet completed, in cascade order.
+  List<String> get _missingScope => [
+    for (final f in _scopeOrder)
+      if (!_isDecided(f)) f,
+  ];
 
   ({
     String countryCode,
@@ -141,12 +177,36 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     return null;
   }
 
+  String _fieldLabel(AppLocalizations l10n, String field) => switch (field) {
+    'country' => l10n.teacherCountryLabel,
+    'system' => l10n.teacherEducationSystemLabel,
+    'curriculum' => l10n.teacherScopeCurriculumLabel,
+    'level' => l10n.becomeTeacherDegreeLabel,
+    'grade' => l10n.teacherScopeGradeLabel,
+    'subject' => l10n.teacherScopeSubjectLabel,
+    _ => field,
+  };
+
   Future<void> _submit({required bool isUpdate}) async {
     if (_isBusy) return;
     final l10n = AppLocalizations.of(context)!;
-    if (!_scopeComplete) {
+    final missing = _missingScope;
+    if (missing.isNotEmpty) {
+      // Name the first incomplete cascade decision and flag every
+      // missing required decision inline; each clears as it completes.
+      setState(() {
+        _scopeErrors
+          ..clear()
+          ..addAll(missing);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.becomeTeacherNoInvalidScopeMessage)),
+        SnackBar(
+          content: Text(
+            l10n.becomeTeacherScopeIncompleteMessage(
+              _fieldLabel(l10n, missing.first),
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -163,6 +223,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
           educationLevelId: _educationLevelId!,
           gradeId: _gradeId,
           subjectId: _subjectId!,
+          secondSubjectId: _secondSubjectId,
           schoolId: _schoolId,
           professionalTitle: _titleController.text,
           qualificationSummary: _qualificationController.text,
@@ -176,6 +237,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
           educationLevelId: _educationLevelId!,
           gradeId: _gradeId,
           subjectId: _subjectId!,
+          secondSubjectId: _secondSubjectId,
           schoolId: _schoolId,
           professionalTitle: _titleController.text,
           qualificationSummary: _qualificationController.text,
@@ -547,6 +609,27 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
       _countryCode,
       _educationSystemId,
     );
+    // A seeded grade that no longer exists in the catalogue (retired
+    // grade, stale catalogue) must neither crash the dropdown invariant
+    // (its assert fires during build, before any post-frame fix-up) nor
+    // count as decided: render the grade field unselected for this build
+    // and clear the stale decision post-frame.
+    final staleGrade =
+        _gradeTouched &&
+        _gradeId != null &&
+        _educationLevelId != null &&
+        !grades.any((g) => g.id == _gradeId);
+    if (staleGrade) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _gradeId = null;
+          _gradeTouched = false;
+          _subjectId = null;
+          _secondSubjectId = null;
+        });
+      });
+    }
     final subjectScope = _subjectScope;
 
     return AppCard(
@@ -576,6 +659,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
               items: [for (final c in catalogue.countries) (c.code, c.name)],
               seeded: application?.countryCode,
               seededLabel: catalogue.country(application?.countryCode)?.name,
+              errorText: _scopeErrors.contains('country')
+                  ? l10n.becomeTeacherCountryRequiredMessage
+                  : null,
               onChanged: (v) => setState(() {
                 _countryCode = v;
                 _educationSystemId = null;
@@ -584,7 +670,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                 _gradeId = null;
                 _gradeTouched = false;
                 _subjectId = null;
+                _secondSubjectId = null;
                 _schoolId = null;
+                _scopeErrors.remove('country');
               }),
             ),
             _dropdown(
@@ -596,6 +684,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
               seededLabel: catalogue
                   .system(application?.educationSystemId)
                   ?.name,
+              errorText: _scopeErrors.contains('system')
+                  ? l10n.becomeTeacherSystemRequiredMessage
+                  : null,
               onChanged: _countryCode == null
                   ? null
                   : (v) => setState(() {
@@ -605,7 +696,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                       _gradeId = null;
                       _gradeTouched = false;
                       _subjectId = null;
+                      _secondSubjectId = null;
                       _schoolId = null;
+                      _scopeErrors.remove('system');
                     }),
             ),
             _dropdown(
@@ -617,6 +710,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
               seededLabel: catalogue
                   .curriculum(application?.curriculumId)
                   ?.name,
+              errorText: _scopeErrors.contains('curriculum')
+                  ? l10n.becomeTeacherCurriculumRequiredMessage
+                  : null,
               onChanged: _educationSystemId == null
                   ? null
                   : (v) => setState(() {
@@ -625,6 +721,8 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                       _gradeId = null;
                       _gradeTouched = false;
                       _subjectId = null;
+                      _secondSubjectId = null;
+                      _scopeErrors.remove('curriculum');
                     }),
             ),
             _dropdown(
@@ -634,6 +732,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
               items: [for (final l in levels) (l.id, l.name)],
               seeded: application?.educationLevelId,
               seededLabel: catalogue.level(application?.educationLevelId)?.name,
+              errorText: _scopeErrors.contains('level')
+                  ? l10n.becomeTeacherLevelRequiredMessage
+                  : null,
               onChanged: _curriculumId == null
                   ? null
                   : (v) => setState(() {
@@ -641,24 +742,33 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                       _gradeId = null;
                       _gradeTouched = false;
                       _subjectId = null;
+                      _secondSubjectId = null;
+                      _scopeErrors.remove('level');
                     }),
             ),
             _dropdown(
               keyPrefix: 'grade',
               label: l10n.teacherScopeGradeLabel,
-              value: _gradeTouched ? (_gradeId ?? '') : null,
+              value: staleGrade
+                  ? null
+                  : (_gradeTouched ? (_gradeId ?? '') : null),
               items: [
                 ('', l10n.becomeTeacherLevelWideHint),
                 for (final g in grades) (g.id, g.name),
               ],
               seeded: null,
               seededLabel: null,
+              errorText: _scopeErrors.contains('grade')
+                  ? l10n.becomeTeacherGradeRequiredMessage
+                  : null,
               onChanged: _educationLevelId == null
                   ? null
                   : (v) => setState(() {
                       _gradeTouched = true;
                       _gradeId = (v == null || v.isEmpty) ? null : v;
                       _subjectId = null;
+                      _secondSubjectId = null;
+                      _scopeErrors.remove('grade');
                     }),
             ),
             if (subjectScope != null)
@@ -671,6 +781,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                 items: const [],
                 seeded: null,
                 seededLabel: null,
+                errorText: _scopeErrors.contains('subject')
+                    ? l10n.becomeTeacherSubjectRequiredMessage
+                    : null,
                 onChanged: null,
               ),
             _dropdown(
@@ -784,6 +897,11 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
             ),
           );
         }
+        // The second-subject picker only exists for the level-wide
+        // decision: the server requires both subjects to be level-wide and
+        // distinct, so a specific-grade scope shows just the one picker.
+        final showSecondSubject =
+            _gradeTouched && _gradeId == null && scope.gradeId == null;
         // Keep a seeded subject visible/selectable even if it no longer
         // appears in the published list (e.g. unpublished since): the
         // server re-validates on save; silently dropping it would lose
@@ -793,17 +911,79 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
             seededId != null &&
             _subjectId == seededId &&
             !subjects.any((s) => s.id == seededId);
-        return _dropdown(
-          keyPrefix: 'subject',
-          label: l10n.teacherScopeSubjectLabel,
-          value: _subjectId,
-          items: [
-            for (final s in subjects) (s.id, s.name),
-            if (seededMissing) (seededId, seededId),
+        final secondSeededId = application?.secondSubjectId;
+        final secondSeededMissing =
+            showSecondSubject &&
+            secondSeededId != null &&
+            _secondSubjectId == secondSeededId &&
+            !subjects.any((s) => s.id == secondSeededId);
+        // Distinctness: the two pickers never hold the same subject. A
+        // collision swaps the values so the user's latest pick wins the
+        // slot they just touched.
+        void selectPrimary(String? v) {
+          setState(() {
+            final previousPrimary = _subjectId;
+            _subjectId = v;
+            if (v != null && _secondSubjectId == v) {
+              // Swap: the previous primary becomes the second subject
+              // (null clears the second when there was no previous one).
+              _secondSubjectId = previousPrimary;
+            }
+            _scopeErrors.remove('subject');
+          });
+        }
+
+        void selectSecond(String? v) {
+          setState(() {
+            final previousSecond = _secondSubjectId;
+            final picked = (v == null || v.isEmpty) ? null : v;
+            _secondSubjectId = picked;
+            if (picked != null && _subjectId == picked) {
+              _subjectId = previousSecond;
+            }
+          });
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _dropdown(
+              keyPrefix: 'subject',
+              label: l10n.teacherScopeSubjectLabel,
+              value: _subjectId,
+              items: [
+                for (final s in subjects) (s.id, s.name),
+                if (seededMissing) (seededId, seededId),
+              ],
+              seeded: seededMissing ? seededId : null,
+              seededLabel: seededMissing ? seededId : null,
+              errorText: _scopeErrors.contains('subject')
+                  ? l10n.becomeTeacherSubjectRequiredMessage
+                  : null,
+              onChanged: _isBusy ? null : selectPrimary,
+            ),
+            if (showSecondSubject)
+              _dropdown(
+                keyPrefix: 'second-subject',
+                label: l10n.becomeTeacherSecondSubjectLabel,
+                value: _secondSubjectId,
+                items: [
+                  // Optional: an explicit "None" clears the second subject
+                  // (sentinel '' maps to null in selectSecond).
+                  ('', l10n.becomeTeacherSecondSubjectNone),
+                  for (final s in subjects)
+                    if (s.id != _subjectId) (s.id, s.name),
+                  if (secondSeededMissing &&
+                      secondSeededId != _subjectId) (
+                    secondSeededId,
+                    secondSeededId,
+                  ),
+                ],
+                seeded: secondSeededMissing ? secondSeededId : null,
+                seededLabel: secondSeededMissing ? secondSeededId : null,
+                onChanged: _isBusy ? null : selectSecond,
+              ),
           ],
-          seeded: seededMissing ? seededId : null,
-          seededLabel: seededMissing ? seededId : null,
-          onChanged: _isBusy ? null : (v) => setState(() => _subjectId = v),
         );
       },
     );
@@ -822,6 +1002,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     required String? seeded,
     required String? seededLabel,
     required ValueChanged<String?>? onChanged,
+    String? errorText,
   }) {
     final hasSeededValue =
         seeded != null &&
@@ -866,6 +1047,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                   horizontal: 16,
                   vertical: 14,
                 ),
+                errorText: errorText,
                 border: OutlineInputBorder(
                   borderRadius: LearnTzRadii.borderMd,
                   borderSide: const BorderSide(color: LearnTzColors.border),

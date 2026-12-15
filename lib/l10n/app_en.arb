@@ -1860,7 +1860,7 @@
   "becomeTeacherBody": "Apply for teacher access with your education scope. An authorised education administrator reviews your application — approval gives you teacher access to complete (you will still need to submit verification documents before you can author lessons). A submitted application does not by itself make you a teacher.",
   "becomeTeacherApplyAction": "Apply to become a teacher",
   "becomeTeacherApplyTitle": "Apply for teacher access",
-  "becomeTeacherApplyIntro": "Choose the education scope you teach in. The server validates every selection when you submit.",
+  "becomeTeacherApplyIntro": "Choose the education scope you teach in. For a level-wide scope you may select up to two subjects. The server validates every selection when you submit.",
   "becomeTeacherSchoolNone": "No school (leave unselected)",
   "becomeTeacherProfessionalTitleLabel": "Professional title",
   "becomeTeacherProfessionalTitleHint": "e.g. Mathematics Teacher",
@@ -1899,7 +1899,21 @@
   "becomeTeacherNoReviewerNote": "No reviewer note provided.",
   "becomeTeacherDegreeLabel": "Education level",
   "becomeTeacherLevelWideHint": "Level-wide (no specific grade)",
+  "becomeTeacherSecondSubjectLabel": "Second subject (optional)",
+  "becomeTeacherSecondSubjectNone": "None",
   "becomeTeacherSubjectsLoadFailedBody": "The subject list could not be loaded. Please retry.",
+  "becomeTeacherScopeIncompleteMessage": "Please select {field}.",
+  "@becomeTeacherScopeIncompleteMessage": {
+    "placeholders": {
+      "field": {"type": "String"}
+    }
+  },
+  "becomeTeacherCountryRequiredMessage": "Country is required.",
+  "becomeTeacherSystemRequiredMessage": "Education system is required.",
+  "becomeTeacherCurriculumRequiredMessage": "Curriculum is required.",
+  "becomeTeacherLevelRequiredMessage": "Education level is required.",
+  "becomeTeacherGradeRequiredMessage": "Grade is required.",
+  "becomeTeacherSubjectRequiredMessage": "Subject is required.",
   "@becomeTeacherStatusReturnedBody": {
     "placeholders": {
       "reason": {"type": "String"}

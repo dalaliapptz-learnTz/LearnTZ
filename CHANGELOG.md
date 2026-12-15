@@ -28,6 +28,12 @@
 - Kept TIE source identity and reproduction rights unverified/pending; no TIE curriculum text or PDF is imported or published until permission is documented and independently reviewed.
 - Fresh local Supabase reset/migration validation passed all 143 pgTAP assertions; Flutter analysis/tests and Android/Web builds are reported in `STAGE3_2_COMPLETION.md`.
 
+## Unreleased — Teacher access (Become a Teacher)
+
+- Completed every required scope decision on Become a Teacher: submit now names the first missing decision (country → system → curriculum → level → grade-or-level-wide → subject) and flags each missing required field inline, clearing as it is completed; upstream changes reset downstream decisions, and a stale seeded grade (no longer in the catalogue) forces a fresh grade decision instead of crashing the dropdown. School stays optional. Server-side `validate_teacher_access_scope` remains authoritative; no migration.
+- Added English/Kiswahili required-field strings for the scope cascade and widget coverage for first-missing naming, clear-as-you-complete, level-wide submission, upstream reset, and stale-grade re-decision.
+- Become a Teacher now accepts up to two distinct level-wide subjects: an optional second subject at application is stored on the application and approval provisions one active specialisation per selected subject, capped at two active specialisations per teacher by trigger. Grade-scoped submissions are rejected server-side (22023); legacy in-flight grade applications still approve with their stored grade. pgTAP coverage added for distinctness, level-wide rejection, approval provisioning (×1/×2/legacy), idempotent re-approval, and the cap trigger.
+
 ## 0.1.0 — Stage 0
 
 - Scaffolded one Flutter application for Android and responsive Web.

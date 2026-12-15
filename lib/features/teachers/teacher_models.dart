@@ -357,6 +357,7 @@ class TeacherAccessApplication {
     required this.createdAt,
     required this.updatedAt,
     this.gradeId,
+    this.secondSubjectId,
     this.schoolId,
     this.professionalTitle,
     this.qualificationSummary,
@@ -373,6 +374,7 @@ class TeacherAccessApplication {
   final String educationLevelId;
   final String? gradeId;
   final String subjectId;
+  final String? secondSubjectId;
   final String? schoolId;
   final String? professionalTitle;
   final String? qualificationSummary;
@@ -393,6 +395,7 @@ class TeacherAccessApplication {
       educationLevelId: json['education_level_id'] as String,
       gradeId: json['grade_id'] as String?,
       subjectId: json['subject_id'] as String,
+      secondSubjectId: json['second_subject_id'] as String?,
       schoolId: json['school_id'] as String?,
       professionalTitle: json['professional_title'] as String?,
       qualificationSummary: json['qualification_summary'] as String?,

@@ -332,6 +332,7 @@ class TeacherRepository {
     required String? professionalTitle,
     required String? qualificationSummary,
     required String? statement,
+    required String? secondSubjectId,
   }) {
     return {
       'p_country_code': countryCode.toUpperCase(),
@@ -340,6 +341,7 @@ class TeacherRepository {
       'p_education_level_id': educationLevelId,
       'p_grade_id': gradeId,
       'p_subject_id': subjectId,
+      'p_second_subject_id': secondSubjectId,
       'p_school_id': schoolId,
       'p_professional_title': _emptyToNull(professionalTitle),
       'p_qualification_summary': _emptyToNull(qualificationSummary),
@@ -372,6 +374,7 @@ class TeacherRepository {
     required String educationLevelId,
     required String? gradeId,
     required String subjectId,
+    String? secondSubjectId,
     String? schoolId,
     String? professionalTitle,
     String? qualificationSummary,
@@ -390,6 +393,7 @@ class TeacherRepository {
         professionalTitle: professionalTitle,
         qualificationSummary: qualificationSummary,
         statement: statement,
+        secondSubjectId: secondSubjectId,
       ),
     );
     return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
@@ -404,6 +408,7 @@ class TeacherRepository {
     required String educationLevelId,
     required String? gradeId,
     required String subjectId,
+    String? secondSubjectId,
     String? schoolId,
     String? professionalTitle,
     String? qualificationSummary,
@@ -422,6 +427,7 @@ class TeacherRepository {
         professionalTitle: professionalTitle,
         qualificationSummary: qualificationSummary,
         statement: statement,
+        secondSubjectId: secondSubjectId,
       ),
     );
     return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);

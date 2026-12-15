@@ -44,7 +44,7 @@ insert into public.education_levels (id, curriculum_id, name, code, sequence) va
 insert into public.education_grades (id, education_level_id, curriculum_id, name, code, sequence) values
   ('40000000-0000-0000-0000-000000000201','30000000-0000-0000-0000-000000000201','20000000-0000-0000-0000-000000000201','Grade 1 B1','G1-B1',1);
 insert into public.subjects (id, country_code, curriculum_id, education_level_id, grade_id, code, name, is_published) values
-  ('50000000-0000-0000-0000-000000000201','TZ','20000000-0000-0000-0000-000000000201','30000000-0000-0000-0000-000000000201','40000000-0000-0000-0000-000000000201','MATH-B1','Mathematics B1',true);
+  ('50000000-0000-0000-0000-000000000201','TZ','20000000-0000-0000-0000-000000000201','30000000-0000-0000-0000-000000000201',null,'MATH-B1','Mathematics B1',true);
 
 -- Provisioned teachers (A unverified, B verified, D verified-then-restricted)
 insert into public.teacher_profiles (user_id, country_code, education_system_id, provisioned_by, verification_status)
@@ -60,7 +60,7 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000303',true);
-select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000201','20000000-0000-0000-0000-000000000201','30000000-0000-0000-0000-000000000201','40000000-0000-0000-0000-000000000201','50000000-0000-0000-0000-000000000201',null,'Teacher Chiku','Degree','I teach mathematics.');
+select public.submit_teacher_access_application('TZ','10000000-0000-0000-0000-000000000201','20000000-0000-0000-0000-000000000201','30000000-0000-0000-0000-000000000201',null,'50000000-0000-0000-0000-000000000201',null,'Teacher Chiku','Degree','I teach mathematics.');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000306',true);
 select public.review_teacher_access_application(
   (select id from public.teacher_access_applications where applicant_user_id='00000000-0000-0000-0000-000000000303' and status='submitted'),
