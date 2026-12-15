@@ -950,7 +950,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
             runSpacing: LearnTzSpacing.xs,
             children: [
               AppButton(
-                label: l10n.becomeTeacherCvAttached,
+                label: l10n.becomeTeacherCvAttachAction,
                 icon: Icons.attach_file_outlined,
                 size: AppButtonSize.md,
                 variant: AppButtonVariant.outlined,

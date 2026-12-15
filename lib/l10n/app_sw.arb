@@ -2026,5 +2026,6 @@
   "becomeTeacherCvRemove": "Ondoa wasifu",
   "becomeTeacherCvUnsupported": "Faili za PDF pekee ndizo zinazoruhusiwa",
   "becomeTeacherCvTooLarge": "Wasifu lazima uwe MB 10 au chini",
-  "becomeTeacherCvAttached": "Wasifu umeambatishwa"
+  "becomeTeacherCvAttached": "Wasifu umeambatishwa",
+  "becomeTeacherCvAttachAction": "Ambatisha wasifu"
 }

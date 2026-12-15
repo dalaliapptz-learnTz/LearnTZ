@@ -2026,5 +2026,6 @@
   "becomeTeacherCvRemove": "Remove CV",
   "becomeTeacherCvUnsupported": "Only PDF files are supported",
   "becomeTeacherCvTooLarge": "CV must be 10 MB or smaller",
-  "becomeTeacherCvAttached": "CV attached"
+  "becomeTeacherCvAttached": "CV attached",
+  "becomeTeacherCvAttachAction": "Attach CV"
 }
