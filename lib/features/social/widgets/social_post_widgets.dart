@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/app_button.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
@@ -105,6 +106,57 @@ class AuthorKindChip extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Compact Follow/Following button shown right after the author's name on
+/// post cards (learner feed, teacher feed and saved posts). Rendered only
+/// when the viewer can follow the author (never on the viewer's own posts);
+/// the caller performs the toggle and updates every card for that author.
+class SocialPostFollowButton extends StatefulWidget {
+  const SocialPostFollowButton({
+    super.key,
+    required this.isFollowing,
+    required this.onPressed,
+  });
+
+  final bool isFollowing;
+
+  /// Performs the toggle; the caller applies the new state optimistically
+  /// (and reverts on failure). The button disables itself while awaiting.
+  final Future<void> Function() onPressed;
+
+  @override
+  State<SocialPostFollowButton> createState() => _SocialPostFollowButtonState();
+}
+
+class _SocialPostFollowButtonState extends State<SocialPostFollowButton> {
+  bool _busy = false;
+
+  Future<void> _handleTap() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onPressed();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final following = widget.isFollowing;
+    return AppButton(
+      key: const Key('post-follow-button'),
+      label: following ? 'Following' : 'Follow',
+      icon: following
+          ? Icons.person_remove_outlined
+          : Icons.person_add_outlined,
+      variant: following ? AppButtonVariant.outlined : AppButtonVariant.primary,
+      size: AppButtonSize.sm,
+      isLoading: _busy,
+      onPressed: _busy ? null : _handleTap,
     );
   }
 }

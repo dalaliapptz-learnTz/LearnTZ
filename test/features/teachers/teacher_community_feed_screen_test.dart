@@ -552,7 +552,9 @@ void main() {
       final social = _StubSocialRepository()
         ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false);
       await _pump(tester, social);
-      await tester.ensureVisible(find.byIcon(Icons.thumb_up_alt_outlined).first);
+      await tester.ensureVisible(
+        find.byIcon(Icons.thumb_up_alt_outlined).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.thumb_up_alt_outlined).first);
       await tester.pumpAndSettle();
@@ -711,11 +713,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
-      expect(find.text('Follow'), findsOneWidget);
+      // The inline post-card follow button shares the "Follow" label; the
+      // menu item is the second match.
+      expect(find.text('Follow'), findsNWidgets(2));
       expect(find.text('Mute contributor'), findsOneWidget);
       expect(find.text('Block contributor'), findsOneWidget);
 
-      await tester.tap(find.text('Follow'));
+      await tester.tap(find.text('Follow').last);
       await tester.pumpAndSettle();
       expect(social.followCalls, [
         {'targetLearnerId': null, 'targetTeacherUserId': 'teacher-2'},

@@ -307,6 +307,47 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
     return original;
   }
 
+  /// Applies a follow-state change to every post by [authorLearnerId] /
+  /// [authorTeacherUserId] already in the feed so all of the author's cards
+  /// flip together. Returns true when at least one post matched. Exactly one
+  /// author id should be set (post XOR, mirroring [removeAuthorPosts]).
+  bool applyAuthorFollowState({
+    String? authorLearnerId,
+    String? authorTeacherUserId,
+    required bool isFollowing,
+  }) {
+    final current = state.asData?.value;
+    if (current == null) return false;
+    var matched = false;
+    final updated = [
+      for (final p in current.posts)
+        if ((authorTeacherUserId != null &&
+                p.authorTeacherUserId == authorTeacherUserId) ||
+            (authorLearnerId != null &&
+                p.authorLearnerId == authorLearnerId)) ...[
+          () {
+            matched = true;
+            final delta = isFollowing == p.viewerIsFollowingAuthor
+                ? 0
+                : isFollowing
+                ? 1
+                : -1;
+            return p.copyWith(
+              viewerIsFollowingAuthor: isFollowing,
+              authorFollowersCount: (p.authorFollowersCount + delta).clamp(
+                0,
+                1 << 30,
+              ),
+            );
+          }(),
+        ] else
+          p,
+    ];
+    if (!matched) return false;
+    state = AsyncData(current.copyWith(posts: updated));
+    return true;
+  }
+
   /// Changes scope/filter: resets cursor and refetches from the head.
   Future<void> refetch() async {
     state = const AsyncLoading();
@@ -897,6 +938,47 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
     ];
     state = AsyncData(current.copyWith(posts: updated));
     return original;
+  }
+
+  /// Applies a follow-state change to every post by [authorLearnerId] /
+  /// [authorTeacherUserId] already in the feed so all of the author's cards
+  /// flip together. Returns true when at least one post matched. Exactly one
+  /// author id should be set (post XOR, mirroring [removeAuthorPosts]).
+  bool applyAuthorFollowState({
+    String? authorLearnerId,
+    String? authorTeacherUserId,
+    required bool isFollowing,
+  }) {
+    final current = state.asData?.value;
+    if (current == null) return false;
+    var matched = false;
+    final updated = [
+      for (final p in current.posts)
+        if ((authorTeacherUserId != null &&
+                p.authorTeacherUserId == authorTeacherUserId) ||
+            (authorLearnerId != null &&
+                p.authorLearnerId == authorLearnerId)) ...[
+          () {
+            matched = true;
+            final delta = isFollowing == p.viewerIsFollowingAuthor
+                ? 0
+                : isFollowing
+                ? 1
+                : -1;
+            return p.copyWith(
+              viewerIsFollowingAuthor: isFollowing,
+              authorFollowersCount: (p.authorFollowersCount + delta).clamp(
+                0,
+                1 << 30,
+              ),
+            );
+          }(),
+        ] else
+          p,
+    ];
+    if (!matched) return false;
+    state = AsyncData(current.copyWith(posts: updated));
+    return true;
   }
 
   /// Changes scope/filter: resets cursor and refetches from the head.

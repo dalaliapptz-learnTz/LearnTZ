@@ -571,11 +571,27 @@ class _TeacherPostCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        post.authorDisplayName,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              post.authorDisplayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          if (isInteractive && !_isOwnPost(ref)) ...[
+                            const SizedBox(width: 8),
+                            SocialPostFollowButton(
+                              isFollowing: post.viewerIsFollowingAuthor,
+                              onPressed: () =>
+                                  _handleAuthorAction(context, ref, 'follow'),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       AuthorKindChip(
@@ -846,13 +862,14 @@ class _TeacherPostCard extends ConsumerWidget {
         final nowFollowing =
             result['is_following'] as bool? ?? !post.viewerIsFollowingAuthor;
         final notifier = feedNotifier;
-        if (notifier != null) {
-          notifier.replacePost(
-            post.copyWith(viewerIsFollowingAuthor: nowFollowing),
-          );
-        } else {
-          onChanged();
-        }
+        final applied = notifier?.applyAuthorFollowState(
+          authorTeacherUserId: post.authorTeacherUserId,
+          authorLearnerId: post.authorLearnerId.isEmpty
+              ? null
+              : post.authorLearnerId,
+          isFollowing: nowFollowing,
+        );
+        if (applied != true) onChanged();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

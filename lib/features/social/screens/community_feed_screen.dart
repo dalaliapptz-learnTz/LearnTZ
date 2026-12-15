@@ -316,7 +316,9 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                       padding: const EdgeInsets.all(16),
                       itemCount:
                           posts.length +
-                          (feedState.hasMore || feedState.isLoadingMore ? 1 : 0) +
+                          (feedState.hasMore || feedState.isLoadingMore
+                              ? 1
+                              : 0) +
                           (feedState.loadMoreError != null ? 1 : 0),
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: 16),
@@ -480,11 +482,27 @@ class _PostCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          post.authorDisplayName,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                post.authorDisplayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            if (post.authorLearnerId != viewerLearnerId) ...[
+                              const SizedBox(width: 8),
+                              SocialPostFollowButton(
+                                isFollowing: post.viewerIsFollowingAuthor,
+                                onPressed: () =>
+                                    _toggleAuthorFollow(context, ref),
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: 2),
                         AuthorKindChip(
@@ -666,6 +684,9 @@ class _PostCard extends ConsumerWidget {
                           ),
                         );
                       } else if (val == 'mute') {
+                        // Mute/block use learner-only RPCs; teacher authors
+                        // have no learner id (menu hides these items below).
+                        if (post.authorLearnerId.isEmpty) return;
                         await ref
                             .read(socialRepositoryProvider)
                             .muteLearner(
@@ -684,6 +705,7 @@ class _PostCard extends ConsumerWidget {
                           );
                         }
                       } else if (val == 'block') {
+                        if (post.authorLearnerId.isEmpty) return;
                         final confirmed = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
@@ -716,19 +738,23 @@ class _PostCard extends ConsumerWidget {
                         }
                       }
                     },
-                    itemBuilder: (ctx) => const [
-                      PopupMenuItem(
+                    itemBuilder: (ctx) => [
+                      const PopupMenuItem(
                         value: 'report',
                         child: Text('Report Inappropriate Content'),
                       ),
-                      PopupMenuItem(
-                        value: 'mute',
-                        child: Text('Mute Contributor'),
-                      ),
-                      PopupMenuItem(
-                        value: 'block',
-                        child: Text('Block Contributor'),
-                      ),
+                      // Teacher authors have no learner id, so the
+                      // learner-only mute/block RPCs cannot target them.
+                      if (post.authorLearnerId.isNotEmpty) ...[
+                        const PopupMenuItem(
+                          value: 'mute',
+                          child: Text('Mute Contributor'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'block',
+                          child: Text('Block Contributor'),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -738,6 +764,69 @@ class _PostCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Optimistically flips the follow state on every card by this author,
+  /// then confirms with the server (reverting + snackbar on failure).
+  Future<void> _toggleAuthorFollow(BuildContext context, WidgetRef ref) async {
+    final targetLearnerId = post.authorLearnerId;
+    final targetTeacherUserId = post.authorTeacherUserId;
+    final newFollowing = !post.viewerIsFollowingAuthor;
+    final notifier = feedNotifier;
+    final applied = notifier?.applyAuthorFollowState(
+      authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
+      authorTeacherUserId: targetTeacherUserId,
+      isFollowing: newFollowing,
+    );
+    try {
+      final result = targetTeacherUserId != null
+          ? await ref
+                .read(socialRepositoryProvider)
+                .toggleFollowLearnerTeacherTarget(
+                  followerLearnerId: viewerLearnerId,
+                  targetTeacherUserId: targetTeacherUserId,
+                  sessionToken: sessionToken,
+                )
+          : await ref
+                .read(socialRepositoryProvider)
+                .toggleFollow(
+                  followerLearnerId: viewerLearnerId,
+                  targetLearnerId: targetLearnerId,
+                  sessionToken: sessionToken,
+                );
+      final serverFollowing = result['is_following'] as bool? ?? newFollowing;
+      if (serverFollowing != newFollowing) {
+        notifier?.applyAuthorFollowState(
+          authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
+          authorTeacherUserId: targetTeacherUserId,
+          isFollowing: serverFollowing,
+        );
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              serverFollowing
+                  ? 'Following ${post.authorDisplayName}.'
+                  : 'Unfollowed ${post.authorDisplayName}. Their posts stay in your feed.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (applied == true) {
+        notifier?.applyAuthorFollowState(
+          authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
+          authorTeacherUserId: targetTeacherUserId,
+          isFollowing: post.viewerIsFollowingAuthor,
+        );
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
+      }
+    }
   }
 
   void _showCommentsSheet(BuildContext context, WidgetRef ref) {
@@ -1825,4 +1914,3 @@ class _LessonPickerField extends ConsumerWidget {
     );
   }
 }
-

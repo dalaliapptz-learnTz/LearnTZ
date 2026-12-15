@@ -37,6 +37,14 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
   String? _selectedType;
   final Set<String> _removing = {};
 
+  /// Author-keyed follow overrides: `savedPostsProvider` is a plain
+  /// `FutureProvider.family` (no local state), so a follow toggle records
+  /// the new state here and the list maps it onto every loaded saved post
+  /// by that author until the next server refetch. Keys are the post's
+  /// (authorLearnerId, authorTeacherUserId) pair (XOR, mirroring the
+  /// server rows).
+  final Map<String, bool> _followOverrides = {};
+
   void _openPost(SocialLearnerIdentity identity, SocialPost post) {
     showSocialSheet<void>(
       context: context,
@@ -72,6 +80,85 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
         ),
       ),
     );
+  }
+
+  String _authorKey(SocialPost post) => post.authorTeacherUserId != null
+      ? 'teacher:${post.authorTeacherUserId}'
+      : 'learner:${post.authorLearnerId}';
+
+  /// Applies local follow overrides onto a server post so every saved card
+  /// by the same author flips together (follower count moves with the
+  /// flip, clamped; mirrors `applyAuthorFollowState` in the feed
+  /// notifiers).
+  SocialPost _withFollowOverride(SocialPost post) {
+    final following = _followOverrides[_authorKey(post)];
+    if (following == null || following == post.viewerIsFollowingAuthor) {
+      return post;
+    }
+    final delta = following ? 1 : -1;
+    return post.copyWith(
+      viewerIsFollowingAuthor: following,
+      authorFollowersCount: (post.authorFollowersCount + delta).clamp(
+        0,
+        1 << 30,
+      ),
+    );
+  }
+
+  /// Optimistically flips the follow state on every saved card by this
+  /// author, then confirms with the server (reverting with a snackbar on
+  /// failure) and refreshes the community feed family so its cards stay
+  /// consistent.
+  Future<void> _toggleAuthorFollow(
+    SocialLearnerIdentity identity,
+    SocialPost post,
+  ) async {
+    final key = _authorKey(post);
+    final newFollowing = !post.viewerIsFollowingAuthor;
+    setState(() => _followOverrides[key] = newFollowing);
+    try {
+      final result = post.authorTeacherUserId != null
+          ? await ref
+                .read(socialRepositoryProvider)
+                .toggleFollowLearnerTeacherTarget(
+                  followerLearnerId: identity.learnerId,
+                  targetTeacherUserId: post.authorTeacherUserId!,
+                  sessionToken: identity.sessionToken,
+                )
+          : await ref
+                .read(socialRepositoryProvider)
+                .toggleFollow(
+                  followerLearnerId: identity.learnerId,
+                  targetLearnerId: post.authorLearnerId,
+                  sessionToken: identity.sessionToken,
+                );
+      final serverFollowing = result['is_following'] as bool? ?? newFollowing;
+      if (mounted && serverFollowing != newFollowing) {
+        setState(() => _followOverrides[key] = serverFollowing);
+      }
+      // Keep the community feed's cached cards honest: invalidate the
+      // family so the next feed visit refetches (scoped feed args vary, so
+      // a family-wide invalidate is the only correct reach).
+      ref.invalidate(socialFeedV2Provider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              serverFollowing
+                  ? 'Following ${post.authorDisplayName}.'
+                  : 'Unfollowed ${post.authorDisplayName}. Their posts stay in your feed.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _followOverrides[key] = post.viewerIsFollowingAuthor);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
+      }
+    }
   }
 
   Future<void> _remove(SocialLearnerIdentity identity, SocialPost post) async {
@@ -241,17 +328,26 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
             ),
           ),
         ),
-        for (final post in group.posts)
+        for (final rawPost in group.posts)
           Padding(
             padding: const EdgeInsets.only(bottom: LearnTzSpacing.sm),
-            child: SocialSavedPostCard(
-              post: post,
-              viewerLearnerId: identity.learnerId,
-              sessionToken: identity.sessionToken,
-              isRemoving: _removing.contains(post.id),
-              onOpen: () => _openPost(identity, post),
-              onShare: () => _sharePost(identity, post),
-              onRemove: () => _remove(identity, post),
+            child: Builder(
+              builder: (context) {
+                final post = _withFollowOverride(rawPost);
+                return SocialSavedPostCard(
+                  post: post,
+                  viewerLearnerId: identity.learnerId,
+                  sessionToken: identity.sessionToken,
+                  isRemoving: _removing.contains(post.id),
+                  onOpen: () => _openPost(identity, post),
+                  onShare: () => _sharePost(identity, post),
+                  onRemove: () => _remove(identity, post),
+                  onToggleAuthorFollow:
+                      post.authorLearnerId == identity.learnerId
+                      ? null
+                      : () => _toggleAuthorFollow(identity, post),
+                );
+              },
             ),
           ),
       ],

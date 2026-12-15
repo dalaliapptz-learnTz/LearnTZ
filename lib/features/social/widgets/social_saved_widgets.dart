@@ -184,10 +184,22 @@ class SocialSavedHeader extends StatelessWidget {
 
 /// Author name/followers + preset avatar row shared only inside this file.
 class SavedAvatarRow extends StatelessWidget {
-  const SavedAvatarRow({super.key, required this.post, this.now});
+  const SavedAvatarRow({
+    super.key,
+    required this.post,
+    this.now,
+    this.onToggleAuthorFollow,
+    this.showFollowButton = false,
+  });
 
   final SocialPost post;
   final DateTime? now;
+
+  /// Toggles following the post's author. When null (or
+  /// [showFollowButton] is false — e.g. a saved own post) no follow
+  /// button is rendered after the author's name.
+  final Future<void> Function()? onToggleAuthorFollow;
+  final bool showFollowButton;
 
   @override
   Widget build(BuildContext context) {
@@ -208,10 +220,14 @@ class SavedAvatarRow extends StatelessWidget {
         InkWell(
           key: Key('saved-avatar-${post.id}'),
           borderRadius: LearnTzRadii.borderFull,
-          onTap: () => AppNavigator.push(
-            context,
-            AppRoutes.socialProfileFor(post.authorLearnerId),
-          ),
+          // Teacher authors have no learner profile route; their avatar
+          // stays non-navigating (same as learner-post JSON null ids).
+          onTap: post.authorLearnerId.isEmpty
+              ? null
+              : () => AppNavigator.push(
+                  context,
+                  AppRoutes.socialProfileFor(post.authorLearnerId),
+                ),
           child: AppAvatar(
             presetIcon: preset.icon,
             size: AppAvatarSize.lg,
@@ -224,14 +240,27 @@ class SavedAvatarRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                post.authorDisplayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: LearnTzTypography.bodyRegular.copyWith(
-                  color: LearnTzColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      post.authorDisplayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        color: LearnTzColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (showFollowButton && onToggleAuthorFollow != null) ...[
+                    const SizedBox(width: LearnTzSpacing.xs),
+                    SocialPostFollowButton(
+                      isFollowing: post.viewerIsFollowingAuthor,
+                      onPressed: onToggleAuthorFollow!,
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: LearnTzSpacing.xxs),
               Text(
@@ -264,6 +293,7 @@ class SocialSavedPostCard extends StatelessWidget {
     required this.onRemove,
     this.isRemoving = false,
     this.now,
+    this.onToggleAuthorFollow,
   });
 
   final SocialPost post;
@@ -274,6 +304,10 @@ class SocialSavedPostCard extends StatelessWidget {
   final VoidCallback onRemove;
   final bool isRemoving;
   final DateTime? now;
+
+  /// Toggles following the post's author; the follow button renders after
+  /// the author name unless this is the viewer's own post.
+  final Future<void> Function()? onToggleAuthorFollow;
 
   @override
   Widget build(BuildContext context) {
@@ -289,7 +323,14 @@ class SocialSavedPostCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: SavedAvatarRow(post: post, now: now),
+                child: SavedAvatarRow(
+                  post: post,
+                  now: now,
+                  showFollowButton:
+                      onToggleAuthorFollow != null &&
+                      post.authorLearnerId != viewerLearnerId,
+                  onToggleAuthorFollow: onToggleAuthorFollow,
+                ),
               ),
               IconButton(
                 key: Key('saved-remove-${post.id}'),

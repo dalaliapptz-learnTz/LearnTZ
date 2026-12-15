@@ -724,6 +724,28 @@ class SocialRepository {
     return {'is_following': false};
   }
 
+  /// Follows or unfollows a teacher as a learner (feed follow button on
+  /// teacher-authored posts). [sessionToken] authorizes an independent
+  /// learner session; parent-managed learners rely on their auth session.
+  Future<Map<String, dynamic>> toggleFollowLearnerTeacherTarget({
+    required String followerLearnerId,
+    required String targetTeacherUserId,
+    String? sessionToken,
+  }) async {
+    final response = await _guardedRpc(
+      'toggle_follow_learner_teacher_target',
+      params: {
+        'p_follower_learner_id': followerLearnerId,
+        'p_target_teacher_user_id': targetTeacherUserId,
+        'p_session_token': ?sessionToken,
+      },
+      action: 'follow_toggle',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'unfollowed', 'is_following': false};
+  }
+
   /// Blocks a learner to exclude their posts and comments.
   /// [sessionToken] authorizes an independent learner session.
   Future<bool> blockLearner({

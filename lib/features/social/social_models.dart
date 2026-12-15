@@ -571,6 +571,7 @@ class SocialPost {
     bool? viewerHasSaved,
     bool? viewerHasShared,
     String? viewerReactionType,
+    int? authorFollowersCount,
     bool? viewerIsFollowingAuthor,
   }) => SocialPost(
     id: id,
@@ -600,7 +601,7 @@ class SocialPost {
     authorKind: authorKind,
     authorIsVerified: authorIsVerified,
     authorIsDemo: authorIsDemo,
-    authorFollowersCount: authorFollowersCount,
+    authorFollowersCount: authorFollowersCount ?? this.authorFollowersCount,
     viewerReactionType: viewerReactionType ?? this.viewerReactionType,
     viewerIsFollowingAuthor:
         viewerIsFollowingAuthor ?? this.viewerIsFollowingAuthor,
