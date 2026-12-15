@@ -11,6 +11,11 @@ import 'teacher_models.dart';
 /// operation to the owner's own folder.
 const teacherVerificationBucket = 'teacher-verification-documents';
 
+/// Private bucket for Become a Teacher CV attachments (PDF only, 10 MB
+/// per object). Applicants have no teacher profile yet, so the
+/// verification bucket (whose policies require one) cannot be reused.
+const teacherCvBucket = 'teacher-cvs';
+
 /// Builds the storage path for one verification-evidence upload.
 ///
 /// The shape is fixed: `teachers/<uid>/<timestamp>-<sequence>-<name>`,
@@ -32,6 +37,23 @@ String buildTeacherVerificationEvidencePath({
       ? safeName.substring(0, maxNameLength)
       : safeName;
   return 'teachers/$userId/$prefix$clipped';
+}
+
+/// Builds the storage path for one teacher-access CV upload:
+/// `teachers/<uid>/<timestamp>-<sanitized-name>`, forcing a `.pdf`
+/// suffix (the bucket admits PDF only and the RPC re-checks the shape).
+String buildTeacherCvPath({
+  required String userId,
+  required String fileName,
+  required int timestampMillis,
+}) {
+  final base = buildTeacherVerificationEvidencePath(
+    userId: userId,
+    fileName: fileName,
+    timestampMillis: timestampMillis,
+    sequence: 0,
+  );
+  return base.toLowerCase().endsWith('.pdf') ? base : '$base.pdf';
 }
 
 /// One evidence file to upload before submitting a verification
@@ -333,6 +355,7 @@ class TeacherRepository {
     required String? qualificationSummary,
     required String? statement,
     required String? secondSubjectId,
+    required String? cvStoragePath,
   }) {
     return {
       'p_country_code': countryCode.toUpperCase(),
@@ -346,7 +369,48 @@ class TeacherRepository {
       'p_professional_title': _emptyToNull(professionalTitle),
       'p_qualification_summary': _emptyToNull(qualificationSummary),
       'p_statement': _emptyToNull(statement),
+      'p_cv_storage_path': _emptyToNull(cvStoragePath),
     };
+  }
+
+  /// Uploads one CV (PDF) to the applicant's own folder in the private
+  /// CV bucket and returns its storage path for
+  /// [submitTeacherAccessApplication] / [updateTeacherAccessApplication].
+  /// The server RPC re-validates ownership and `.pdf` shape.
+  Future<String> uploadTeacherCv({
+    required Uint8List bytes,
+    required String fileName,
+    DateTime? now,
+  }) async {
+    final userId = _currentUserId;
+    final path = buildTeacherCvPath(
+      userId: userId,
+      fileName: fileName,
+      timestampMillis: (now ?? DateTime.now()).millisecondsSinceEpoch,
+    );
+    await _client.storage
+        .from(teacherCvBucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: 'application/pdf',
+            upsert: false,
+          ),
+        );
+    return path;
+  }
+
+  /// Deletes CV objects (best-effort cleanup of orphaned uploads whose
+  /// submit/update RPC failed). Storage policies scope deletion to the
+  /// owner's own folder; failures never mask the original error.
+  Future<void> deleteTeacherCvs(List<String> paths) async {
+    if (paths.isEmpty) return;
+    try {
+      await _client.storage.from(teacherCvBucket).remove(paths);
+    } catch (_) {
+      // Best-effort cleanup only.
+    }
   }
 
   /// The signed-in user's latest teacher access application, or null when
@@ -375,6 +439,7 @@ class TeacherRepository {
     required String? gradeId,
     required String subjectId,
     String? secondSubjectId,
+    String? cvStoragePath,
     String? schoolId,
     String? professionalTitle,
     String? qualificationSummary,
@@ -394,6 +459,7 @@ class TeacherRepository {
         qualificationSummary: qualificationSummary,
         statement: statement,
         secondSubjectId: secondSubjectId,
+        cvStoragePath: cvStoragePath,
       ),
     );
     return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);
@@ -409,6 +475,7 @@ class TeacherRepository {
     required String? gradeId,
     required String subjectId,
     String? secondSubjectId,
+    String? cvStoragePath,
     String? schoolId,
     String? professionalTitle,
     String? qualificationSummary,
@@ -428,6 +495,7 @@ class TeacherRepository {
         qualificationSummary: qualificationSummary,
         statement: statement,
         secondSubjectId: secondSubjectId,
+        cvStoragePath: cvStoragePath,
       ),
     );
     return TeacherAccessApplication.fromJson(row as Map<String, dynamic>);

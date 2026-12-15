@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,8 +17,10 @@ import '../widgets/teacher_workspace_state_widgets.dart';
 
 /// "Become a Teacher" (Increment A1): self-service application for teacher
 /// access. The signed-in user picks an education scope (country → system →
-/// curriculum → level → optional grade → published subject, optional
-/// school) plus optional free text, and submits via the server RPCs.
+/// curriculum → level → level-wide subjects: one required plus one
+/// optional, optional school) plus an optional CV (PDF), and submits via
+/// the server RPCs. Subjects are always level-wide — there is no grade
+/// choice.
 ///
 /// Authority boundary: submitting NEVER creates a `teacher_profiles` row.
 /// Approval provisions one server-side via `provision_teacher_profile` as
@@ -33,38 +38,39 @@ class BecomeTeacherScreen extends ConsumerStatefulWidget {
 class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
-  final _qualificationController = TextEditingController();
-  final _statementController = TextEditingController();
 
   String? _countryCode;
   String? _educationSystemId;
   String? _curriculumId;
   String? _educationLevelId;
 
-  /// Null means level-wide (no specific grade). [_gradeTouched] separates
-  /// "not chosen yet" from an explicit level-wide choice once a level is
-  /// selected: until the user interacts, the grade field stays unset and
-  /// the subject scope uses the level-wide tuple only after explicit
-  /// choice (or when seeding an existing application).
-  String? _gradeId;
-  bool _gradeTouched = false;
-
   String? _subjectId;
 
-  /// Optional second level-wide subject (up to two). Only meaningful once
-  /// the grade decision is level-wide; cleared on any upstream change, a
-  /// specific-grade choice, or a stale-grade reset, and never allowed to
-  /// equal [_subjectId] (a conflict swaps the two, mirroring a primary
-  /// change that collides with the second).
+  /// Optional second level-wide subject (up to two). Cleared on any
+  /// upstream change and never allowed to equal [_subjectId] (a conflict
+  /// swaps the two, mirroring a primary change that collides with the
+  /// second).
   String? _secondSubjectId;
   String? _schoolId;
+
+  /// CV attachment picked in this session, not yet uploaded. On submit it
+  /// is uploaded first and its storage path sent to the RPC; a failed RPC
+  /// deletes the just-uploaded object.
+  ({Uint8List bytes, String fileName})? _pickedCv;
+
+  /// Existing CV path seeded from the stored application (null = none).
+  /// Shown (with remove) until the user picks a replacement or removes it.
+  String? _attachedCvPath;
+
+  /// Inline CV picker error (unsupported type / too large), if any.
+  String? _cvError;
 
   bool _isBusy = false;
 
   /// Required scope decisions the user has been told are missing (set on
   /// a blocked submit; each entry clears the moment its decision is
-  /// completed). Keys: country, system, curriculum, level, grade,
-  /// subject. School is optional and never appears here.
+  /// completed). Keys: country, system, curriculum, level, subject.
+  /// School and the CV are optional and never appear here.
   final Set<String> _scopeErrors = {};
 
   /// Application id the form was last seeded from; reseeding happens only
@@ -75,8 +81,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
   @override
   void dispose() {
     _titleController.dispose();
-    _qualificationController.dispose();
-    _statementController.dispose();
     super.dispose();
   }
 
@@ -94,15 +98,14 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     _educationSystemId = application.educationSystemId;
     _curriculumId = application.curriculumId;
     _educationLevelId = application.educationLevelId;
-    _gradeId = application.gradeId;
-    _gradeTouched = true;
     _scopeErrors.clear();
     _subjectId = application.subjectId;
     _secondSubjectId = application.secondSubjectId;
     _schoolId = application.schoolId;
     _titleController.text = application.professionalTitle ?? '';
-    _qualificationController.text = application.qualificationSummary ?? '';
-    _statementController.text = application.statement ?? '';
+    _attachedCvPath = application.cvStoragePath;
+    _pickedCv = null;
+    _cvError = null;
   }
 
   void _resetForm() {
@@ -110,15 +113,14 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     _educationSystemId = null;
     _curriculumId = null;
     _educationLevelId = null;
-    _gradeId = null;
-    _gradeTouched = false;
     _scopeErrors.clear();
     _subjectId = null;
     _secondSubjectId = null;
     _schoolId = null;
     _titleController.clear();
-    _qualificationController.clear();
-    _statementController.clear();
+    _pickedCv = null;
+    _attachedCvPath = null;
+    _cvError = null;
   }
 
   bool _isDecided(String field) => switch (field) {
@@ -126,9 +128,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     'system' => _educationSystemId != null,
     'curriculum' => _curriculumId != null,
     'level' => _educationLevelId != null,
-    // The grade *decision* (a specific grade OR explicit level-wide) is
-    // required once a level exists; untouched == undecided.
-    'grade' => _gradeTouched,
     'subject' => _subjectId != null,
     _ => false,
   };
@@ -138,7 +137,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     'system',
     'curriculum',
     'level',
-    'grade',
     'subject',
   ];
 
@@ -148,6 +146,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
       if (!_isDecided(f)) f,
   ];
 
+  /// Subjects are always level-wide (`gradeId` null) — no grade choice.
   ({
     String countryCode,
     String curriculumId,
@@ -160,12 +159,11 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
         _educationLevelId == null) {
       return null;
     }
-    if (!_gradeTouched) return null;
     return (
       countryCode: _countryCode!,
       curriculumId: _curriculumId!,
       educationLevelId: _educationLevelId!,
-      gradeId: _gradeId,
+      gradeId: null,
     );
   }
 
@@ -182,7 +180,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     'system' => l10n.teacherEducationSystemLabel,
     'curriculum' => l10n.teacherScopeCurriculumLabel,
     'level' => l10n.becomeTeacherDegreeLabel,
-    'grade' => l10n.teacherScopeGradeLabel,
     'subject' => l10n.teacherScopeSubjectLabel,
     _ => field,
   };
@@ -215,34 +212,50 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     try {
       final repository = ref.read(teacherRepositoryProvider);
       if (repository == null) throw StateError('not-configured');
-      if (isUpdate) {
-        await repository.updateTeacherAccessApplication(
-          countryCode: _countryCode!,
-          educationSystemId: _educationSystemId!,
-          curriculumId: _curriculumId!,
-          educationLevelId: _educationLevelId!,
-          gradeId: _gradeId,
-          subjectId: _subjectId!,
-          secondSubjectId: _secondSubjectId,
-          schoolId: _schoolId,
-          professionalTitle: _titleController.text,
-          qualificationSummary: _qualificationController.text,
-          statement: _statementController.text,
+      // A freshly picked CV is uploaded first; its path goes to the RPC.
+      // If the RPC rejects, the just-uploaded object is deleted so no
+      // orphan is left behind (mirrors verification evidence handling).
+      String? cvPath = _attachedCvPath;
+      final pickedCv = _pickedCv;
+      if (pickedCv != null) {
+        cvPath = await repository.uploadTeacherCv(
+          bytes: pickedCv.bytes,
+          fileName: pickedCv.fileName,
         );
-      } else {
-        await repository.submitTeacherAccessApplication(
-          countryCode: _countryCode!,
-          educationSystemId: _educationSystemId!,
-          curriculumId: _curriculumId!,
-          educationLevelId: _educationLevelId!,
-          gradeId: _gradeId,
-          subjectId: _subjectId!,
-          secondSubjectId: _secondSubjectId,
-          schoolId: _schoolId,
-          professionalTitle: _titleController.text,
-          qualificationSummary: _qualificationController.text,
-          statement: _statementController.text,
-        );
+      }
+      try {
+        if (isUpdate) {
+          await repository.updateTeacherAccessApplication(
+            countryCode: _countryCode!,
+            educationSystemId: _educationSystemId!,
+            curriculumId: _curriculumId!,
+            educationLevelId: _educationLevelId!,
+            gradeId: null,
+            subjectId: _subjectId!,
+            secondSubjectId: _secondSubjectId,
+            cvStoragePath: cvPath,
+            schoolId: _schoolId,
+            professionalTitle: _titleController.text,
+          );
+        } else {
+          await repository.submitTeacherAccessApplication(
+            countryCode: _countryCode!,
+            educationSystemId: _educationSystemId!,
+            curriculumId: _curriculumId!,
+            educationLevelId: _educationLevelId!,
+            gradeId: null,
+            subjectId: _subjectId!,
+            secondSubjectId: _secondSubjectId,
+            cvStoragePath: cvPath,
+            schoolId: _schoolId,
+            professionalTitle: _titleController.text,
+          );
+        }
+      } catch (_) {
+        if (pickedCv != null && cvPath != null) {
+          await repository.deleteTeacherCvs([cvPath]);
+        }
+        rethrow;
       }
       ref.invalidate(myTeacherAccessApplicationProvider);
       if (!mounted) return;
@@ -604,32 +617,10 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
     final systems = catalogue.systemsForCountry(_countryCode);
     final curricula = catalogue.curriculaForSystem(_educationSystemId);
     final levels = catalogue.levelsForCurriculum(_curriculumId);
-    final grades = catalogue.gradesForLevel(_educationLevelId);
     final schools = catalogue.schoolsForSystem(
       _countryCode,
       _educationSystemId,
     );
-    // A seeded grade that no longer exists in the catalogue (retired
-    // grade, stale catalogue) must neither crash the dropdown invariant
-    // (its assert fires during build, before any post-frame fix-up) nor
-    // count as decided: render the grade field unselected for this build
-    // and clear the stale decision post-frame.
-    final staleGrade =
-        _gradeTouched &&
-        _gradeId != null &&
-        _educationLevelId != null &&
-        !grades.any((g) => g.id == _gradeId);
-    if (staleGrade) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {
-          _gradeId = null;
-          _gradeTouched = false;
-          _subjectId = null;
-          _secondSubjectId = null;
-        });
-      });
-    }
     final subjectScope = _subjectScope;
 
     return AppCard(
@@ -667,8 +658,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                 _educationSystemId = null;
                 _curriculumId = null;
                 _educationLevelId = null;
-                _gradeId = null;
-                _gradeTouched = false;
                 _subjectId = null;
                 _secondSubjectId = null;
                 _schoolId = null;
@@ -693,8 +682,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                       _educationSystemId = v;
                       _curriculumId = null;
                       _educationLevelId = null;
-                      _gradeId = null;
-                      _gradeTouched = false;
                       _subjectId = null;
                       _secondSubjectId = null;
                       _schoolId = null;
@@ -718,8 +705,6 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                   : (v) => setState(() {
                       _curriculumId = v;
                       _educationLevelId = null;
-                      _gradeId = null;
-                      _gradeTouched = false;
                       _subjectId = null;
                       _secondSubjectId = null;
                       _scopeErrors.remove('curriculum');
@@ -739,36 +724,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                   ? null
                   : (v) => setState(() {
                       _educationLevelId = v;
-                      _gradeId = null;
-                      _gradeTouched = false;
                       _subjectId = null;
                       _secondSubjectId = null;
                       _scopeErrors.remove('level');
-                    }),
-            ),
-            _dropdown(
-              keyPrefix: 'grade',
-              label: l10n.teacherScopeGradeLabel,
-              value: staleGrade
-                  ? null
-                  : (_gradeTouched ? (_gradeId ?? '') : null),
-              items: [
-                ('', l10n.becomeTeacherLevelWideHint),
-                for (final g in grades) (g.id, g.name),
-              ],
-              seeded: null,
-              seededLabel: null,
-              errorText: _scopeErrors.contains('grade')
-                  ? l10n.becomeTeacherGradeRequiredMessage
-                  : null,
-              onChanged: _educationLevelId == null
-                  ? null
-                  : (v) => setState(() {
-                      _gradeTouched = true;
-                      _gradeId = (v == null || v.isEmpty) ? null : v;
-                      _subjectId = null;
-                      _secondSubjectId = null;
-                      _scopeErrors.remove('grade');
                     }),
             ),
             if (subjectScope != null)
@@ -814,29 +772,7 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
               ),
             ),
             const SizedBox(height: LearnTzSpacing.md),
-            AppTextField(
-              label: l10n.becomeTeacherQualificationLabel,
-              hint: l10n.becomeTeacherQualificationHint,
-              controller: _qualificationController,
-              validator: (v) => _validateLen(v, 2000),
-              helperText: l10n.teacherFieldLengthCounter(
-                _qualificationController.text.trim().length,
-                2000,
-              ),
-              maxLines: 4,
-            ),
-            const SizedBox(height: LearnTzSpacing.md),
-            AppTextField(
-              label: l10n.becomeTeacherStatementLabel,
-              hint: l10n.becomeTeacherStatementHint,
-              controller: _statementController,
-              validator: (v) => _validateLen(v, 1000),
-              helperText: l10n.teacherFieldLengthCounter(
-                _statementController.text.trim().length,
-                1000,
-              ),
-              maxLines: 3,
-            ),
+            _buildCvSection(l10n),
             const SizedBox(height: LearnTzSpacing.lg),
             AppButton(
               label: isUpdate
@@ -897,11 +833,9 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
             ),
           );
         }
-        // The second-subject picker only exists for the level-wide
-        // decision: the server requires both subjects to be level-wide and
-        // distinct, so a specific-grade scope shows just the one picker.
-        final showSecondSubject =
-            _gradeTouched && _gradeId == null && scope.gradeId == null;
+        // Subjects are always level-wide, so the optional second picker
+        // always exists (the server requires both subjects distinct).
+        const showSecondSubject = true;
         // Keep a seeded subject visible/selectable even if it no longer
         // appears in the published list (e.g. unpublished since): the
         // server re-validates on save; silently dropping it would lose
@@ -973,11 +907,8 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
                   ('', l10n.becomeTeacherSecondSubjectNone),
                   for (final s in subjects)
                     if (s.id != _subjectId) (s.id, s.name),
-                  if (secondSeededMissing &&
-                      secondSeededId != _subjectId) (
-                    secondSeededId,
-                    secondSeededId,
-                  ),
+                  if (secondSeededMissing && secondSeededId != _subjectId)
+                    (secondSeededId, secondSeededId),
                 ],
                 seeded: secondSeededMissing ? secondSeededId : null,
                 seededLabel: secondSeededMissing ? secondSeededId : null,
@@ -987,6 +918,113 @@ class _BecomeTeacherScreenState extends ConsumerState<BecomeTeacherScreen> {
         );
       },
     );
+  }
+
+  /// CV (PDF) attachment section: label + hint, the picked file's name (or
+  /// "No CV attached"), Attach/Remove actions and any inline picker error.
+  Widget _buildCvSection(AppLocalizations l10n) {
+    final picked = _pickedCv;
+    final attachedName = _attachedCvPath?.split('/').last;
+    final fileLabel = picked?.fileName ?? attachedName;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: LearnTzSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.becomeTeacherCvLabel,
+            style: LearnTzTypography.bodyRegular.copyWith(
+              color: LearnTzColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: LearnTzSpacing.xs),
+          Text(
+            l10n.becomeTeacherCvHint,
+            style: LearnTzTypography.bodySmall.copyWith(
+              color: LearnTzColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: LearnTzSpacing.sm),
+          Wrap(
+            spacing: LearnTzSpacing.sm,
+            runSpacing: LearnTzSpacing.xs,
+            children: [
+              AppButton(
+                label: l10n.becomeTeacherCvAttached,
+                icon: Icons.attach_file_outlined,
+                size: AppButtonSize.md,
+                variant: AppButtonVariant.outlined,
+                onPressed: _isBusy ? null : _pickCv,
+              ),
+              if (fileLabel != null ||
+                  picked != null ||
+                  _attachedCvPath != null)
+                AppButton(
+                  label: l10n.becomeTeacherCvRemove,
+                  icon: Icons.close_outlined,
+                  size: AppButtonSize.sm,
+                  variant: AppButtonVariant.ghost,
+                  onPressed: _isBusy
+                      ? null
+                      : () => setState(() {
+                          _pickedCv = null;
+                          _attachedCvPath = null;
+                          _cvError = null;
+                        }),
+                ),
+            ],
+          ),
+          const SizedBox(height: LearnTzSpacing.xs),
+          Text(
+            fileLabel ?? l10n.becomeTeacherCvNone,
+            style: LearnTzTypography.bodySmall.copyWith(
+              color: fileLabel == null
+                  ? LearnTzColors.textSecondary
+                  : LearnTzColors.textPrimary,
+            ),
+          ),
+          if (_cvError != null) ...[
+            const SizedBox(height: LearnTzSpacing.xs),
+            Text(
+              _cvError!,
+              style: LearnTzTypography.bodySmall.copyWith(
+                color: LearnTzColors.error,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickCv() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await openFiles(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'CV (PDF)',
+          extensions: ['pdf'],
+          mimeTypes: ['application/pdf'],
+        ),
+      ],
+    );
+    if (picked.isEmpty || !mounted) return;
+    final file = picked.first;
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setState(() => _cvError = l10n.becomeTeacherCvUnsupported);
+      return;
+    }
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > 10485760) {
+      setState(() => _cvError = l10n.becomeTeacherCvTooLarge);
+      return;
+    }
+    setState(() {
+      _pickedCv = (bytes: bytes, fileName: file.name);
+      _cvError = null;
+    });
   }
 
   /// One cascade dropdown with a visible label (≥48dp touch target via

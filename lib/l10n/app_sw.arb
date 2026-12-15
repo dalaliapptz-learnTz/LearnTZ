@@ -503,11 +503,22 @@
   "progressionNoJobs": "Hakuna kazi za maendeleo bado.",
   "@progressionNoJobs": {},
   "progressionJobAttempts": "Majaribio {attempt}/{max}",
-  "@progressionJobAttempts": {"placeholders": {"attempt": {}, "max": {}}},
+  "@progressionJobAttempts": {
+    "placeholders": {
+      "attempt": {},
+      "max": {}
+    }
+  },
   "progressionRunNowAction": "Endesha sasa",
   "@progressionRunNowAction": {},
   "progressionRunComplete": "Uendeshaji umekamilika: {progressed} wameendelea, {skipped} wamerukwa, {failed} wameshindwa.",
-  "@progressionRunComplete": {"placeholders": {"progressed": {}, "skipped": {}, "failed": {}}},
+  "@progressionRunComplete": {
+    "placeholders": {
+      "progressed": {},
+      "skipped": {},
+      "failed": {}
+    }
+  },
   "progressionExceptionRequestAction": "Omba mabadiliko",
   "@progressionExceptionRequestAction": {},
   "progressionExceptionFormTitle": "Omba mabadiliko ya maendeleo",
@@ -565,7 +576,11 @@
   "progressionNotificationRead": "Imesomwa",
   "@progressionNotificationRead": {},
   "progressionNotificationToYear": "Mwaka mpya wa masomo: {year}",
-  "@progressionNotificationToYear": {"placeholders": {"year": {}}},
+  "@progressionNotificationToYear": {
+    "placeholders": {
+      "year": {}
+    }
+  },
   "switchLearnerAction": "Badili mwanafunzi",
   "@switchLearnerAction": {},
   "learnerNameTooLong": "Jina lazima liwe na herufi zisizozidi 80.",
@@ -1235,7 +1250,9 @@
   "matchingPremisePrompt": "Chagua linalooana na {premise}",
   "@matchingPremisePrompt": {
     "placeholders": {
-      "premise": { "type": "String" }
+      "premise": {
+        "type": "String"
+      }
     }
   },
   "matchingSelectPlaceholder": "Chagua jibu",
@@ -1259,13 +1276,17 @@
   "yourAnswerLabel": "Jibu lako: {answer}",
   "@yourAnswerLabel": {
     "placeholders": {
-      "answer": { "type": "String" }
+      "answer": {
+        "type": "String"
+      }
     }
   },
   "correctAnswerLabel": "Jibu sahihi: {answer}",
   "@correctAnswerLabel": {
     "placeholders": {
-      "answer": { "type": "String" }
+      "answer": {
+        "type": "String"
+      }
     }
   },
   "explanationLabel": "Ufafanuzi",
@@ -1273,21 +1294,31 @@
   "assessmentPassedTitle": "Umefaulu Jaribio ({percent}%)",
   "@assessmentPassedTitle": {
     "placeholders": {
-      "percent": { "type": "int" }
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "assessmentTryAgainTitle": "Endelea Kujizoeza ({percent}%)",
   "@assessmentTryAgainTitle": {
     "placeholders": {
-      "percent": { "type": "int" }
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "assessmentScoreSummary": "{correct} kati ya {total} sahihi • Umahiri: {mastery}",
   "@assessmentScoreSummary": {
     "placeholders": {
-      "correct": { "type": "int" },
-      "total": { "type": "int" },
-      "mastery": { "type": "String" }
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "mastery": {
+        "type": "String"
+      }
     }
   },
   "recommendationsTitle": "Mapendekezo kwa Ajili Yako",
@@ -1421,7 +1452,9 @@
   "syncStatusPending": "Mabadiliko {count} ya nje ya mtandao yanasubiri kusawazishwa",
   "@syncStatusPending": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "syncNowAction": "Sawazisha Sasa",
@@ -1512,7 +1545,6 @@
   "@phoneNumberHelper": {},
   "phoneInvalidMessage": "Weka nambari sahihi ya simu ya mkononi.",
   "@phoneInvalidMessage": {},
-
   "learnerProfileStarsTitle": "Nyenyezi",
   "learnerProfileStarsTitlePlural": "Nyenyezi",
   "learnerProfileBadgesTitle": "Vibeti",
@@ -1614,9 +1646,15 @@
   "teacherOnboardingProgress": "Hatua {step} ya {total}: {stepName}",
   "@teacherOnboardingProgress": {
     "placeholders": {
-      "step": {"type": "int"},
-      "total": {"type": "int"},
-      "stepName": {"type": "String"}
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "stepName": {
+        "type": "String"
+      }
     }
   },
   "teacherOnboardingStepWelcome": "Karibu",
@@ -1632,14 +1670,20 @@
   "teacherLessonsUpdatedAt": "Imesasishwa {date}",
   "@teacherLessonsUpdatedAt": {
     "placeholders": {
-      "date": {"type": "String"}
+      "date": {
+        "type": "String"
+      }
     }
   },
   "teacherFieldLengthCounter": "{current} / {max}",
   "@teacherFieldLengthCounter": {
     "placeholders": {
-      "current": {"type": "int"},
-      "max": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "teacherReadOnlyLabel": "Inasomeka tu",
@@ -1665,13 +1709,17 @@
   "teacherMyLessonsSubjectLabel": "Somo: {subject}",
   "@teacherMyLessonsSubjectLabel": {
     "placeholders": {
-      "subject": {"type": "String"}
+      "subject": {
+        "type": "String"
+      }
     }
   },
   "teacherMyLessonsStatusLabel": "Hali: {status}",
   "@teacherMyLessonsStatusLabel": {
     "placeholders": {
-      "status": {"type": "String"}
+      "status": {
+        "type": "String"
+      }
     }
   },
   "teacherMyLessonsUpdatedUnknown": "Muda wa mwisho wa kusasisha haupatikani",
@@ -1693,8 +1741,12 @@
   "teacherDashboardProgressBody": "{drafts, plural, =0{Hakuna masomo ya rasimu bado} =1{Somo 1 la rasimu linaendelea} other{Masomo {drafts} ya rasimu yanaendelea}} · {revisions, plural, =0{hakuna masomo yanayohitaji marekebisho} =1{somo 1 linahitaji marekebisho} other{masomo {revisions} yanahitaji marekebisho}}",
   "@teacherDashboardProgressBody": {
     "placeholders": {
-      "drafts": {"type": "int"},
-      "revisions": {"type": "int"}
+      "drafts": {
+        "type": "int"
+      },
+      "revisions": {
+        "type": "int"
+      }
     }
   },
   "teacherDashboardNextStepTitle": "Cha kufanya kinachofuata",
@@ -1723,9 +1775,7 @@
   "teacherVerificationDocumentTooLargeMessage": "Kila nyaraka lazima iwe MB 10 au ndogo zaidi.",
   "teacherVerificationUnsupportedTypeMessage": "Nyaraka za PDF, PNG na JPG pekee ndizo zinazoungwa mkono.",
   "teacherVerificationSuspendedBody": "Akaunti yako imesitishwa, hivyo huwezi kuwasilisha ombi la uthibitisho kwa sasa. Ufikiaji wako ni wa kusoma tu — wasiliana na wafanyakazi wa elimu ikiwa unaamini hii ni kosa.",
-
   "learnerProfileNextLevel": "Kiwango cha baadaye",
-
   "adminVerificationTitle": "Uhakiki wa walimu",
   "@adminVerificationTitle": {},
   "adminVerificationSubtitle": "Kagua maombi ya uhakiki ya walimu katika wigo wako uliokubaliwa.",
@@ -1769,8 +1819,12 @@
   "adminVerificationPageLabel": "Ukurasa {page} kati ya {total}",
   "@adminVerificationPageLabel": {
     "placeholders": {
-      "page": {"type": "int"},
-      "total": {"type": "int"}
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "adminVerificationUnauthorisedTitle": "Ukaguzi wa uhakiki haupatikani kwa jukumu lako",
@@ -1852,15 +1906,16 @@
   "adminVerificationDocumentsCount": "nyaraka {count}",
   "@adminVerificationDocumentsCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-
   "becomeTeacherTitle": "Kuwa Mwalimu",
   "becomeTeacherBody": "Omba ufikiaji wa mwalimu ukiweka eneo lako la elimu. Msimamizi wa elimu aliyeidhinishwa hukagua ombi lako — kuidhinishwa kunakupa ufikiaji wa mwalimu wa kukamilisha (bado utahitaji kuwasilisha nyaraka za uthibitisho kabla ya kuandaa masomo). Ombi ulilowasilisha lenyewe halikufanyi kuwa mwalimu.",
   "becomeTeacherApplyAction": "Omba kuwa mwalimu",
   "becomeTeacherApplyTitle": "Omba ufikiaji wa mwalimu",
-  "becomeTeacherApplyIntro": "Chagua eneo la elimu unalofundisha. Kwa ngazi nzima unaweza kuchagua hadi masomo mawili. Seva huthibitisha kila chaguo unapowasilisha.",
+  "becomeTeacherApplyIntro": "Chagua wigo wako wa elimu na hadi masomo mawili. Unaweza pia kuambatishwa wasifu wako (PDF) kwa mkaguzi.",
   "becomeTeacherSchoolNone": "Hakuna shule (acha bila kuchaguliwa)",
   "becomeTeacherProfessionalTitleLabel": "Cheo cha kitaaluma",
   "becomeTeacherProfessionalTitleHint": "km. Mwalimu wa Hisabati",
@@ -1905,7 +1960,9 @@
   "becomeTeacherScopeIncompleteMessage": "Tafadhali chagua {field}.",
   "@becomeTeacherScopeIncompleteMessage": {
     "placeholders": {
-      "field": {"type": "String"}
+      "field": {
+        "type": "String"
+      }
     }
   },
   "becomeTeacherCountryRequiredMessage": "Nchi inahitajika.",
@@ -1916,15 +1973,18 @@
   "becomeTeacherSubjectRequiredMessage": "Somo linahitajika.",
   "@becomeTeacherStatusReturnedBody": {
     "placeholders": {
-      "reason": {"type": "String"}
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "@becomeTeacherStatusRejectedBody": {
     "placeholders": {
-      "reason": {"type": "String"}
+      "reason": {
+        "type": "String"
+      }
     }
   },
-
   "teacherSocialTitle": "Jamii ya walimu",
   "teacherSocialOpenAction": "Fungua jamii ya walimu",
   "teacherSocialNewPostAction": "Chapisho jipya",
@@ -1939,7 +1999,9 @@
   "teacherSocialPointsLabel": "pointi {points}",
   "@teacherSocialPointsLabel": {
     "placeholders": {
-      "points": {"type": "int"}
+      "points": {
+        "type": "int"
+      }
     }
   },
   "teacherSocialPostingRestrictedBody": "Kuchapisha kumepigwa marufuku kwenye akaunti yako. Bado unaweza kusoma mlipisho wa jamii.",
@@ -1957,5 +2019,12 @@
   "teacherSocialBlockConfirm": "Zuwa",
   "teacherSocialCancel": "Ghairi",
   "teacherSocialBlocked": "Umezuiwa. Chapisho zake zimefichwa kwenye fidi yako.",
-  "teacherSocialPostCreatedWithPoints": "Chapisho limechangia kwa jamii! (+10 pts)"
+  "teacherSocialPostCreatedWithPoints": "Chapisho limechangia kwa jamii! (+10 pts)",
+  "becomeTeacherCvLabel": "Wasifu (PDF, hiari)",
+  "becomeTeacherCvHint": "Ambatisha wasifu wako kama PDF (MB 10 kiwango cha juu)",
+  "becomeTeacherCvNone": "Hakuna wasifu ulioambatishwa",
+  "becomeTeacherCvRemove": "Ondoa wasifu",
+  "becomeTeacherCvUnsupported": "Faili za PDF pekee ndizo zinazoruhusiwa",
+  "becomeTeacherCvTooLarge": "Wasifu lazima uwe MB 10 au chini",
+  "becomeTeacherCvAttached": "Wasifu umeambatishwa"
 }

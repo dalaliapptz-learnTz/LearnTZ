@@ -503,11 +503,22 @@
   "progressionNoJobs": "No progression jobs yet.",
   "@progressionNoJobs": {},
   "progressionJobAttempts": "Attempts {attempt}/{max}",
-  "@progressionJobAttempts": {"placeholders": {"attempt": {}, "max": {}}},
+  "@progressionJobAttempts": {
+    "placeholders": {
+      "attempt": {},
+      "max": {}
+    }
+  },
   "progressionRunNowAction": "Run now",
   "@progressionRunNowAction": {},
   "progressionRunComplete": "Run complete: {progressed} progressed, {skipped} skipped, {failed} failed.",
-  "@progressionRunComplete": {"placeholders": {"progressed": {}, "skipped": {}, "failed": {}}},
+  "@progressionRunComplete": {
+    "placeholders": {
+      "progressed": {},
+      "skipped": {},
+      "failed": {}
+    }
+  },
   "progressionExceptionRequestAction": "Request a change",
   "@progressionExceptionRequestAction": {},
   "progressionExceptionFormTitle": "Request a progression change",
@@ -565,7 +576,11 @@
   "progressionNotificationRead": "Read",
   "@progressionNotificationRead": {},
   "progressionNotificationToYear": "New academic year: {year}",
-  "@progressionNotificationToYear": {"placeholders": {"year": {}}},
+  "@progressionNotificationToYear": {
+    "placeholders": {
+      "year": {}
+    }
+  },
   "switchLearnerAction": "Switch learner",
   "@switchLearnerAction": {},
   "learnerNameTooLong": "Name must be 80 characters or fewer.",
@@ -1235,7 +1250,9 @@
   "matchingPremisePrompt": "Match for {premise}",
   "@matchingPremisePrompt": {
     "placeholders": {
-      "premise": { "type": "String" }
+      "premise": {
+        "type": "String"
+      }
     }
   },
   "matchingSelectPlaceholder": "Choose match",
@@ -1259,13 +1276,17 @@
   "yourAnswerLabel": "Your answer: {answer}",
   "@yourAnswerLabel": {
     "placeholders": {
-      "answer": { "type": "String" }
+      "answer": {
+        "type": "String"
+      }
     }
   },
   "correctAnswerLabel": "Correct answer: {answer}",
   "@correctAnswerLabel": {
     "placeholders": {
-      "answer": { "type": "String" }
+      "answer": {
+        "type": "String"
+      }
     }
   },
   "explanationLabel": "Explanation",
@@ -1273,21 +1294,31 @@
   "assessmentPassedTitle": "Assessment Passed ({percent}%)",
   "@assessmentPassedTitle": {
     "placeholders": {
-      "percent": { "type": "int" }
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "assessmentTryAgainTitle": "Keep Practicing ({percent}%)",
   "@assessmentTryAgainTitle": {
     "placeholders": {
-      "percent": { "type": "int" }
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "assessmentScoreSummary": "{correct} of {total} correct • Mastery: {mastery}",
   "@assessmentScoreSummary": {
     "placeholders": {
-      "correct": { "type": "int" },
-      "total": { "type": "int" },
-      "mastery": { "type": "String" }
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "mastery": {
+        "type": "String"
+      }
     }
   },
   "recommendationsTitle": "Recommended for You",
@@ -1421,7 +1452,9 @@
   "syncStatusPending": "{count} offline changes pending",
   "@syncStatusPending": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "syncNowAction": "Sync Now",
@@ -1512,7 +1545,6 @@
   "@phoneNumberHelper": {},
   "phoneInvalidMessage": "Enter a valid mobile phone number.",
   "@phoneInvalidMessage": {},
-
   "learnerProfileStarsTitle": "Stars",
   "learnerProfileStarsTitlePlural": "Stars",
   "learnerProfileBadgesTitle": "Badges",
@@ -1614,9 +1646,15 @@
   "teacherOnboardingProgress": "Step {step} of {total}: {stepName}",
   "@teacherOnboardingProgress": {
     "placeholders": {
-      "step": {"type": "int"},
-      "total": {"type": "int"},
-      "stepName": {"type": "String"}
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "stepName": {
+        "type": "String"
+      }
     }
   },
   "teacherOnboardingStepWelcome": "Welcome",
@@ -1632,14 +1670,20 @@
   "teacherLessonsUpdatedAt": "Updated {date}",
   "@teacherLessonsUpdatedAt": {
     "placeholders": {
-      "date": {"type": "String"}
+      "date": {
+        "type": "String"
+      }
     }
   },
   "teacherFieldLengthCounter": "{current} / {max}",
   "@teacherFieldLengthCounter": {
     "placeholders": {
-      "current": {"type": "int"},
-      "max": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "teacherReadOnlyLabel": "Read-only",
@@ -1665,13 +1709,17 @@
   "teacherMyLessonsSubjectLabel": "Subject: {subject}",
   "@teacherMyLessonsSubjectLabel": {
     "placeholders": {
-      "subject": {"type": "String"}
+      "subject": {
+        "type": "String"
+      }
     }
   },
   "teacherMyLessonsStatusLabel": "Status: {status}",
   "@teacherMyLessonsStatusLabel": {
     "placeholders": {
-      "status": {"type": "String"}
+      "status": {
+        "type": "String"
+      }
     }
   },
   "teacherMyLessonsUpdatedUnknown": "Last update unavailable",
@@ -1693,8 +1741,12 @@
   "teacherDashboardProgressBody": "{drafts, plural, =0{No draft lessons yet} =1{1 draft lesson in progress} other{{drafts} draft lessons in progress}} · {revisions, plural, =0{no lessons need revision} =1{1 lesson needs revision} other{{revisions} lessons need revision}}",
   "@teacherDashboardProgressBody": {
     "placeholders": {
-      "drafts": {"type": "int"},
-      "revisions": {"type": "int"}
+      "drafts": {
+        "type": "int"
+      },
+      "revisions": {
+        "type": "int"
+      }
     }
   },
   "teacherDashboardNextStepTitle": "What to do next",
@@ -1723,9 +1775,7 @@
   "teacherVerificationDocumentTooLargeMessage": "Each document must be 10 MB or smaller.",
   "teacherVerificationUnsupportedTypeMessage": "Only PDF, PNG and JPG documents are supported.",
   "teacherVerificationSuspendedBody": "Your account is suspended, so you cannot submit a verification application right now. Your access is read-only — contact education staff if you believe this is an error.",
-
   "learnerProfileNextLevel": "Next level",
-
   "adminVerificationTitle": "Teacher verification",
   "@adminVerificationTitle": {},
   "adminVerificationSubtitle": "Review verification applications for teachers in your authorized scope.",
@@ -1769,8 +1819,12 @@
   "adminVerificationPageLabel": "Page {page} of {total}",
   "@adminVerificationPageLabel": {
     "placeholders": {
-      "page": {"type": "int"},
-      "total": {"type": "int"}
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "adminVerificationUnauthorisedTitle": "Verification review is not available for your role",
@@ -1852,15 +1906,16 @@
   "adminVerificationDocumentsCount": "{count} document(s)",
   "@adminVerificationDocumentsCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-
   "becomeTeacherTitle": "Become a Teacher",
   "becomeTeacherBody": "Apply for teacher access with your education scope. An authorised education administrator reviews your application — approval gives you teacher access to complete (you will still need to submit verification documents before you can author lessons). A submitted application does not by itself make you a teacher.",
   "becomeTeacherApplyAction": "Apply to become a teacher",
   "becomeTeacherApplyTitle": "Apply for teacher access",
-  "becomeTeacherApplyIntro": "Choose the education scope you teach in. For a level-wide scope you may select up to two subjects. The server validates every selection when you submit.",
+  "becomeTeacherApplyIntro": "Choose your education scope and up to two subjects. You can also attach your CV (PDF) for the reviewer.",
   "becomeTeacherSchoolNone": "No school (leave unselected)",
   "becomeTeacherProfessionalTitleLabel": "Professional title",
   "becomeTeacherProfessionalTitleHint": "e.g. Mathematics Teacher",
@@ -1905,7 +1960,9 @@
   "becomeTeacherScopeIncompleteMessage": "Please select {field}.",
   "@becomeTeacherScopeIncompleteMessage": {
     "placeholders": {
-      "field": {"type": "String"}
+      "field": {
+        "type": "String"
+      }
     }
   },
   "becomeTeacherCountryRequiredMessage": "Country is required.",
@@ -1916,15 +1973,18 @@
   "becomeTeacherSubjectRequiredMessage": "Subject is required.",
   "@becomeTeacherStatusReturnedBody": {
     "placeholders": {
-      "reason": {"type": "String"}
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "@becomeTeacherStatusRejectedBody": {
     "placeholders": {
-      "reason": {"type": "String"}
+      "reason": {
+        "type": "String"
+      }
     }
   },
-
   "teacherSocialTitle": "Teacher community",
   "teacherSocialOpenAction": "Open teacher community",
   "teacherSocialNewPostAction": "New post",
@@ -1939,7 +1999,9 @@
   "teacherSocialPointsLabel": "{points} points",
   "@teacherSocialPointsLabel": {
     "placeholders": {
-      "points": {"type": "int"}
+      "points": {
+        "type": "int"
+      }
     }
   },
   "teacherSocialPostingRestrictedBody": "Posting is restricted for your account. You can still read the community feed.",
@@ -1957,5 +2019,12 @@
   "teacherSocialBlockConfirm": "Block",
   "teacherSocialCancel": "Cancel",
   "teacherSocialBlocked": "Blocked. Their posts are hidden from your feed.",
-  "teacherSocialPostCreatedWithPoints": "Post shared with the community! (+10 pts)"
+  "teacherSocialPostCreatedWithPoints": "Post shared with the community! (+10 pts)",
+  "becomeTeacherCvLabel": "CV (PDF, optional)",
+  "becomeTeacherCvHint": "Attach your CV as a PDF (max 10 MB)",
+  "becomeTeacherCvNone": "No CV attached",
+  "becomeTeacherCvRemove": "Remove CV",
+  "becomeTeacherCvUnsupported": "Only PDF files are supported",
+  "becomeTeacherCvTooLarge": "CV must be 10 MB or smaller",
+  "becomeTeacherCvAttached": "CV attached"
 }

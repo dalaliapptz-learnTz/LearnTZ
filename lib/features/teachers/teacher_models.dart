@@ -362,6 +362,7 @@ class TeacherAccessApplication {
     this.professionalTitle,
     this.qualificationSummary,
     this.statement,
+    this.cvStoragePath,
     this.reviewedBy,
     this.reviewReason,
     this.reviewedAt,
@@ -379,6 +380,11 @@ class TeacherAccessApplication {
   final String? professionalTitle;
   final String? qualificationSummary;
   final String? statement;
+
+  /// Storage path of the attached CV (PDF) in the private `teacher-cvs`
+  /// bucket, or null when the applicant attached none. Path only — the
+  /// reviewer-facing signed URL is minted server-side/at review time.
+  final String? cvStoragePath;
   final TeacherAccessApplicationStatus status;
   final String? reviewedBy;
   final String? reviewReason;
@@ -400,6 +406,7 @@ class TeacherAccessApplication {
       professionalTitle: json['professional_title'] as String?,
       qualificationSummary: json['qualification_summary'] as String?,
       statement: json['statement'] as String?,
+      cvStoragePath: json['cv_storage_path'] as String?,
       status: TeacherAccessApplicationStatus.fromString(
         json['status'] as String?,
       ),
