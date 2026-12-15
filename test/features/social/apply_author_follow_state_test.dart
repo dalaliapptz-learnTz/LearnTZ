@@ -72,12 +72,10 @@ SocialPost _post(
 
 SocialFeedArgs _args() => (
   viewerId: 'viewer-1',
-  scope: 'for_you',
-  postType: null,
+  surface: SocialDiscoverySurface.trendingPosts,
   subjectId: null,
   communityId: null,
   sessionToken: null,
-  authorKind: null,
   includeDemo: true,
 );
 

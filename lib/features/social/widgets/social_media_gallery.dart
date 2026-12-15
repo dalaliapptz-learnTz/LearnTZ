@@ -24,12 +24,18 @@ class SocialMediaGallery extends ConsumerStatefulWidget {
   /// of the learner session/parent path. [viewerLearnerId] is then unused.
   final bool isTeacherViewer;
 
+  /// Shorts mode: videos fill the available box (cover) instead of keeping
+  /// their natural aspect ratio, so a vertical short covers a full-screen
+  /// page. Only meaningful for single-video galleries.
+  final bool fillCover;
+
   const SocialMediaGallery({
     super.key,
     required this.media,
     required this.viewerLearnerId,
     this.sessionToken,
     this.isTeacherViewer = false,
+    this.fillCover = false,
   });
 
   @override
@@ -83,6 +89,7 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
             ? null
             : _signedUrl(items.single.thumbnailStoragePath!),
         autoplay: true,
+        fillCover: widget.fillCover,
         onRetry: () => _retry(items.single.storagePath),
         onOpenViewer: () => _openViewer(0),
       );
@@ -173,6 +180,10 @@ class _GalleryTile extends ConsumerStatefulWidget {
   /// Muted-playback request for videos. True for single-item posts and
   /// the full-screen viewer; for carousels only the current page.
   final bool autoplay;
+
+  /// Shorts mode: the video tile fills the available box (cover) instead
+  /// of hugging its natural aspect ratio.
+  final bool fillCover;
   final VoidCallback onRetry;
   final VoidCallback onOpenViewer;
 
@@ -184,6 +195,7 @@ class _GalleryTile extends ConsumerStatefulWidget {
     required this.signedUrl,
     this.thumbnailSignedUrl,
     this.autoplay = false,
+    this.fillCover = false,
     required this.onRetry,
     required this.onOpenViewer,
   });
@@ -292,11 +304,19 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
     );
   }
 
+  /// Video tile frame: natural aspect-ratio box, or — in Shorts cover
+  /// mode — the full available box (the player/poster cover-crops).
+  Widget _videoFrame(Widget child) {
+    if (widget.fillCover) {
+      return SizedBox.expand(child: child);
+    }
+    return AspectRatio(aspectRatio: _aspectRatio, child: child);
+  }
+
   Widget _videoTile(String url) {
     if (!_playing && !widget.autoplay) {
-      return AspectRatio(
-        aspectRatio: _aspectRatio,
-        child: GestureDetector(
+      return _videoFrame(
+        GestureDetector(
           onTap: () => setState(() => _playing = true),
           child: Stack(
             fit: StackFit.expand,
@@ -354,14 +374,17 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
         ),
       );
     }
-    return _InlineVideoPlayer(
-      key: ValueKey('video-${widget.media.storagePath}'),
-      url: url,
-      aspectRatio: _aspectRatio,
-      autoplay: widget.autoplay,
-      backdrop: _VideoPoster(
-        thumbnailSignedUrl: widget.thumbnailSignedUrl,
-        videoUrl: url,
+    return _videoFrame(
+      _InlineVideoPlayer(
+        key: ValueKey('video-${widget.media.storagePath}'),
+        url: url,
+        aspectRatio: _aspectRatio,
+        autoplay: widget.autoplay,
+        fillCover: widget.fillCover,
+        backdrop: _VideoPoster(
+          thumbnailSignedUrl: widget.thumbnailSignedUrl,
+          videoUrl: url,
+        ),
       ),
     );
   }
@@ -486,6 +509,10 @@ class _InlineVideoPlayer extends StatefulWidget {
   /// Start (and keep) playing muted as soon as the stream initializes.
   final bool autoplay;
 
+  /// Shorts mode: the video surface cover-crops to the available box
+  /// instead of letterboxing at its natural aspect ratio.
+  final bool fillCover;
+
   /// Shown behind the player while the stream initializes, so the tile
   /// never flashes black when autoplay is on.
   final Widget? backdrop;
@@ -495,6 +522,7 @@ class _InlineVideoPlayer extends StatefulWidget {
     required this.url,
     required this.aspectRatio,
     this.autoplay = false,
+    this.fillCover = false,
     this.backdrop,
   });
 
@@ -575,13 +603,37 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
     super.dispose();
   }
 
+  /// Player frame: natural aspect-ratio box, or the full available box in
+  /// Shorts cover mode (the video surface then cover-crops inside it).
+  Widget _frame({double? aspectRatio, required Widget child}) {
+    if (widget.fillCover) return SizedBox.expand(child: child);
+    return AspectRatio(
+      aspectRatio: aspectRatio ?? widget.aspectRatio,
+      child: child,
+    );
+  }
+
+  Widget _videoSurface(
+    VideoPlayerController controller,
+    VideoPlayerValue value,
+  ) {
+    if (!widget.fillCover) return VideoPlayer(controller);
+    return FittedBox(
+      fit: BoxFit.cover,
+      child: SizedBox(
+        width: value.size.width,
+        height: value.size.height,
+        child: VideoPlayer(controller),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller == null) {
       final backdrop = widget.backdrop;
-      return AspectRatio(
-        aspectRatio: widget.aspectRatio,
+      return _frame(
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -595,8 +647,7 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
       valueListenable: controller,
       builder: (context, value, _) {
         if (value.hasError) {
-          return AspectRatio(
-            aspectRatio: widget.aspectRatio,
+          return _frame(
             child: Container(
               color: Colors.black,
               child: Column(
@@ -632,8 +683,7 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
         }
         if (!value.isInitialized) {
           final backdrop = widget.backdrop;
-          return AspectRatio(
-            aspectRatio: widget.aspectRatio,
+          return _frame(
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -661,14 +711,17 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
           }
         }
 
-        return AspectRatio(
+        return _frame(
           aspectRatio: value.aspectRatio > 0
               ? value.aspectRatio
               : widget.aspectRatio,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              GestureDetector(onTap: toggle, child: VideoPlayer(controller)),
+              GestureDetector(
+                onTap: toggle,
+                child: _videoSurface(controller, value),
+              ),
               if (!value.isPlaying)
                 Center(
                   child: Icon(

@@ -160,10 +160,17 @@ class SocialRepository {
     throw StateError('Invalid response when fetching social feed: $response');
   }
 
-  /// Phase 3 cursor feed: scope ∈ for_you|following|community|school|country|trending.
+  /// Phase 3 cursor feed, discovery surfaces since 20261231000007:
+  /// scope ∈ trending_posts|shorts|community|recent (legacy values
+  /// for_you/trending map to trending_posts server-side). [postType] and
+  /// [authorKind] are accepted for signature compatibility with the
+  /// canonical RPC but are IGNORED by the server — discovery has no
+  /// post-type or author-kind filters. [cursor] carries the ranked
+  /// `(score, created_at, id)` keyset for ranked scopes; a null score is
+  /// omitted and derived server-side from the cursor row.
   Future<SocialFeedPage> getSocialFeedPage({
     required String viewerLearnerId,
-    String scope = 'for_you',
+    String scope = 'trending_posts',
     String? postType,
     String? subjectId,
     String? communityId,
@@ -187,6 +194,7 @@ class SocialRepository {
         'p_session_token': ?sessionToken,
         'p_author_kind': ?authorKind,
         'p_include_demo': includeDemo,
+        'p_cursor_score': ?cursor?.score,
       },
     );
     if (response is Map<String, dynamic>) {

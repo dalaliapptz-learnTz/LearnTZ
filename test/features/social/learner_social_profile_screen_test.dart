@@ -207,23 +207,19 @@ void main() {
             // Phase 3: feed screen reads the cursor notifier provider.
             socialFeedV2Provider((
               viewerId: 'learner-1',
-              scope: 'for_you',
-              postType: null,
+              surface: SocialDiscoverySurface.trendingPosts,
               subjectId: null,
               communityId: null,
               sessionToken: 'valid-session',
-              authorKind: null,
               includeDemo: AppEnvironment.includeDemoInFeed,
             )).overrideWith(
               () => _StaticFeedNotifier(
                 (
                   viewerId: 'learner-1',
-                  scope: 'for_you',
-                  postType: null,
+                  surface: SocialDiscoverySurface.trendingPosts,
                   subjectId: null,
                   communityId: null,
                   sessionToken: 'valid-session',
-                  authorKind: null,
                   includeDemo: AppEnvironment.includeDemoInFeed,
                 ),
                 [post],

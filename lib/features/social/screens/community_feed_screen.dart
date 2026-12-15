@@ -19,6 +19,7 @@ import '../video_thumbnail_extractor.dart';
 import '../widgets/social_comments_sheet.dart';
 import '../widgets/social_feed_layout.dart';
 import '../widgets/social_media_gallery.dart';
+import '../widgets/social_shorts_feed.dart';
 import '../widgets/social_post_widgets.dart';
 import '../widgets/social_sheet_chrome.dart';
 import 'moderation_report_dialog.dart';
@@ -34,33 +35,16 @@ class CommunityFeedScreen extends ConsumerStatefulWidget {
 }
 
 class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
-  String? _selectedPostType;
-  String? _selectedSubjectId;
-  String _selectedScope = 'for_you';
-  String? _selectedAuthorKind;
+  /// Discovery tab: 0 = Trending posts, 1 = Shorts. Only meaningful for
+  /// the global feed; a community-specific page (communityId != null)
+  /// always shows that community's posts and never reaches the tabs.
+  int _selectedTab = 0;
   final _scrollController = ScrollController();
-
-  static const _scopes = [
-    ('for_you', 'For You'),
-    ('following', 'Following'),
-    ('trending', 'Trending'),
-    ('community', 'My Communities'),
-    ('school', 'School'),
-    ('country', 'Country'),
-  ];
-
-  static const _authorKinds = [
-    (null, 'All'),
-    ('learner', 'Learners'),
-    ('parent', 'Parents'),
-    ('teacher', 'Teachers'),
-  ];
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    if (widget.communityId != null) _selectedScope = 'community';
   }
 
   @override
@@ -77,14 +61,18 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
     }
   }
 
+  /// Args for the visible surface: a community page always reads its own
+  /// community scope; the global feed reads the selected discovery tab.
   SocialFeedArgs _argsFor(SocialLearnerIdentity identity) => (
     viewerId: identity.learnerId,
-    scope: widget.communityId != null ? 'community' : _selectedScope,
-    postType: _selectedPostType,
-    subjectId: _selectedSubjectId,
+    surface: widget.communityId != null
+        ? SocialDiscoverySurface.community
+        : _selectedTab == 1
+        ? SocialDiscoverySurface.shorts
+        : SocialDiscoverySurface.trendingPosts,
+    subjectId: null,
     communityId: widget.communityId,
     sessionToken: identity.sessionToken,
-    authorKind: _selectedAuthorKind,
     includeDemo: AppEnvironment.includeDemoInFeed,
   );
 
@@ -97,16 +85,6 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
   void _refreshFeed(SocialLearnerIdentity identity) {
     ref.read(socialFeedV2Provider(_argsFor(identity)).notifier).refresh();
   }
-
-  static const _filterTypes = [
-    (null, 'All'),
-    ('question', 'Questions ❓'),
-    ('concept_explanation', 'Explanations 💡'),
-    ('study_tip', 'Study Tips 🎯'),
-    ('revision_notes', 'Notes 📝'),
-    ('discovery', 'Discoveries 🔬'),
-    ('resource_share', 'Resources 📚'),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -170,77 +148,28 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                 ],
               ),
             ),
-          // Scope Chips (Phase 3 server-side sections)
-          if (widget.communityId == null)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Row(
-                children: _scopes.map((entry) {
-                  final isSelected = _selectedScope == entry.$1;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(entry.$2),
-                      selected: isSelected,
-                      onSelected: (selected) {
-                        if (!selected) return;
-                        setState(() => _selectedScope = entry.$1);
-                      },
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          // Audience chips: filter by author kind (all / learners / parents / teachers)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              children: _authorKinds.map((entry) {
-                final isSelected = _selectedAuthorKind == entry.$1;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(entry.$2),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedAuthorKind = selected ? entry.$1 : null;
-                      });
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          // Filter Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: _filterTypes.map((entry) {
-                final isSelected = _selectedPostType == entry.$1;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(entry.$2),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedPostType = selected ? entry.$1 : null;
-                      });
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
+          // Discovery tabs (20261231000007): Trending posts + Shorts replace
+          // every filter row. Hidden on a community-specific page, which
+          // shows only that community's posts.
+          if (widget.communityId == null) _DiscoveryTabs(
+            selectedIndex: _selectedTab,
+            onSelect: (index) {
+              if (index == _selectedTab) return;
+              setState(() => _selectedTab = index);
+            },
           ),
           const Divider(height: 1),
 
-          // Posts Feed List
+          // Posts Feed List (Trending / community) or Shorts pager.
           Expanded(
-            child: feedAsync.when(
+            child: widget.communityId == null && _selectedTab == 1
+                ? SocialShortsFeed(
+                    key: const Key('shorts-feed'),
+                    args: feedArgs,
+                    viewerLearnerId: activeLearner.learnerId,
+                    sessionToken: activeLearner.sessionToken,
+                  )
+                : feedAsync.when(
               // Skeleton cards while the first page loads (web-safe; cached
               // pages render instantly via the provider cache path).
               loading: () => ListView.separated(
@@ -290,7 +219,9 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'No educational posts in this category yet.',
+                            widget.communityId != null
+                                ? 'No educational posts in this community yet.'
+                                : 'Nothing is trending in the last 7 days yet.',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 8),
@@ -383,6 +314,91 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
           }
         },
       ),
+    );
+  }
+}
+
+/// Facebook-style two-tab discovery header: Trending posts (last 7 days,
+/// ranked by engagement) and Shorts (short videos, ≤60s). Replaced the
+/// scope/author-kind/post-type filter rows entirely — there are no
+/// client-side filters on the Educational Community Feed anymore.
+class _DiscoveryTabs extends StatelessWidget {
+  const _DiscoveryTabs({required this.selectedIndex, required this.onSelect});
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selectedColor = theme.colorScheme.primary;
+    Widget segment({
+      required int index,
+      required Key key,
+      required IconData icon,
+      required String label,
+    }) {
+      final selected = selectedIndex == index;
+      return Expanded(
+        child: InkWell(
+          key: key,
+          onTap: () => onSelect(index),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? selectedColor : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected
+                      ? selectedColor
+                      : Colors.grey.shade600,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                      color: selected
+                          ? selectedColor
+                          : Colors.grey.shade700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        segment(
+          index: 0,
+          key: const Key('discovery-tab-trending'),
+          icon: Icons.trending_up,
+          label: 'Trending posts',
+        ),
+        segment(
+          index: 1,
+          key: const Key('discovery-tab-shorts'),
+          icon: Icons.play_circle_outline,
+          label: 'Shorts',
+        ),
+      ],
     );
   }
 }
@@ -613,6 +629,11 @@ class _PostCard extends ConsumerWidget {
 
                 TextButton.icon(
                   onPressed: () => _showCommentsSheet(context, ref),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(36, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   icon: const Icon(Icons.chat_bubble_outline, size: 18),
                   label: Text('${post.commentsCount}'),
                 ),
@@ -622,6 +643,8 @@ class _PostCard extends ConsumerWidget {
                 if (!isReadOnly) ...[
                   IconButton(
                     tooltip: 'Share with classmates',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                     icon: Icon(
                       post.viewerHasShared ? Icons.share : Icons.share_outlined,
                       color: post.viewerHasShared ? theme.primaryColor : null,
@@ -643,6 +666,8 @@ class _PostCard extends ConsumerWidget {
                   ),
                   IconButton(
                     tooltip: 'Save for revision',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                     icon: Icon(
                       post.viewerHasSaved
                           ? Icons.bookmark
@@ -768,65 +793,18 @@ class _PostCard extends ConsumerWidget {
 
   /// Optimistically flips the follow state on every card by this author,
   /// then confirms with the server (reverting + snackbar on failure).
+  /// Shared with the Shorts player via [toggleLearnerAuthorFollow].
   Future<void> _toggleAuthorFollow(BuildContext context, WidgetRef ref) async {
-    final targetLearnerId = post.authorLearnerId;
-    final targetTeacherUserId = post.authorTeacherUserId;
-    final newFollowing = !post.viewerIsFollowingAuthor;
     final notifier = feedNotifier;
-    final applied = notifier?.applyAuthorFollowState(
-      authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
-      authorTeacherUserId: targetTeacherUserId,
-      isFollowing: newFollowing,
+    if (notifier == null) return;
+    await toggleLearnerAuthorFollow(
+      context: context,
+      ref: ref,
+      post: post,
+      viewerLearnerId: viewerLearnerId,
+      sessionToken: sessionToken,
+      apply: notifier.applyAuthorFollowState,
     );
-    try {
-      final result = targetTeacherUserId != null
-          ? await ref
-                .read(socialRepositoryProvider)
-                .toggleFollowLearnerTeacherTarget(
-                  followerLearnerId: viewerLearnerId,
-                  targetTeacherUserId: targetTeacherUserId,
-                  sessionToken: sessionToken,
-                )
-          : await ref
-                .read(socialRepositoryProvider)
-                .toggleFollow(
-                  followerLearnerId: viewerLearnerId,
-                  targetLearnerId: targetLearnerId,
-                  sessionToken: sessionToken,
-                );
-      final serverFollowing = result['is_following'] as bool? ?? newFollowing;
-      if (serverFollowing != newFollowing) {
-        notifier?.applyAuthorFollowState(
-          authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
-          authorTeacherUserId: targetTeacherUserId,
-          isFollowing: serverFollowing,
-        );
-      }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              serverFollowing
-                  ? 'Following ${post.authorDisplayName}.'
-                  : 'Unfollowed ${post.authorDisplayName}. Their posts stay in your feed.',
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (applied == true) {
-        notifier?.applyAuthorFollowState(
-          authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
-          authorTeacherUserId: targetTeacherUserId,
-          isFollowing: post.viewerIsFollowingAuthor,
-        );
-      }
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
-      }
-    }
   }
 
   void _showCommentsSheet(BuildContext context, WidgetRef ref) {

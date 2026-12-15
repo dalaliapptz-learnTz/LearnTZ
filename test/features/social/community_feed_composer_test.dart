@@ -158,12 +158,10 @@ class _EmptyFeedNotifier extends SocialFeedNotifier {
   _EmptyFeedNotifier()
     : super((
         viewerId: _learnerId,
-        scope: 'for_you',
-        postType: null,
+        surface: SocialDiscoverySurface.trendingPosts,
         subjectId: null,
         communityId: null,
         sessionToken: null,
-        authorKind: null,
         includeDemo: true,
       ));
 
@@ -182,12 +180,10 @@ Widget _buildFeed(_ComposerStubRepository repo) {
       )),
       socialFeedV2Provider((
         viewerId: _learnerId,
-        scope: 'for_you',
-        postType: null,
+        surface: SocialDiscoverySurface.trendingPosts,
         subjectId: null,
         communityId: null,
         sessionToken: null,
-        authorKind: null,
         includeDemo: true,
       )).overrideWith(() => _EmptyFeedNotifier()),
     ],

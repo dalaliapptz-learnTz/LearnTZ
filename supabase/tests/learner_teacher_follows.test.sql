@@ -133,12 +133,13 @@ select is(
     where p ->> 'id' = current_setting('learntz.lt_teacher_post')),
   1, 'author_followers_count includes the learner follower');
 
--- 5. Following scope includes the teacher post.
-select ok(
-  exists (select 1 from jsonb_array_elements(public.get_social_feed_v2(
-      current_setting('learntz.lt_learner')::uuid, 'following', null, null, null, null, null, 20, null) -> 'posts') p
-    where p ->> 'id' = current_setting('learntz.lt_teacher_post')),
-  'following scope includes followed teacher post');
+-- 5. (20261231000007) The following scope was removed with the discovery
+-- feed; the follow still surfaces via viewer_is_following_author on the
+-- discovery scopes, and the removed scope is rejected server-side.
+select throws_ok(
+  $$select public.get_social_feed_v2(
+      current_setting('learntz.lt_learner')::uuid, 'following', null, null, null, null, null, 20, null)$$,
+  '23514', null, 'following scope removed (discovery feed)');
 
 -- 6. Unfollow reverses the flags; following scope empties again.
 select is(
@@ -151,11 +152,11 @@ select is(
       current_setting('learntz.lt_learner')::uuid, 'for_you', null, null, null, null, null, 20, null) -> 'posts') p
     where p ->> 'id' = current_setting('learntz.lt_teacher_post')),
   false, 'viewer_is_following_author false after unfollow');
-select ok(
-  not exists (select 1 from jsonb_array_elements(public.get_social_feed_v2(
-      current_setting('learntz.lt_learner')::uuid, 'following', null, null, null, null, null, 20, null) -> 'posts') p
+select is(
+  (select (p ->> 'author_followers_count')::int from jsonb_array_elements(public.get_social_feed_v2(
+      current_setting('learntz.lt_learner')::uuid, 'for_you', null, null, null, null, null, 20, null) -> 'posts') p
     where p ->> 'id' = current_setting('learntz.lt_teacher_post')),
-  'following scope excludes teacher post after unfollow');
+  0, 'author_followers_count back to zero after unfollow');
 
 -- 7. can_view_social_post: teacher blocked the learner -> post hidden.
 select public.toggle_follow_learner_teacher_target(

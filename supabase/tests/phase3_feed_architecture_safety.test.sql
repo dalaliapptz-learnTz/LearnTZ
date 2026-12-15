@@ -3,7 +3,7 @@
 -- shares, report dedupe, scoped moderation + appeals, rate limits,
 -- media RPC state machine, direct-access denial.
 begin;
-select plan(56);
+select plan(57);
 create extension if not exists pgtap;
 
 insert into auth.users (
@@ -114,8 +114,8 @@ select has_table('public', 'moderation_appeals', 'moderation_appeals exists');
 select has_table('public', 'social_moderation_audit_log', 'moderation audit log exists');
 select has_table('public', 'social_post_media', 'social_post_media exists');
 select has_function('public', 'get_social_feed_v2',
-  array['uuid','text','text','uuid','uuid','timestamptz','uuid','integer','text','text','boolean'],
-  'cursor feed v2 exists');
+  array['uuid','text','text','uuid','uuid','timestamptz','uuid','integer','text','text','boolean','numeric'],
+  'cursor feed v2 exists (discovery signature, 20261231000007)');
 select ok(not has_function_privilege('authenticated',
   'public.enforce_social_rate_limit(uuid,text,integer,integer)', 'execute'),
   'limiter not client-executable');
@@ -200,19 +200,25 @@ select ok(not ((current_setting('test.p3_page1', true)::jsonb -> 'ids')
 select is((current_setting('test.p3_page2', true)::jsonb ->> 'has_more')::boolean,
   false, 'final page reports has_more=false');
 
--- Scopes: following (B follows A), school (shared school), community
+-- Scopes (20261231000007): following/school/country scopes were removed;
+-- the follow relationship now surfaces via viewer_is_following_author on
+-- the discovery scopes, and removed scopes are rejected server-side.
 select public.toggle_follow_learner(
   current_setting('test.p3_b')::uuid, current_setting('test.p3_a')::uuid);
-select ok(exists (select 1 from jsonb_array_elements(
+select is(
+  (select (e ->> 'viewer_is_following_author')::boolean from jsonb_array_elements(
     (public.get_social_feed_v2(current_setting('test.p3_b')::uuid,
-      'following', null, null, null, null, null, 50, null)) -> 'posts') e
+      'trending_posts', null, null, null, null, null, 50, null)) -> 'posts') e
   where e ->> 'id' = current_setting('test.p3_post1')),
-  'following scope returns followed author posts');
-select ok(exists (select 1 from jsonb_array_elements(
-    (public.get_social_feed_v2(current_setting('test.p3_b')::uuid,
-      'school', null, null, null, null, null, 50, null)) -> 'posts') e
-  where e ->> 'id' = current_setting('test.p3_post1')),
-  'school scope returns same-school posts');
+  true, 'discovery feed flags followed author (B follows A)');
+select throws_ok(
+  $$select public.get_social_feed_v2(current_setting('test.p3_b')::uuid,
+      'following', null, null, null, null, null, 50, null)$$,
+  '23514', null, 'removed following scope is rejected');
+select throws_ok(
+  $$select public.get_social_feed_v2(current_setting('test.p3_b')::uuid,
+      'school', null, null, null, null, null, 50, null)$$,
+  '23514', null, 'removed school scope is rejected');
 select is(jsonb_array_length(
     (public.get_social_feed_v2(current_setting('test.p3_b')::uuid,
       'community', null, null, current_setting('test.p3_national')::uuid,

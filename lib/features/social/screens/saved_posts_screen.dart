@@ -20,12 +20,10 @@ class SavedPostsScreen extends ConsumerStatefulWidget {
 
   static SocialFeedArgs argsFor(SocialLearnerIdentity identity) => (
     viewerId: identity.learnerId,
-    scope: 'for_you',
-    postType: null,
+    surface: SocialDiscoverySurface.trendingPosts,
     subjectId: null,
     communityId: null,
     sessionToken: identity.sessionToken,
-    authorKind: null,
     includeDemo: AppEnvironment.includeDemoInFeed,
   );
 

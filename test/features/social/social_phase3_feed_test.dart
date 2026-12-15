@@ -67,14 +67,14 @@ SocialPost _post(String id, String author, int minute) => SocialPost(
   createdAt: DateTime.utc(2026, 12, 10, 10, minute),
 );
 
-SocialFeedArgs _args({String scope = 'for_you'}) => (
+SocialFeedArgs _args({
+  SocialDiscoverySurface surface = SocialDiscoverySurface.trendingPosts,
+}) => (
   viewerId: 'learner-1',
-  scope: scope,
-  postType: null,
+  surface: surface,
   subjectId: null,
   communityId: null,
   sessionToken: null,
-  authorKind: null,
   includeDemo: true,
 );
 
@@ -96,6 +96,26 @@ void main() {
         SocialFeedCursor.decode(base64Url.encode(utf8.encode('no-separator'))),
         isNull,
       );
+    });
+
+    test('ranked cursor round-trips the discovery score', () {
+      final cursor = SocialFeedCursor(
+        createdAt: DateTime.utc(2026, 12, 10, 9, 30),
+        id: 'p9',
+        score: 12.5,
+      );
+      expect(SocialFeedCursor.decode(cursor.encode()), cursor);
+    });
+
+    test('legacy two-part cursor still decodes without a score', () {
+      final legacy = base64Url.encode(
+        utf8.encode(
+          '${DateTime.utc(2026, 12, 10, 9, 30).toIso8601String()}|p1',
+        ),
+      );
+      final decoded = SocialFeedCursor.decode(legacy);
+      expect(decoded?.id, 'p1');
+      expect(decoded?.score, isNull);
     });
   });
 
@@ -167,7 +187,7 @@ void main() {
       final state = await container.read(socialFeedV2Provider(_args()).future);
       expect(state.posts.map((p) => p.id), ['p2', 'p1']);
       expect(state.hasMore, isTrue);
-      expect(cache.store.containsKey('learner-1/for_you'), isTrue);
+      expect(cache.store.containsKey('learner-1/trending_posts'), isTrue);
     });
 
     test('loadMore appends next page without duplicates', () async {
@@ -213,7 +233,7 @@ void main() {
 
       final state = container.read(provider).asData!.value;
       expect(state.posts, isEmpty);
-      expect(cache.store['learner-1/for_you']!.posts, isEmpty);
+      expect(cache.store['learner-1/trending_posts']!.posts, isEmpty);
     });
 
     test('removeAuthorPosts drops blocked/muted author immediately', () async {
@@ -234,15 +254,17 @@ void main() {
       expect(state.posts.map((p) => p.id), ['p2']);
     });
 
-    test('scope is passed through to the repository', () async {
+    test('discovery surface is passed through to the repository', () async {
       repo = _StubRepository([SocialFeedPage(posts: const [], hasMore: false)]);
       container = makeContainer();
       addTearDown(container.dispose);
 
       await container.read(
-        socialFeedV2Provider(_args(scope: 'following')).future,
+        socialFeedV2Provider(
+          _args(surface: SocialDiscoverySurface.shorts),
+        ).future,
       );
-      expect(repo.scopes, ['following']);
+      expect(repo.scopes, ['shorts']);
     });
   });
 

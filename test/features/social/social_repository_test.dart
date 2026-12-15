@@ -750,7 +750,10 @@ void main() {
   // mirrored exactly here. Canonical (20261219000001):
   // get_social_feed_v2(p_viewer_learner_id, p_scope, p_post_type, p_subject_id,
   //   p_community_id, p_cursor_created_at, p_cursor_id, p_limit,
-  //   p_session_token, p_author_kind, p_include_demo)
+  //   p_session_token, p_author_kind, p_include_demo, p_cursor_score)
+  // (20261231000007: discovery scopes; p_post_type/p_author_kind kept in the
+  // signature for rollout compat but ignored server-side; p_cursor_score is
+  // the ranked-cursor component, omitted when null.)
   // get_saved_posts(p_learner_id, p_limit, p_session_token)
   // share_post(p_post_id, p_learner_id, p_session_token, p_community_id)
   // --------------------------------------------------------------------------
@@ -760,7 +763,7 @@ void main() {
     () async {
       final page = await repository.getSocialFeedPage(
         viewerLearnerId: 'learner-1',
-        scope: 'trending',
+        scope: 'trending_posts',
         sessionToken: 'active-session-token',
         includeDemo: true,
       );
@@ -776,50 +779,53 @@ void main() {
         'p_include_demo',
       });
       expect(body['p_viewer_learner_id'], 'learner-1');
-      expect(body['p_scope'], 'trending');
+      expect(body['p_scope'], 'trending_posts');
       expect(body['p_limit'], 20);
       expect(body['p_session_token'], 'active-session-token');
       expect(body['p_include_demo'], isTrue);
+      // Ranked cursor score is omitted on the first page (derived server-side).
+      expect(body.containsKey('p_cursor_score'), isFalse);
     },
   );
 
   test(
-    'getSocialFeedPage sends cursor, subject, community and author kind',
+    'getSocialFeedPage sends cursor, subject and community',
     () async {
       final cursor = SocialFeedCursor(
         createdAt: DateTime.utc(2026, 12, 19, 10, 30),
         id: 'post-42',
+        score: 42.5,
       );
       await repository.getSocialFeedPage(
         viewerLearnerId: 'learner-1',
         scope: 'community',
-        postType: 'question',
         subjectId: 'subject-7',
         communityId: 'comm-9',
         cursor: cursor,
         limit: 5,
-        authorKind: 'teacher',
         includeDemo: false,
       );
       final body = recordedCalls['get_feed_v2'] as Map<String, dynamic>;
       expect(body.keys.toSet(), {
         'p_viewer_learner_id',
         'p_scope',
-        'p_post_type',
         'p_subject_id',
         'p_community_id',
         'p_cursor_created_at',
         'p_cursor_id',
         'p_limit',
-        'p_author_kind',
         'p_include_demo',
+        'p_cursor_score',
       });
       expect(body['p_cursor_created_at'], '2026-12-19T10:30:00.000Z');
       expect(body['p_cursor_id'], 'post-42');
-      expect(body['p_author_kind'], 'teacher');
+      expect(body['p_cursor_score'], 42.5);
       expect(body['p_include_demo'], isFalse);
       // Null session token is omitted (server default null), never sent.
       expect(body.containsKey('p_session_token'), isFalse);
+      // Removed filters are never sent by the discovery client.
+      expect(body.containsKey('p_post_type'), isFalse);
+      expect(body.containsKey('p_author_kind'), isFalse);
     },
   );
 

@@ -428,7 +428,10 @@ class _SocialProfilePostListState extends ConsumerState<SocialProfilePostList> {
       final repo = ref.read(socialRepositoryProvider);
       final page = await repo.getSocialFeedPage(
         viewerLearnerId: widget.viewerLearnerId,
-        scope: 'for_you',
+        // Internal plumbing scope (20261231000007): chronological, no
+        // 7-day window — a profile must show the author's older posts
+        // that Trending posts correctly excludes.
+        scope: SocialDiscoverySurface.recent.scope,
         limit: 50,
         sessionToken: widget.viewerToken,
       );

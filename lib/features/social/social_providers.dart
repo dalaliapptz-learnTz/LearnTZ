@@ -127,14 +127,17 @@ final socialFeedCacheStoreProvider = Provider<SocialFeedCacheStore>((ref) {
   return SecureSocialFeedCacheStore();
 });
 
+/// Learner feed arguments. [surface] selects the discovery surface
+/// (trending_posts/shorts) or an internal plumbing scope (community/
+/// recent); the removed filter dimensions (post type, author kind) are
+/// gone — discovery is deliberately unfiltered. [subjectId] remains
+/// internal plumbing for profile/subject reuse.
 typedef SocialFeedArgs = ({
   String viewerId,
-  String scope,
-  String? postType,
+  SocialDiscoverySurface surface,
   String? subjectId,
   String? communityId,
   String? sessionToken,
-  String? authorKind,
   bool includeDemo,
 });
 
@@ -191,20 +194,19 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
     return _stateFrom(page);
   }
 
-  String _cacheScope(SocialFeedArgs arg) =>
-      arg.communityId == null ? arg.scope : '${arg.scope}:${arg.communityId}';
+  String _cacheScope(SocialFeedArgs arg) => arg.communityId == null
+      ? arg.surface.scope
+      : '${arg.surface.scope}:${arg.communityId}';
 
   Future<SocialFeedPage> _fetch({required SocialFeedCursor? cursor}) {
     return _repo.getSocialFeedPage(
       viewerLearnerId: arg.viewerId,
-      scope: arg.scope,
-      postType: arg.postType,
+      scope: arg.surface.scope,
       subjectId: arg.subjectId,
       communityId: arg.communityId,
       cursor: cursor,
       limit: _pageSize,
       sessionToken: arg.sessionToken,
-      authorKind: arg.authorKind,
       includeDemo: arg.includeDemo,
     );
   }

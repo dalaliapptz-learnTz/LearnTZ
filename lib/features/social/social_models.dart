@@ -690,25 +690,41 @@ class SocialSharedResource {
   };
 }
 
-/// Opaque keyset cursor for feed/comments pagination: `(created_at, id)`.
+/// Opaque keyset cursor for feed/comments pagination. Discovery scopes
+/// (trending_posts/shorts) order by `(score DESC, created_at DESC, id DESC)`,
+/// so the cursor carries the discovery rank alongside the classic
+/// `(created_at, id)` pair; chronological scopes ignore [score]. The
+/// two-part legacy encoding still decodes (score null → server derives it
+/// from [id] for ranked scopes).
 class SocialFeedCursor {
   final DateTime createdAt;
   final String id;
 
-  const SocialFeedCursor({required this.createdAt, required this.id});
+  /// Discovery rank of the cursor row (server `next_cursor_score`).
+  /// Null on chronological pages and legacy payloads.
+  final double? score;
 
-  String encode() =>
-      base64Url.encode(utf8.encode('${createdAt.toIso8601String()}|$id'));
+  const SocialFeedCursor({required this.createdAt, required this.id, this.score});
+
+  String encode() => base64Url.encode(
+    utf8.encode(
+      score == null
+          ? '${createdAt.toIso8601String()}|$id'
+          : '${createdAt.toIso8601String()}|$id|$score',
+    ),
+  );
 
   static SocialFeedCursor? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     try {
       final text = utf8.decode(base64Url.decode(raw));
       final parts = text.split('|');
-      if (parts.length != 2) return null;
+      if (parts.length != 2 && parts.length != 3) return null;
       final ts = DateTime.tryParse(parts[0]);
       if (ts == null || parts[1].isEmpty) return null;
-      return SocialFeedCursor(createdAt: ts, id: parts[1]);
+      final score = parts.length == 3 ? double.tryParse(parts[2]) : null;
+      if (parts.length == 3 && score == null) return null;
+      return SocialFeedCursor(createdAt: ts, id: parts[1], score: score);
     } on FormatException {
       return null;
     }
@@ -718,10 +734,27 @@ class SocialFeedCursor {
   bool operator ==(Object other) =>
       other is SocialFeedCursor &&
       other.createdAt == createdAt &&
-      other.id == id;
+      other.id == id &&
+      other.score == score;
 
   @override
-  int get hashCode => Object.hash(createdAt, id);
+  int get hashCode => Object.hash(createdAt, id, score);
+}
+
+/// Feed surfaces of `get_social_feed_v2` (20261231000007). [trendingPosts]
+/// and [shorts] are the two discovery surfaces shown in the Educational
+/// Community Feed; [community] serves a specific community page and
+/// [recent] serves profile post lists — both internal plumbing, not UI
+/// filter scopes.
+enum SocialDiscoverySurface {
+  trendingPosts('trending_posts'),
+  shorts('shorts'),
+  community('community'),
+  recent('recent');
+
+  const SocialDiscoverySurface(this.scope);
+
+  final String scope;
 }
 
 /// One cursor page of the social feed (Phase 3 `get_social_feed_v2`).
@@ -740,10 +773,17 @@ class SocialFeedPage {
     final postsRaw = json['posts'] as List<dynamic>? ?? const [];
     final cursorTs = json['next_cursor_created_at'] as String?;
     final cursorId = json['next_cursor_id'] as String?;
+    final cursorScore = (json['next_cursor_score'] as num?)?.toDouble();
     SocialFeedCursor? cursor;
     if (cursorTs != null && cursorId != null) {
       final ts = DateTime.tryParse(cursorTs);
-      if (ts != null) cursor = SocialFeedCursor(createdAt: ts, id: cursorId);
+      if (ts != null) {
+        cursor = SocialFeedCursor(
+          createdAt: ts,
+          id: cursorId,
+          score: cursorScore,
+        );
+      }
     }
     return SocialFeedPage(
       posts: postsRaw
@@ -759,6 +799,7 @@ class SocialFeedPage {
     'has_more': hasMore,
     'next_cursor_created_at': nextCursor?.createdAt.toIso8601String(),
     'next_cursor_id': nextCursor?.id,
+    'next_cursor_score': nextCursor?.score,
   };
 }
 

@@ -161,6 +161,88 @@ class _SocialPostFollowButtonState extends State<SocialPostFollowButton> {
   }
 }
 
+/// Shared learner follow toggle for a post author (learner or teacher).
+/// Optimistically flips every loaded card for that author via [apply]
+/// (the feed notifier's `applyAuthorFollowState`), confirms with the
+/// server — learner→learner via `toggle_follow_learner`, learner→teacher
+/// via `toggle_follow_learner_teacher_target` — and reverts with a
+/// snackbar on failure. Used by the Trending post cards and the Shorts
+/// player so both surfaces flip together. Returns the server-confirmed
+/// following state (or the optimistic state when the server omits it).
+Future<bool> toggleLearnerAuthorFollow({
+  required BuildContext context,
+  required WidgetRef ref,
+  required SocialPost post,
+  required String viewerLearnerId,
+  required String? sessionToken,
+  required bool Function({
+    String? authorLearnerId,
+    String? authorTeacherUserId,
+    required bool isFollowing,
+  })
+  apply,
+}) async {
+  final targetLearnerId = post.authorLearnerId;
+  final targetTeacherUserId = post.authorTeacherUserId;
+  final newFollowing = !post.viewerIsFollowingAuthor;
+  final applied = apply(
+    authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
+    authorTeacherUserId: targetTeacherUserId,
+    isFollowing: newFollowing,
+  );
+  try {
+    final result = targetTeacherUserId != null
+        ? await ref
+              .read(socialRepositoryProvider)
+              .toggleFollowLearnerTeacherTarget(
+                followerLearnerId: viewerLearnerId,
+                targetTeacherUserId: targetTeacherUserId,
+                sessionToken: sessionToken,
+              )
+        : await ref
+              .read(socialRepositoryProvider)
+              .toggleFollow(
+                followerLearnerId: viewerLearnerId,
+                targetLearnerId: targetLearnerId,
+                sessionToken: sessionToken,
+              );
+    final serverFollowing = result['is_following'] as bool? ?? newFollowing;
+    if (serverFollowing != newFollowing) {
+      apply(
+        authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
+        authorTeacherUserId: targetTeacherUserId,
+        isFollowing: serverFollowing,
+      );
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            serverFollowing
+                ? 'Following ${post.authorDisplayName}.'
+                : 'Unfollowed ${post.authorDisplayName}. Their posts stay in your feed.',
+          ),
+        ),
+      );
+    }
+    return serverFollowing;
+  } catch (e) {
+    if (applied) {
+      apply(
+        authorLearnerId: targetLearnerId.isEmpty ? null : targetLearnerId,
+        authorTeacherUserId: targetTeacherUserId,
+        isFollowing: post.viewerIsFollowingAuthor,
+      );
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
+    }
+    return post.viewerIsFollowingAuthor;
+  }
+}
+
 /// Animated 5-type reaction button: tap toggles (helpful default),
 /// chevron/long-press opens a selector row. Optimistic with rollback.
 ///
@@ -230,9 +312,9 @@ class ReactionButton extends ConsumerWidget {
         TextButton.icon(
           onPressed: () => _toggle(ref, currentType ?? 'helpful', context),
           style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             minimumSize: const Size(48, 36),
-            tapTargetSize: MaterialTapTargetSize.padded,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           icon: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0.6, end: 1),
@@ -256,6 +338,8 @@ class ReactionButton extends ConsumerWidget {
           ),
           label: Text(
             label != null ? '$count · $label' : '$count',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: LearnTzTypography.bodySmall.copyWith(
               color: active ? meta.color : LearnTzColors.textSecondary,
               fontWeight: active ? FontWeight.w600 : FontWeight.normal,
@@ -267,7 +351,7 @@ class ReactionButton extends ConsumerWidget {
           onTap: () => _showSelector(context, ref),
           onLongPress: () => _showSelector(context, ref),
           child: const Padding(
-            padding: EdgeInsets.all(10),
+            padding: EdgeInsets.all(6),
             child: Icon(
               Icons.expand_more,
               size: 16,
