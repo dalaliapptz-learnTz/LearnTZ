@@ -1,5 +1,5 @@
 begin;
-select plan(58);
+select plan(61);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password,
   email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -264,33 +264,45 @@ select lives_ok(
 -- Feed union: teacher A sees learner post + own post + C post; verified badge presentation-only
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000301',true);
 select is(
-  jsonb_array_length(public.get_teacher_feed('for_you',null,null,null,null,null,50,null,true) -> 'posts')
+  jsonb_array_length(public.get_teacher_feed('trending_posts',null,null,null,null,null,50,null,true) -> 'posts')
     >= 3,
-  true, 'teacher feed unions learner and teacher posts');
+  true, 'teacher feed (trending_posts) unions learner and teacher posts');
 select is(
-  exists (select 1 from jsonb_array_elements(public.get_teacher_feed('for_you',null,null,null,null,null,50,null,true) -> 'posts') p
+  exists (select 1 from jsonb_array_elements(public.get_teacher_feed('trending_posts',null,null,null,null,null,50,null,true) -> 'posts') p
           where p ->> 'author_kind' = 'teacher'
             and p ->> 'author_is_verified' = 'false'
-            and p ->> 'id' = current_setting('learntz.b1_post_a')),
+            and p ->> 'id' = current_setting('learntz.b1_post_a')
+            and (p ->> 'viewer_is_following_author') = 'false'),
   true, 'unverified teacher post shows author_is_verified=false (badge presentation-only)');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000302',true);
 select lives_ok(
   $$select public.create_teacher_post('discovery','Verified teacher discovery post','Verified teacher sharing a discovery for learners.')$$,
   'verified teacher posts discovery');
 select is(
-  exists (select 1 from jsonb_array_elements(public.get_teacher_feed('for_you',null,null,null,null,null,50,null,true) -> 'posts') p
+  exists (select 1 from jsonb_array_elements(public.get_teacher_feed('trending_posts',null,null,null,null,null,50,null,true) -> 'posts') p
           where p ->> 'author_kind' = 'teacher'
             and p ->> 'author_is_verified' = 'true'
             and p ->> 'author_teacher_user_id' = '00000000-0000-0000-0000-000000000302'),
   true, 'verified teacher post shows author_is_verified=true');
+-- Discovery (20261231000008): legacy 'for_you' maps to trending_posts;
+-- p_post_type / p_author_kind are ignored; removed scopes are rejected.
 select is(
-  jsonb_array_length(public.get_teacher_feed('for_you',null,null,null,null,null,50,'teacher',true) -> 'posts') >= 3,
-  true, 'author_kind=teacher filter works');
+  jsonb_array_length(public.get_teacher_feed('for_you',null,null,null,null,null,50,null,true) -> 'posts') >= 3,
+  true, 'legacy for_you maps to trending_posts');
+select is(
+  jsonb_array_length(public.get_teacher_feed('trending_posts','study_tip',null,null,null,null,50,'parent',true) -> 'posts') >= 1,
+  true, 'p_post_type and p_author_kind are ignored on discovery scopes');
+select throws_ok(
+  $$select public.get_teacher_feed('following')$$,
+  '23514', null, 'removed following scope is rejected');
+select throws_ok(
+  $$select public.get_teacher_feed('country')$$,
+  '23514', null, 'removed country scope is rejected');
 select throws_ok(
   $$select public.get_teacher_feed('bogus_scope')$$,
   '23514', null, 'invalid teacher feed scope rejected');
 select throws_ok(
-  $$select public.get_teacher_feed('for_you',null,null,null,now(),null,20,null,true)$$,
+  $$select public.get_teacher_feed('trending_posts',null,null,null,now(),null,20,null,true)$$,
   '23514', null, 'half cursor rejected');
 
 -- Comments read: B comment visible with teacher author kind

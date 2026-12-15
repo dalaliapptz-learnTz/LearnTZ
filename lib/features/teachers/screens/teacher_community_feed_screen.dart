@@ -18,6 +18,7 @@ import '../../social/video_thumbnail_extractor.dart';
 import '../../social/widgets/social_feed_layout.dart';
 import '../../social/widgets/social_media_gallery.dart';
 import '../../social/widgets/social_post_widgets.dart';
+import '../../social/widgets/teacher_shorts_feed.dart';
 import '../../social/widgets/social_sheet_chrome.dart';
 import '../../social/widgets/teacher_comments_sheet.dart';
 import '../teacher_models.dart';
@@ -43,37 +44,97 @@ class TeacherCommunityFeedScreen extends ConsumerStatefulWidget {
       _TeacherCommunityFeedScreenState();
 }
 
+/// Facebook-style two-tab discovery header: Trending posts (last 7 days,
+/// ranked by engagement) and Shorts (short videos, ≤60s). Replaced the
+/// scope/author-kind/post-type filter rows entirely — there are no
+/// client-side filters on the Teacher Community Feed anymore.
+class _TeacherDiscoveryTabs extends StatelessWidget {
+  const _TeacherDiscoveryTabs({
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selectedColor = theme.colorScheme.primary;
+    Widget segment({
+      required int index,
+      required Key key,
+      required IconData icon,
+      required String label,
+    }) {
+      final selected = selectedIndex == index;
+      return Expanded(
+        child: InkWell(
+          key: key,
+          onTap: () => onSelect(index),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? selectedColor : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? selectedColor : Colors.grey.shade600,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                      color: selected ? selectedColor : Colors.grey.shade700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        segment(
+          index: 0,
+          key: const Key('discovery-tab-trending'),
+          icon: Icons.trending_up,
+          label: 'Trending posts',
+        ),
+        segment(
+          index: 1,
+          key: const Key('discovery-tab-shorts'),
+          icon: Icons.play_circle_outline,
+          label: 'Shorts',
+        ),
+      ],
+    );
+  }
+}
+
 class _TeacherCommunityFeedScreenState
     extends ConsumerState<TeacherCommunityFeedScreen> {
-  String? _selectedPostType;
-  String _selectedScope = 'for_you';
-  String? _selectedAuthorKind;
+  /// Discovery tab: 0 = Trending posts, 1 = Shorts. Replaces every filter
+  /// row (20261231000008) — there are no client-side filters on the Teacher
+  /// Community Feed anymore.
+  int _selectedTab = 0;
   final _scrollController = ScrollController();
-
-  // B1 scopes only: no 'school' (teacher feed has no school scope).
-  static const _scopes = [
-    ('for_you', 'For You'),
-    ('following', 'Following'),
-    ('trending', 'Trending'),
-    ('country', 'Country'),
-  ];
-
-  static const _authorKinds = [
-    (null, 'All'),
-    ('learner', 'Learners'),
-    ('parent', 'Parents'),
-    ('teacher', 'Teachers'),
-  ];
-
-  static const _filterTypes = [
-    (null, 'All'),
-    ('question', 'Questions ❓'),
-    ('concept_explanation', 'Explanations 💡'),
-    ('study_tip', 'Study Tips 🎯'),
-    ('revision_notes', 'Notes 📝'),
-    ('discovery', 'Discoveries 🔬'),
-    ('resource_share', 'Resources 📚'),
-  ];
 
   @override
   void initState() {
@@ -96,11 +157,11 @@ class _TeacherCommunityFeedScreenState
   }
 
   TeacherFeedArgs _args() => (
-    scope: _selectedScope,
-    postType: _selectedPostType,
+    surface: _selectedTab == 1
+        ? SocialDiscoverySurface.shorts
+        : SocialDiscoverySurface.trendingPosts,
     subjectId: null,
     communityId: null,
-    authorKind: _selectedAuthorKind,
     includeDemo: AppEnvironment.includeDemoInFeed,
   );
 
@@ -195,70 +256,25 @@ class _TeacherCommunityFeedScreenState
               profile: socialProfile,
               onEdit: () => _showEditProfile(context, socialProfile),
             ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(
-              children: _scopes.map((entry) {
-                final isSelected = _selectedScope == entry.$1;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(entry.$2),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      if (!selected) return;
-                      setState(() => _selectedScope = entry.$1);
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              children: _authorKinds.map((entry) {
-                final isSelected = _selectedAuthorKind == entry.$1;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(entry.$2),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedAuthorKind = selected ? entry.$1 : null;
-                      });
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: _filterTypes.map((entry) {
-                final isSelected = _selectedPostType == entry.$1;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(entry.$2),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedPostType = selected ? entry.$1 : null;
-                      });
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
+          // Discovery tabs (20261231000008): Trending posts + Shorts replace
+          // every filter row.
+          _TeacherDiscoveryTabs(
+            selectedIndex: _selectedTab,
+            onSelect: (index) {
+              if (index == _selectedTab) return;
+              setState(() => _selectedTab = index);
+            },
           ),
           const Divider(height: 1),
-          Expanded(child: _buildFeed(feedArgs, feedAsync, isSuspended)),
+          Expanded(
+            child: _selectedTab == 1
+                ? TeacherShortsFeed(
+                    key: const Key('teacher-shorts-feed'),
+                    args: feedArgs,
+                    isInteractive: !isSuspended,
+                  )
+                : _buildFeed(feedArgs, feedAsync, isSuspended),
+          ),
         ],
       ),
     );
@@ -312,7 +328,7 @@ class _TeacherCommunityFeedScreenState
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    l10n.teacherSocialEmptyTitle,
+                    'Nothing is trending in the last 7 days yet.',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),

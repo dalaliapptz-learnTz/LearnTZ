@@ -37,7 +37,7 @@ class _StubSocialRepository extends SocialRepository {
   SocialFeedPage feedPage = const SocialFeedPage(posts: [], hasMore: false);
   Object? feedError;
   String? lastScope;
-  String? lastAuthorKind;
+  SocialFeedCursor? lastCursor;
 
   List<PostComment> comments = const [];
   Object? commentsError;
@@ -67,7 +67,7 @@ class _StubSocialRepository extends SocialRepository {
 
   @override
   Future<SocialFeedPage> getTeacherFeedPage({
-    String scope = 'for_you',
+    String scope = 'trending_posts',
     String? postType,
     String? subjectId,
     String? communityId,
@@ -77,7 +77,7 @@ class _StubSocialRepository extends SocialRepository {
     bool includeDemo = true,
   }) async {
     lastScope = scope;
-    lastAuthorKind = authorKind;
+    lastCursor = cursor;
     if (feedError != null) throw feedError!;
     return feedPage;
   }
@@ -585,7 +585,10 @@ void main() {
     ) async {
       final social = _StubSocialRepository();
       await _pump(tester, social);
-      expect(find.text('No posts here yet'), findsOneWidget);
+      expect(
+        find.text('Nothing is trending in the last 7 days yet.'),
+        findsOneWidget,
+      );
       expect(find.text('Error loading posts'), findsNothing);
       await _expectNoOverflow(tester);
     });
@@ -595,7 +598,10 @@ void main() {
         ..feedError = StateError('network down');
       await _pump(tester, social);
       expect(find.textContaining('Error loading posts'), findsOneWidget);
-      expect(find.text('No posts here yet'), findsNothing);
+      expect(
+        find.text('Nothing is trending in the last 7 days yet.'),
+        findsNothing,
+      );
       await _expectNoOverflow(tester);
     });
 
@@ -798,13 +804,28 @@ void main() {
       await _expectNoOverflow(tester);
     });
 
-    testWidgets('author-kind chip filters the feed', (tester) async {
+    testWidgets('discovery tabs replace all filter chips', (tester) async {
       final social = _StubSocialRepository()
         ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false);
       await _pump(tester, social);
-      await tester.tap(find.text('Teachers').first);
+      // Trending posts + Shorts tabs; no legacy filter chips remain.
+      expect(find.byKey(const Key('discovery-tab-trending')), findsOneWidget);
+      expect(find.byKey(const Key('discovery-tab-shorts')), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.byType(FilterChip), findsNothing);
+      expect(find.text('For You'), findsNothing);
+      expect(find.text('Following'), findsNothing);
+      expect(find.text('Country'), findsNothing);
+      expect(find.text('Learners'), findsNothing);
+      expect(find.text('Parents'), findsNothing);
+      // Default surface is Trending posts.
+      expect(social.lastScope, 'trending_posts');
+
+      // Shorts tab switches the surface (empty Shorts state here).
+      await tester.tap(find.byKey(const Key('discovery-tab-shorts')));
       await tester.pumpAndSettle();
-      expect(social.lastAuthorKind, 'teacher');
+      expect(find.byKey(const Key('teacher-shorts-feed')), findsOneWidget);
+      expect(social.lastScope, 'shorts');
       await _expectNoOverflow(tester);
     });
   });

@@ -1,5 +1,5 @@
 begin;
-select plan(48);
+select plan(49);
 
 -- Fixture ids (B2 namespace, distinct from B1's ...301/...302/...201):
 --   401 teacher A (unverified), 402 teacher B (verified + specialisation),
@@ -281,11 +281,18 @@ select is(
 -- Teacher feed carries teacher media[] (image + video) for the media post (22)
 select is(
   exists (select 1 from jsonb_array_elements(
-      public.get_teacher_feed('for_you',null,null,null,null,null,50,null,true) -> 'posts') p
+      public.get_teacher_feed('trending_posts',null,null,null,null,null,50,null,true) -> 'posts') p
     where p ->> 'id' = current_setting('learntz.b2_post_media')
       and jsonb_array_length(p -> 'media') = 2
       and (p -> 'media') @> '[{"media_kind":"video"}]'::jsonb),
   true, 'teacher feed media[] includes attached image and video');
+-- Discovery Shorts (20261231000008): the 42s approved video surfaces in
+-- shorts for a teacher viewer.
+select is(
+  exists (select 1 from jsonb_array_elements(
+      public.get_teacher_feed('shorts',null,null,null,null,null,50,null,true) -> 'posts') p
+    where p ->> 'id' = current_setting('learntz.b2_post_media')),
+  true, 'teacher shorts includes post with approved <=60s video');
 
 -- Resource sharing ------------------------------------------------------------
 -- Eligibility: verified B in-scope OK; unverified A denied; outsider denied;
@@ -336,14 +343,14 @@ select is(jsonb_array_length(public.get_teacher_shareable_lessons(50)), 0,
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000402',true);
 select is(
   exists (select 1 from jsonb_array_elements(
-      public.get_teacher_feed('for_you','resource_share',null,null,null,null,50,null,true) -> 'posts') p
+      public.get_teacher_feed('trending_posts','resource_share',null,null,null,null,50,null,true) -> 'posts') p
     where p ->> 'id' = current_setting('learntz.b2_share')::jsonb ->> 'post_id'
       and p -> 'resource_lesson' ->> 'lesson_id' = '60000000-0000-0000-0000-000000000461'),
   true, 'sharer sees recipient-gated lesson card');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000401',true);
 select is(
   exists (select 1 from jsonb_array_elements(
-      public.get_teacher_feed('for_you','resource_share',null,null,null,null,50,null,true) -> 'posts') p
+      public.get_teacher_feed('trending_posts','resource_share',null,null,null,null,50,null,true) -> 'posts') p
     where p ->> 'id' = current_setting('learntz.b2_share')::jsonb ->> 'post_id'
       and (p ->> 'resource_lesson') is null),
   true, 'ineligible teacher sees post without lesson card');

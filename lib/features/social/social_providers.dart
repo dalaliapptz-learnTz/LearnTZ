@@ -755,18 +755,20 @@ final communityGovernanceAuditLogProvider =
 // Workstream B: teacher social participation (Increment 2, text-only).
 //
 // The teacher feed is `auth.uid()`-scoped server-side: no learner viewer id
-// or session token exists, so args carry only scope/filters. Deliberately
-// no disk cache (unlike the learner feed) — teacher visibility depends on
-// restrictions the server re-checks per request.
+// or session token exists, so args carry only the discovery surface.
+// Deliberately no disk cache (unlike the learner feed) — teacher visibility
+// depends on restrictions the server re-checks per request.
 // ----------------------------------------------------------------------------
 
-/// Filters for the teacher feed (scope mirrors B1 `get_teacher_feed`).
+/// Teacher feed arguments. [surface] selects the discovery surface
+/// (trending_posts/shorts) or an internal plumbing scope (community/recent);
+/// the removed filter dimensions (post type, author kind) are gone —
+/// discovery is deliberately unfiltered. [subjectId] remains internal
+/// plumbing for profile/subject reuse.
 typedef TeacherFeedArgs = ({
-  String scope,
-  String? postType,
+  SocialDiscoverySurface surface,
   String? subjectId,
   String? communityId,
-  String? authorKind,
   bool includeDemo,
 });
 
@@ -824,13 +826,11 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
 
   Future<SocialFeedPage> _fetch({required SocialFeedCursor? cursor}) {
     return _repo.getTeacherFeedPage(
-      scope: arg.scope,
-      postType: arg.postType,
+      scope: arg.surface.scope,
       subjectId: arg.subjectId,
       communityId: arg.communityId,
       cursor: cursor,
       limit: _pageSize,
-      authorKind: arg.authorKind,
       includeDemo: arg.includeDemo,
     );
   }

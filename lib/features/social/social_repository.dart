@@ -2319,11 +2319,17 @@ class SocialRepository {
     return response as bool? ?? false;
   }
 
-  /// Teacher feed page: scope ∈ for_you|following|community|country|trending
-  /// (no 'school' — B1 has no school scope for teachers). Same cursor shape
-  /// as [getSocialFeedPage].
+  /// Teacher feed page, discovery surfaces since 20261231000008:
+  /// scope ∈ trending_posts|shorts|community|recent (legacy values
+  /// for_you/trending map to trending_posts server-side). [postType] and
+  /// [authorKind] are accepted for signature compatibility with the
+  /// canonical RPC but are IGNORED by the server — discovery has no
+  /// post-type or author-kind filters. [cursor] carries the ranked
+  /// `(score, created_at, id)` keyset for ranked scopes; a null score is
+  /// omitted and derived server-side from the cursor row. Same cursor
+  /// shape as [getSocialFeedPage].
   Future<SocialFeedPage> getTeacherFeedPage({
-    String scope = 'for_you',
+    String scope = 'trending_posts',
     String? postType,
     String? subjectId,
     String? communityId,
@@ -2344,6 +2350,7 @@ class SocialRepository {
         'p_limit': limit,
         'p_author_kind': ?authorKind,
         'p_include_demo': includeDemo,
+        'p_cursor_score': ?cursor?.score,
       },
     );
     if (response is Map<String, dynamic>) {
