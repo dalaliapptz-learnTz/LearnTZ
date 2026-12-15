@@ -38,13 +38,20 @@ class OnboardingRepository {
     }
   }
 
-  /// Register parent account in Supabase Authentication
+  /// Register parent account in Supabase Authentication.
+  ///
+  /// [accountRole] ('parent' or 'teacher') is the mandatory role the user
+  /// explicitly selected during onboarding; it travels as user metadata so
+  /// the server-side auth trigger can provision the matching account role.
+  /// The server re-validates the value — client metadata never grants
+  /// privileges by itself.
   Future<AuthResponse> registerParent({
     required String fullName,
     required String phoneNumber,
     String? email,
     required String password,
     required String countryCode,
+    String? accountRole,
   }) async {
     final trimmedPhone = phoneNumber.trim();
     final trimmedName = fullName.trim();
@@ -62,6 +69,7 @@ class OnboardingRepository {
           'country_code': countryCode.toUpperCase(),
           'phone_number': trimmedPhone,
           'onboarding_status': 'PHONE_VERIFICATION_PENDING',
+          if (accountRole != null) 'account_role': accountRole,
         },
       );
 

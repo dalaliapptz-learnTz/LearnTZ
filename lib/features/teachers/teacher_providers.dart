@@ -37,16 +37,38 @@ final myTeacherProfileProvider = FutureProvider.autoDispose<TeacherProfile?>((
   return repository.getMyTeacherProfile();
 });
 
-/// Whether the signed-in user has a provisioned teacher profile.
-/// Null while loading/unknown; the router treats only an explicit
-/// loaded `false` as "not a teacher" and redirects.
+/// Whether the signed-in user can enter the teacher workspace / teacher social.
+///
+/// Matches the server-side authorization in
+/// `public.can_teacher_use_social()`: the user is eligible when they have a
+/// provisioned `teacher_profiles` row **or** an approved teacher access
+/// application. Fully independent of learner registration — a teacher with
+/// zero registered learners who is provisioned or approved can enter the
+/// Teacher Dashboard and Teacher Social Network.
+///
+/// Null while loading/unknown; the router treats only an explicit loaded
+/// `false` as "not a teacher" and redirects.
 final isProvisionedTeacherProvider = Provider<bool?>((ref) {
-  final async = ref.watch(myTeacherProfileProvider);
-  return async.asData?.value != null
-      ? true
-      : async.hasValue
-      ? false
-      : null;
+  final profileAsync = ref.watch(myTeacherProfileProvider);
+  final applicationAsync = ref.watch(myTeacherAccessApplicationProvider);
+
+  final profileHasRow = profileAsync.asData?.value != null;
+  final appIsApproved =
+      applicationAsync.asData?.value?.status ==
+      TeacherAccessApplicationStatus.approved;
+
+  if (profileAsync.hasValue && applicationAsync.hasValue) {
+    // Both loaded: eligible if provisioned profile OR approved application.
+    return profileHasRow || appIsApproved;
+  }
+
+  if (!profileAsync.hasValue || !applicationAsync.hasValue) {
+    // Still loading somewhere: wait before deciding.
+    return null;
+  }
+
+  // Both have finished loading but we fell through (should not happen).
+  return profileHasRow ? true : null;
 });
 
 final myTeacherSpecialisationsProvider =

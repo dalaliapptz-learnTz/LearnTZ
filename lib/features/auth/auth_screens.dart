@@ -301,6 +301,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String? _error;
   String? _countryCode;
   bool _isSubmitting = false;
+  String? _selectedRole;
 
   @override
   void dispose() {
@@ -321,6 +322,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedRole == null) {
+      setState(
+        () => _error =
+            'Please choose how you would like to use LearnTZ: Parent or Teacher.',
+      );
+      return;
+    }
     final repository = ref.read(authRepositoryProvider);
     if (repository == null) return;
 
@@ -341,6 +349,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         password: _password.text,
         countryCode: _countryCode!,
         phoneNumber: phone,
+        accountRole: _selectedRole,
       );
       if (!mounted) return;
       if (response.session != null) {
@@ -410,6 +419,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       title: l10n.signUpTitle,
       description: l10n.signUpDescription(country.productName),
       children: [
+        // Mandatory account role selection: Parent or Teacher (no default).
+        Text(
+          'How would you like to use LearnTZ?',
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _buildRoleSelection(),
+        const SizedBox(height: 18),
         Form(
           key: _formKey,
           child: Column(
@@ -523,6 +544,92 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           label: l10n.signInAction,
           onPressed: () => context.go(AppRoutes.signIn),
         ),
+      ],
+    );
+  }
+
+  Widget _buildRoleSelection() {
+    Widget card(String role, String title, String subtitle, IconData icon) {
+      final isSelected = _selectedRole == role;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          label: '$title. $subtitle',
+          child: InkWell(
+            key: Key('signup-role-$role'),
+            onTap: () => setState(() => _selectedRole = role),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0xFFEFF6FF)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isSelected
+                      ? const Color(0xFF0F4C81)
+                      : const Color(0xFFE2E8F0),
+                  width: isSelected ? 2 : 1.5,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        icon,
+                        size: 20,
+                        color: isSelected
+                            ? const Color(0xFF0F4C81)
+                            : const Color(0xFF64748B),
+                      ),
+                      const Spacer(),
+                      Icon(
+                        isSelected
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_off_outlined,
+                        size: 18,
+                        color: isSelected
+                            ? const Color(0xFF0F4C81)
+                            : const Color(0xFF64748B),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        card('parent', 'Parent', "Manage my children's learning",
+            Icons.family_restroom_rounded),
+        const SizedBox(width: 12),
+        card('teacher', 'Teacher', 'Teach, share and connect',
+            Icons.school_rounded),
       ],
     );
   }

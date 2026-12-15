@@ -50,6 +50,7 @@ const _teacherProfile = TeacherProfile(
 ProviderContainer _container({
   required bool childMode,
   TeacherProfile? profile,
+  TeacherAccessApplication? accessApplication,
 }) {
   return ProviderContainer(
     overrides: [
@@ -58,9 +59,26 @@ ProviderContainer _container({
         childMode ? _ChildSessionNotifier.new : _NoSessionNotifier.new,
       ),
       myTeacherProfileProvider.overrideWith((ref) async => profile),
+      myTeacherAccessApplicationProvider.overrideWith(
+        (ref) async => accessApplication,
+      ),
     ],
   );
 }
+
+final _approvedApplication = TeacherAccessApplication(
+  id: 'app-1',
+  countryCode: 'TZ',
+  educationSystemId: 'sys-1',
+  curriculumId: 'cur-1',
+  educationLevelId: 'lvl-1',
+  subjectId: 'sub-1',
+  status: TeacherAccessApplicationStatus.approved,
+  reviewedBy: 'admin-1',
+  reviewReason: 'Approved',
+  createdAt: DateTime(2026, 12, 1),
+  updatedAt: DateTime(2026, 12, 1),
+);
 
 Future<void> _pumpRouter(
   WidgetTester tester,
@@ -120,13 +138,28 @@ void main() {
     final c1 = _container(childMode: false, profile: _teacherProfile);
     addTearDown(c1.dispose);
     expect(await c1.read(myTeacherProfileProvider.future), _teacherProfile);
+    expect(await c1.read(myTeacherAccessApplicationProvider.future), isNull);
     expect(c1.read(isProvisionedTeacherProvider), isTrue);
 
-    // Unprovisioned: null profile -> false (guard redirects to /account).
+    // Unprovisioned: null profile AND no approved application -> false
+    // (guard redirects to /account).
     final c2 = _container(childMode: false);
     addTearDown(c2.dispose);
     expect(await c2.read(myTeacherProfileProvider.future), isNull);
+    expect(await c2.read(myTeacherAccessApplicationProvider.future), isNull);
     expect(c2.read(isProvisionedTeacherProvider), isFalse);
+
+    // Approved teacher access application with NO teacher_profiles row (a
+    // teacher with zero registered learners) -> true, matching the
+    // server-side can_teacher_use_social() gate.
+    final c3 = _container(childMode: false, accessApplication: _approvedApplication);
+    addTearDown(c3.dispose);
+    expect(await c3.read(myTeacherProfileProvider.future), isNull);
+    expect(
+      await c3.read(myTeacherAccessApplicationProvider.future),
+      _approvedApplication,
+    );
+    expect(c3.read(isProvisionedTeacherProvider), isTrue);
   });
 
   test(
@@ -134,8 +167,9 @@ void main() {
     () async {
       final container = _container(childMode: false);
       addTearDown(container.dispose);
-      // Force the profile provider to resolve so the provider is not loading.
+      // Force both providers to resolve so the provider is not loading.
       expect(await container.read(myTeacherProfileProvider.future), isNull);
+      expect(await container.read(myTeacherAccessApplicationProvider.future), isNull);
       expect(container.read(isProvisionedTeacherProvider), isFalse);
       // The guard only inspects /teacher paths; non-teacher paths keep their
       // existing behaviour (covered by widget_test.dart protected-route tests).

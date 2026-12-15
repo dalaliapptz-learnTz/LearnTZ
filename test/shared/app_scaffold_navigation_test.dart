@@ -126,6 +126,9 @@ Widget _app(
       myTeacherProfileProvider.overrideWith(
         (ref) async => provisionedTeacher ? _teacherProfile : null,
       ),
+      // isProvisionedTeacherProvider also considers the access application;
+      // override it so the tri-state resolves deterministically in tests.
+      myTeacherAccessApplicationProvider.overrideWith((ref) async => null),
     ],
     child: MaterialApp.router(
       localizationsDelegates: const [

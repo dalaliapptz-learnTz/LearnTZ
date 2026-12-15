@@ -262,17 +262,64 @@ void main() {
 
       expect(find.text('Create Parent Account'), findsOneWidget);
       expect(find.text('Child Privacy & Data Protection Guarantee'), findsOneWidget);
+      // Mandatory account-role selection is presented before registration.
+      expect(find.text('How would you like to use LearnTZ?'), findsOneWidget);
+      expect(find.text('Parent'), findsWidgets);
+      expect(find.text('Teacher'), findsWidgets);
+      expect(find.byKey(const Key('onboarding-role-parent')), findsOneWidget);
+      expect(find.byKey(const Key('onboarding-role-teacher')), findsOneWidget);
       expect(find.text('Parent / Guardian Full Name'), findsOneWidget);
       expect(find.text('Mobile Phone Number'), findsOneWidget);
       expect(find.text('Security Password'), findsOneWidget);
 
-      // Tap submit with empty fields
+      // Tap submit with empty fields (button is below the fold: scroll to it)
+      await tester.ensureVisible(find.text('Create Account & Verify Phone'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create Account & Verify Phone'));
       await tester.pumpAndSettle();
 
       expect(find.text('Full name is required'), findsOneWidget);
       expect(find.text('Mobile phone number is required'), findsOneWidget);
       expect(find.text('Password must be at least 8 characters'), findsOneWidget);
+
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    testWidgets('OnboardingRegisterScreen requires role selection before submit', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(body: OnboardingRegisterScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Fill valid details but do NOT select a role.
+      // Field order: full name, phone, email (optional), password, confirm.
+      final fields = find.byType(TextFormField);
+      await tester.ensureVisible(fields.at(0));
+      await tester.enterText(fields.at(0), 'Amina Mwangi');
+      await tester.enterText(fields.at(1), '712345678');
+      await tester.ensureVisible(fields.at(3));
+      await tester.enterText(fields.at(3), 'passw0rd123');
+      await tester.enterText(fields.at(4), 'passw0rd123');
+      await tester.ensureVisible(find.text('Create Account & Verify Phone'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Account & Verify Phone'));
+      await tester.pumpAndSettle();
+
+      // Blocked: mandatory role message is shown; no account created.
+      expect(
+        find.textContaining('choose how you would like to use LearnTZ'),
+        findsWidgets,
+      );
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();

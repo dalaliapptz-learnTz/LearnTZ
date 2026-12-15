@@ -31,6 +31,10 @@ class _OnboardingRegisterScreenState
   bool _isSubmitting = false;
   String? _errorMessage;
 
+  /// Mandatory account role selection: 'parent' or 'teacher', or null when
+  /// the user has not yet chosen. The user cannot proceed without selecting.
+  String? _selectedRole;
+
   static const Map<String, ({String flag, String dialCode})> _countryDial = {
     'TZ': (flag: '🇹🇿', dialCode: '+255'),
     'KE': (flag: '🇰🇪', dialCode: '+254'),
@@ -52,6 +56,9 @@ class _OnboardingRegisterScreenState
     }
     if (session.email != null) {
       _emailController.text = session.email!;
+    }
+    if (session.accountRole != null) {
+      _selectedRole = session.accountRole;
     }
   }
 
@@ -83,6 +90,14 @@ class _OnboardingRegisterScreenState
 
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (_selectedRole == null) {
+      setState(() {
+        _errorMessage =
+            'Please choose how you would like to use LearnTZ: Parent or Teacher.';
+      });
+      return;
+    }
 
     if (!_acceptedTerms || !_acceptedPrivacy) {
       setState(() {
@@ -126,7 +141,8 @@ class _OnboardingRegisterScreenState
         return;
       }
 
-      // 2. Register parent via Supabase
+      // 2. Register account via Supabase (role travels as user metadata so
+      // the auth trigger can provision the matching account).
       await repository.registerParent(
         fullName: _nameController.text.trim(),
         phoneNumber: formattedPhone,
@@ -135,9 +151,11 @@ class _OnboardingRegisterScreenState
             : null,
         password: _passwordController.text,
         countryCode: countryCode,
+        accountRole: _selectedRole!,
       );
 
-      // 3. Update local onboarding state
+      // 3. Update local onboarding state (persist the chosen role first)
+      ref.read(onboardingSessionProvider.notifier).setAccountRole(_selectedRole!);
       ref.read(onboardingSessionProvider.notifier).setParentRegistration(
             fullName: _nameController.text.trim(),
             phoneNumber: formattedPhone,
@@ -227,6 +245,18 @@ class _OnboardingRegisterScreenState
 
               // Child-Data Privacy Banner
               _buildChildPrivacyBanner(),
+              const SizedBox(height: 24),
+
+              // Mandatory account role selection
+              Text(
+                'How would you like to use LearnTZ?',
+                style: LearnTzTypography.bodyRegular.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _buildRoleSelection(),
               const SizedBox(height: 24),
 
               if (_errorMessage != null) ...[
@@ -548,6 +578,113 @@ class _OnboardingRegisterScreenState
                       ),
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Mandatory role choice: Parent or Teacher (mutually exclusive). The
+  /// user cannot proceed without selecting; there is no default.
+  Widget _buildRoleSelection() {
+    bool selected(String role) => _selectedRole == role;
+    return Row(
+      children: [
+        Expanded(
+          child: _roleCard(
+            key: const Key('onboarding-role-parent'),
+            role: 'parent',
+            title: 'Parent',
+            subtitle: 'Manage my children\'s learning',
+            icon: Icons.family_restroom_rounded,
+            isSelected: selected('parent'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _roleCard(
+            key: const Key('onboarding-role-teacher'),
+            role: 'teacher',
+            title: 'Teacher',
+            subtitle: 'Teach, share and connect',
+            icon: Icons.school_rounded,
+            isSelected: selected('teacher'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _roleCard({
+    required Key key,
+    required String role,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool isSelected,
+  }) {
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$title. $subtitle',
+      child: InkWell(
+        key: key,
+        onTap: () => setState(() => _selectedRole = role),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? LearnTzColors.primary.withValues(alpha: 0.08)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? LearnTzColors.primary
+                  : LearnTzColors.border,
+              width: isSelected ? 2 : 1.5,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 22,
+                    color: isSelected
+                        ? LearnTzColors.primary
+                        : LearnTzColors.textSecondary,
+                  ),
+                  const Spacer(),
+                  Icon(
+                    isSelected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_outlined,
+                    size: 20,
+                    color: isSelected
+                        ? LearnTzColors.primary
+                        : LearnTzColors.textSecondary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                style: LearnTzTypography.bodyRegular.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: LearnTzTypography.bodySmall.copyWith(
+                  color: LearnTzColors.textSecondary,
                 ),
               ),
             ],
