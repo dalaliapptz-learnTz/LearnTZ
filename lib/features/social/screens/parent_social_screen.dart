@@ -44,8 +44,9 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
   }
 
   void _onScroll() {
-    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 300)
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 300) {
       _loadMore();
+    }
   }
 
   Future<void> _load() async {
@@ -59,17 +60,19 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
       await _repo.getMyParentSocialProfile();
       ref.invalidate(parentSocialFeedProvider(null));
       final page = await ref.read(parentSocialFeedProvider(null).future);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _page = page;
           _busy = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = e.toString();
           _busy = false;
         });
+      }
     }
   }
 
@@ -78,12 +81,13 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
     if (_loadingMore ||
         page == null ||
         !page.hasMore ||
-        page.nextCursor == null)
+        page.nextCursor == null) {
       return;
+    }
     setState(() => _loadingMore = true);
     try {
       final next = await _repo.getParentSocialFeed(cursor: page.nextCursor);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _page = SocialFeedPage(
             posts: [...page.posts, ...next.posts],
@@ -92,6 +96,7 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
           );
           _loadingMore = false;
         });
+      }
     } catch (_) {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -174,10 +179,11 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
         ),
       );
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Could not load people: $e')));
+      }
     }
   }
 
@@ -202,9 +208,10 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                   child: FutureBuilder<List<Map<String, dynamic>>>(
                     future: _repo.getParentSocialComments(post.id),
                     builder: (context, snapshot) {
-                      if (!snapshot.hasData)
+                      if (!snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
-                      if (snapshot.data!.isEmpty)
+                      }
+                      if (snapshot.data!.isEmpty) {
                         return Center(
                           child: Text(
                             AppLocalizations.of(
@@ -212,6 +219,7 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                             )!.parentSocialCommentEmpty,
                           ),
                         );
+                      }
                       return ListView(
                         children: snapshot.data!
                             .map(
@@ -339,10 +347,11 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
                       itemCount: posts.length + (_loadingMore ? 1 : 0),
                       itemBuilder: (context, index) {
-                        if (index == posts.length)
+                        if (index == posts.length) {
                           return const Center(
                             child: CircularProgressIndicator(),
                           );
+                        }
                         final post = posts[index];
                         return Card(
                           margin: const EdgeInsets.only(bottom: 12),

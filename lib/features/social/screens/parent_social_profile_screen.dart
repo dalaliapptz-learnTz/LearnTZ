@@ -35,8 +35,9 @@ class ParentSocialProfileScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(child: Text(l10n.parentSocialUnavailable)),
         data: (data) {
-          if (data == null)
+          if (data == null) {
             return Center(child: Text(l10n.parentSocialUnavailable));
+          }
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),

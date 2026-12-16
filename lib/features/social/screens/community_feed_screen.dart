@@ -903,6 +903,7 @@ class CreateSocialPostSheet extends ConsumerStatefulWidget {
   final VoidCallback onCreated;
 
   const CreateSocialPostSheet({
+    super.key,
     this.authorLearnerId,
     this.parentUserId,
     this.sessionToken,

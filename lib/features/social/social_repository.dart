@@ -164,8 +164,9 @@ class SocialRepository {
         'p_session_token': ?sessionToken,
       },
     );
-    if (response is! List)
+    if (response is! List) {
       throw StateError('Invalid response when fetching social list: $response');
+    }
     return response
         .map(
           (item) => SocialFollowProfile.fromJson(
@@ -282,8 +283,9 @@ class SocialRepository {
       },
       action: 'post_create',
     );
-    if (response is Map)
+    if (response is Map) {
       return SocialPost.fromJson(Map<String, dynamic>.from(response));
+    }
     throw StateError('Invalid response when creating parent post: $response');
   }
 
@@ -312,14 +314,17 @@ class SocialRepository {
         'p_cursor_id': ?cursor?.id,
       },
     );
-    if (response is Map)
+    if (response is Map) {
       return SocialFeedPage.fromJson(Map<String, dynamic>.from(response));
+    }
     throw StateError('Invalid parent social feed response');
   }
 
   Future<Map<String, dynamic>> getMyParentSocialProfile() async {
     final response = await _supabase.rpc('get_my_parent_social_profile');
-    if (response is Map) return Map<String, dynamic>.from(response);
+    if (response is Map) {
+      return Map<String, dynamic>.from(response);
+    }
     throw StateError('Invalid parent social profile response');
   }
 
@@ -341,11 +346,12 @@ class SocialRepository {
       'get_parent_social_people',
       params: {'p_limit': limit},
     );
-    if (response is List)
+    if (response is List) {
       return response
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+    }
     return const [];
   }
 
@@ -652,11 +658,12 @@ class SocialRepository {
       'get_parent_social_post_comments',
       params: {'p_post_id': postId},
     );
-    if (response is List)
+    if (response is List) {
       return response
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+    }
     return const [];
   }
 
@@ -932,8 +939,9 @@ class SocialRepository {
       'prepare_parent_social_media_upload',
       params: {'p_declared_mime': declaredMime},
     );
-    if (prepared is! Map || prepared['storage_path'] is! String)
+    if (prepared is! Map || prepared['storage_path'] is! String) {
       throw StateError('Parent media preparation failed');
+    }
     final path = prepared['storage_path'] as String;
     await _supabase.storage
         .from('social-media')
