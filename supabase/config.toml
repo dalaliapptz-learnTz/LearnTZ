@@ -43,3 +43,9 @@ verify_jwt = false
 
 [functions.sign-social-media]
 verify_jwt = false
+
+[functions.verify-profile-picture]
+verify_jwt = false
+
+[functions.sign-profile-picture]
+verify_jwt = false

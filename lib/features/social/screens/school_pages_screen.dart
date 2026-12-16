@@ -1,0 +1,353 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/state/app_providers.dart';
+import '../social_repository.dart';
+import '../social_providers.dart';
+
+class SchoolPageDirectoryScreen extends ConsumerStatefulWidget {
+  const SchoolPageDirectoryScreen({super.key});
+
+  @override
+  ConsumerState<SchoolPageDirectoryScreen> createState() =>
+      _SchoolPageDirectoryScreenState();
+}
+
+class _SchoolPageDirectoryScreenState
+    extends ConsumerState<SchoolPageDirectoryScreen> {
+  final _search = TextEditingController();
+  final _country = TextEditingController();
+  final _region = TextEditingController();
+  final _district = TextEditingController();
+  List<Map<String, dynamic>> _pages = const [];
+  bool _loading = true;
+  String? _error;
+  int _page = 0;
+  bool _hasMore = false;
+
+  SocialRepository get _repository => ref.read(socialRepositoryProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _country.dispose();
+    _region.dispose();
+    _district.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        _loading = true;
+        _error = null;
+        _page = 0;
+      });
+    }
+    try {
+      final rows = await _repository.searchSchoolPages(
+        search: _search.text.trim().isEmpty ? null : _search.text.trim(),
+        countryCode: _country.text.trim().isEmpty ? null : _country.text.trim(),
+        region: _region.text.trim().isEmpty ? null : _region.text.trim(),
+        district: _district.text.trim().isEmpty ? null : _district.text.trim(),
+        page: reset ? 0 : _page + 1,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pages = reset ? rows : [..._pages, ...rows];
+        _page = reset ? 0 : _page + 1;
+        _hasMore = rows.length == 20;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.schoolPagesTitle),
+        actions: [
+          IconButton(
+            tooltip: l10n.schoolPagesApplications,
+            onPressed: () => context.push('/schools/applications'),
+            icon: const Icon(Icons.assignment_outlined),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Column(
+              children: [
+                TextField(
+                  controller: _search,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _load(reset: true),
+                  decoration: InputDecoration(
+                    labelText: l10n.schoolPagesSearchName,
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      onPressed: () => _load(reset: true),
+                      icon: const Icon(Icons.arrow_forward),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _country,
+                        textCapitalization: TextCapitalization.characters,
+                        onSubmitted: (_) => _load(reset: true),
+                        decoration: InputDecoration(
+                          labelText: l10n.schoolPagesCountryCode,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _region,
+                        onSubmitted: (_) => _load(reset: true),
+                        decoration: InputDecoration(
+                          labelText: l10n.schoolPagesRegion,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _district,
+                        onSubmitted: (_) => _load(reset: true),
+                        decoration: InputDecoration(
+                          labelText: l10n.schoolPagesDistrict,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.schoolPagesLoadError),
+                        TextButton(
+                          onPressed: () => _load(reset: true),
+                          child: Text(l10n.socialProfileRetry),
+                        ),
+                      ],
+                    ),
+                  )
+                : _pages.isEmpty
+                ? Center(child: Text(l10n.schoolPagesEmpty))
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                    itemCount: _pages.length + (_hasMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == _pages.length) {
+                        return Center(
+                          child: TextButton(
+                            onPressed: () => _load(reset: false),
+                            child: Text(l10n.schoolPagesLoadMore),
+                          ),
+                        );
+                      }
+                      final page = _pages[index];
+                      final location =
+                          [
+                                page['locality'],
+                                page['district'],
+                                page['region'],
+                                page['country_name'],
+                              ]
+                              .whereType<String>()
+                              .where((part) => part.isNotEmpty)
+                              .join(', ');
+                      return Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.account_balance),
+                          ),
+                          title: Text(page['display_name']?.toString() ?? ''),
+                          subtitle: Text(location),
+                          trailing: const Icon(
+                            Icons.verified,
+                            color: Color(0xff0f4c81),
+                          ),
+                          onTap: () => context.push('/schools/${page['id']}'),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SchoolPublicPageScreen extends ConsumerStatefulWidget {
+  const SchoolPublicPageScreen({super.key, required this.schoolPageId});
+
+  final String schoolPageId;
+
+  @override
+  ConsumerState<SchoolPublicPageScreen> createState() =>
+      _SchoolPublicPageScreenState();
+}
+
+class _SchoolPublicPageScreenState
+    extends ConsumerState<SchoolPublicPageScreen> {
+  late Future<Map<String, dynamic>?> _page;
+
+  @override
+  void initState() {
+    super.initState();
+    _page = ref
+        .read(socialRepositoryProvider)
+        .getSchoolPagePublicProfile(widget.schoolPageId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.schoolPagesTitle)),
+      body: FutureBuilder<Map<String, dynamic>?>(
+        future: _page,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final school = snapshot.data;
+          if (school == null) {
+            return Center(child: Text(l10n.schoolPagesNotFound));
+          }
+          final levels =
+              (school['education_levels'] as List<dynamic>? ?? const [])
+                  .map((value) => value.toString())
+                  .join(', ');
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              CircleAvatar(
+                radius: 42,
+                child: const Icon(Icons.account_balance, size: 42),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                school['display_name']?.toString() ?? '',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              Text(
+                [
+                      school['locality'],
+                      school['district'],
+                      school['region'],
+                      school['country_name'],
+                    ]
+                    .whereType<String>()
+                    .where((part) => part.isNotEmpty)
+                    .join(', '),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              if (ref.watch(supabaseClientProvider)?.auth.currentSession !=
+                  null)
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    try {
+                      await ref
+                          .read(socialRepositoryProvider)
+                          .toggleSchoolPageFollow(widget.schoolPageId);
+                      if (!context.mounted) return;
+                      setState(
+                        () => _page = ref
+                            .read(socialRepositoryProvider)
+                            .getSchoolPagePublicProfile(widget.schoolPageId),
+                      );
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(error.toString())),
+                        );
+                      }
+                    }
+                  },
+                  icon: Icon(
+                    school['viewer_is_following'] == true
+                        ? Icons.check
+                        : Icons.add,
+                  ),
+                  label: Text(
+                    '${school['viewer_is_following'] == true ? l10n.parentSocialUnfollow : l10n.schoolPagesFollow} · ${school['followers_count'] ?? 0}',
+                  ),
+                ),
+              const SizedBox(height: 20),
+              _SchoolSection(
+                title: l10n.schoolPagesAbout,
+                body: school['description']?.toString() ?? '',
+              ),
+              _SchoolSection(title: l10n.schoolPagesAcademics, body: levels),
+              _SchoolSection(
+                title: l10n.schoolPagesEvents,
+                body: l10n.schoolPagesEventsComingSoon,
+              ),
+              _SchoolSection(
+                title: l10n.schoolPagesPosts,
+                body: l10n.schoolPagesPostsComingSoon,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SchoolSection extends StatelessWidget {
+  const _SchoolSection({required this.title, required this.body});
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(body),
+        ],
+      ),
+    ),
+  );
+}

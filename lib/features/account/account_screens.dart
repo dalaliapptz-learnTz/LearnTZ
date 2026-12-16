@@ -1,12 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/auth_providers.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/design_system/components/components.dart' as ds;
+import '../../core/design_system/components/app_avatar.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/storage/profile_picture_avatar.dart';
+import '../../core/storage/profile_picture_providers.dart';
+import '../../core/storage/profile_picture_service.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/state/app_providers.dart';
 import '../admin/admin_providers.dart';
@@ -100,9 +105,11 @@ class AccountScreen extends ConsumerWidget {
                       // 1. Warm Full-Width Identity & Status Header Card
                       _buildIdentityHeader(
                         context: context,
+                        ref: ref,
                         l10n: l10n,
                         profile: profile,
                         email: user?.email ?? '',
+                        userId: user?.id,
                         canAccessAdmin: canAccessAdmin,
                         canAccessCurriculum: canAccessCurriculum,
                       ),
@@ -545,9 +552,11 @@ class AccountScreen extends ConsumerWidget {
 
   Widget _buildIdentityHeader({
     required BuildContext context,
+    required WidgetRef ref,
     required AppLocalizations l10n,
     required AsyncValue<ParentProfile> profile,
     required String email,
+    required String? userId,
     required bool canAccessAdmin,
     required bool canAccessCurriculum,
   }) {
@@ -605,15 +614,19 @@ class AccountScreen extends ConsumerWidget {
                     : l10n.parentDashboardTitle;
                 return Row(
                   children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: const Color(0xFF0F4C81),
-                      child: Text(
-                        initials,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                    InkWell(
+                      onTap: userId == null ? null : () => _pickParentProfilePicture(context, ref, userId),
+                      borderRadius: BorderRadius.circular(28),
+                      child: Tooltip(
+                        message: l10n.profilePictureChange,
+                        child: ProfilePictureAvatar(
+                          storagePath: value.avatarStoragePath,
+                          viewerKind: 'parent',
+                          initials: initials,
+                          size: AppAvatarSize.md,
+                          backgroundColor: const Color(0xFF0F4C81),
+                          foregroundColor: Colors.white,
+                          semanticLabel: displayName,
                         ),
                       ),
                     ),
@@ -679,6 +692,54 @@ class AccountScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _pickParentProfilePicture(
+    BuildContext context,
+    WidgetRef ref,
+    String userId,
+  ) async {
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (image == null || !context.mounted) return;
+    final bytes = await image.readAsBytes();
+    if (!context.mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureTooLarge)),
+      );
+      return;
+    }
+    final mimeType = detectProfilePictureMimeType(bytes);
+    if (mimeType == null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)!.profilePictureUnavailable),
+        ));
+      }
+      return;
+    }
+    try {
+      final service = ref.read(profilePictureServiceProvider);
+      if (service == null) throw StateError('Profile pictures are unavailable');
+      await service.upload(
+        ownerKind: 'parent',
+        ownerId: userId,
+        bytes: bytes,
+        mimeType: mimeType,
+      );
+      ref.invalidate(parentProfileProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureSaveFailed(error.toString()))),
+        );
+      }
+    }
   }
 
   Widget _buildStaffWorkspacesSection({

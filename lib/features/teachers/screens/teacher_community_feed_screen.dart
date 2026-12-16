@@ -10,6 +10,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/app_environment.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/design_system/components/app_avatar.dart';
+import '../../../core/storage/profile_picture_avatar.dart';
+import '../../../core/storage/profile_picture_providers.dart';
+import '../../../core/storage/profile_picture_service.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../social/social_models.dart';
@@ -17,6 +21,7 @@ import '../../social/social_providers.dart';
 import '../../social/video_thumbnail_extractor.dart';
 import '../../social/widgets/social_feed_layout.dart';
 import '../../social/widgets/social_media_gallery.dart';
+import '../../social/widgets/social_author_avatar.dart';
 import '../../social/widgets/social_post_widgets.dart';
 import '../../social/widgets/teacher_shorts_feed.dart';
 import '../../social/widgets/social_sheet_chrome.dart';
@@ -388,14 +393,14 @@ class _TeacherCommunityFeedScreenState
 /// Signed-in teacher's compact social identity strip (display name, points,
 /// verified badge, bio) above the feed chips. Hidden while the profile
 /// loads or errors — the feed itself stays usable.
-class _TeacherProfileHeader extends StatelessWidget {
+class _TeacherProfileHeader extends ConsumerWidget {
   final TeacherSocialProfile profile;
   final VoidCallback onEdit;
 
   const _TeacherProfileHeader({required this.profile, required this.onEdit});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final avatar = getAvatarPreset(profile.avatarPreset);
     final subtitle = [
@@ -406,10 +411,14 @@ class _TeacherProfileHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
+          ProfilePictureAvatar(
+            storagePath: profile.avatarStoragePath,
+            viewerKind: 'teacher',
+            presetIcon: avatar.icon,
+            size: AppAvatarSize.md,
             backgroundColor: avatar.primaryColor,
-            child: Icon(avatar.icon, size: 20, color: Colors.white),
+            foregroundColor: Colors.white,
+            semanticLabel: profile.displayName,
           ),
           const SizedBox(width: LearnTzSpacing.sm),
           Expanded(
@@ -577,10 +586,12 @@ class _TeacherPostCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: avatar.primaryColor,
-                  child: Icon(avatar.icon, size: 20, color: Colors.white),
+                SocialAuthorAvatar(
+                  authorId: post.authorTeacherUserId ?? post.authorLearnerId,
+                  authorKind: post.authorTeacherUserId == null ? 'learner' : 'teacher',
+                  viewerKind: 'teacher',
+                  preset: post.authorAvatarPreset,
+                  size: AppAvatarSize.lg,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1779,6 +1790,9 @@ class _EditTeacherSocialProfileSheetState
   String _visibility = 'public';
   bool _allowFollowerRequests = true;
   bool _isSaving = false;
+  Uint8List? _pictureBytes;
+  String _pictureMime = 'image/jpeg';
+  bool _removePicture = false;
 
   static const _visibilities = ['public', 'school_only', 'private'];
 
@@ -1828,6 +1842,19 @@ class _EditTeacherSocialProfileSheetState
             profileVisibility: _visibility,
             allowFollowerRequests: _allowFollowerRequests,
           );
+      final pictures = ref.read(profilePictureServiceProvider);
+      if (_pictureBytes case final bytes?) {
+        if (pictures == null) throw StateError('Profile pictures are unavailable');
+        await pictures.upload(
+          ownerKind: 'teacher',
+          ownerId: widget.profile.userId,
+          bytes: bytes,
+          mimeType: _pictureMime,
+        );
+      } else if (_removePicture) {
+        if (pictures == null) throw StateError('Profile pictures are unavailable');
+        await pictures.clear(ownerKind: 'teacher', ownerId: widget.profile.userId);
+      }
       if (!mounted) return;
       ref.invalidate(myTeacherSocialProfileProvider);
       Navigator.pop(context);
@@ -1845,6 +1872,36 @@ class _EditTeacherSocialProfileSheetState
     }
   }
 
+  Future<void> _pickProfilePicture() async {
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (image == null) return;
+    final bytes = await image.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureTooLarge)),
+      );
+      return;
+    }
+    final mimeType = detectProfilePictureMimeType(bytes);
+    if (mimeType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureUnavailable)),
+      );
+      return;
+    }
+    setState(() {
+      _pictureBytes = bytes;
+      _pictureMime = mimeType;
+      _removePicture = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -1855,6 +1912,29 @@ class _EditTeacherSocialProfileSheetState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundImage: _pictureBytes == null ? null : MemoryImage(_pictureBytes!),
+                child: _pictureBytes == null ? const Icon(Icons.person_outline) : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: OutlinedButton.icon(
+                onPressed: _isSaving ? null : _pickProfilePicture,
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(l10n.profilePictureAdd),
+              )),
+              if (widget.profile.avatarStoragePath != null || _pictureBytes != null)
+                IconButton(
+                  tooltip: l10n.profilePictureRemove,
+                  onPressed: _isSaving ? null : () => setState(() {
+                    _pictureBytes = null;
+                    _removePicture = true;
+                  }),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+            ]),
+            const SizedBox(height: 14),
             TextFormField(
               controller: _nameController,
               maxLength: 50,

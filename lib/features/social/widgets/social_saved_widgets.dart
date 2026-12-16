@@ -6,6 +6,7 @@ import '../../../core/routing/app_navigator.dart';
 import '../../../core/routing/app_router.dart';
 import '../social_models.dart';
 import 'social_media_gallery.dart';
+import 'social_author_avatar.dart';
 import 'social_post_widgets.dart';
 
 export 'social_post_widgets.dart' show AuthorKindChip;
@@ -228,11 +229,12 @@ class SavedAvatarRow extends StatelessWidget {
                   context,
                   AppRoutes.socialProfileFor(post.authorLearnerId),
                 ),
-          child: AppAvatar(
-            presetIcon: preset.icon,
+          child: SocialAuthorAvatar(
+            authorId: post.authorTeacherUserId ?? post.authorLearnerId,
+            authorKind: post.authorTeacherUserId == null ? 'learner' : 'teacher',
+            viewerKind: 'learner',
+            preset: post.authorAvatarPreset,
             size: AppAvatarSize.lg,
-            backgroundColor: preset.primaryColor,
-            foregroundColor: Colors.white,
           ),
         ),
         const SizedBox(width: LearnTzSpacing.sm),

@@ -11,6 +11,24 @@ final socialRepositoryProvider = Provider<SocialRepository>((ref) {
   return SocialRepository();
 });
 
+/// Independent authenticated Parent global feed; no learner ID/session is
+/// accepted by this provider or its server RPC.
+final parentSocialFeedProvider =
+    FutureProvider.family<SocialFeedPage, SocialFeedCursor?>(
+      (ref, cursor) => ref
+          .read(socialRepositoryProvider)
+          .getParentSocialFeed(cursor: cursor),
+    );
+final parentSocialPublicProfileProvider =
+    FutureProvider.family<
+      Map<String, dynamic>?,
+      ({String kind, String userId})
+    >(
+      (ref, args) => ref
+          .read(socialRepositoryProvider)
+          .getParentSocialPublicProfile(kind: args.kind, userId: args.userId),
+    );
+
 typedef SocialLearnerIdentity = ({
   String learnerId,
   String? sessionToken,
@@ -46,10 +64,32 @@ final learnerSocialProfileProvider =
       );
     });
 
-final learnerFollowersProvider = FutureProvider.family<List<SocialFollowProfile>, ({String profileLearnerId, String viewerLearnerId, String? sessionToken})>((ref, args) =>
-  ref.watch(socialRepositoryProvider).getFollowers(profileLearnerId: args.profileLearnerId, viewerLearnerId: args.viewerLearnerId, sessionToken: args.sessionToken));
-final learnerFollowingProvider = FutureProvider.family<List<SocialFollowProfile>, ({String profileLearnerId, String viewerLearnerId, String? sessionToken})>((ref, args) =>
-  ref.watch(socialRepositoryProvider).getFollowing(profileLearnerId: args.profileLearnerId, viewerLearnerId: args.viewerLearnerId, sessionToken: args.sessionToken));
+final learnerFollowersProvider =
+    FutureProvider.family<
+      List<SocialFollowProfile>,
+      ({String profileLearnerId, String viewerLearnerId, String? sessionToken})
+    >(
+      (ref, args) => ref
+          .watch(socialRepositoryProvider)
+          .getFollowers(
+            profileLearnerId: args.profileLearnerId,
+            viewerLearnerId: args.viewerLearnerId,
+            sessionToken: args.sessionToken,
+          ),
+    );
+final learnerFollowingProvider =
+    FutureProvider.family<
+      List<SocialFollowProfile>,
+      ({String profileLearnerId, String viewerLearnerId, String? sessionToken})
+    >(
+      (ref, args) => ref
+          .watch(socialRepositoryProvider)
+          .getFollowing(
+            profileLearnerId: args.profileLearnerId,
+            viewerLearnerId: args.viewerLearnerId,
+            sessionToken: args.sessionToken,
+          ),
+    );
 
 final publicLearnerSocialProfileProvider =
     FutureProvider.family<

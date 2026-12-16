@@ -288,6 +288,38 @@ Deno.test("parseMediaPath resolves teacher prefix and rejects forgeries", async 
   assertEquals(parseMediaPath("teachers/" + TEACHER_ID + "/nested/photo.png"), null);
 });
 
+Deno.test("parent media verification requires the authenticated owner signal", async () => {
+  const { parseMediaPath } = await import("../_shared/social_media.ts");
+  const path = `parents/${TEACHER_ID}/photo.jpg`;
+  const parsed = parseMediaPath(path);
+  assertEquals(parsed && "parentId" in parsed ? parsed.parentId : null, TEACHER_ID);
+  assertEquals(parseMediaPath(`parents/${TEACHER_ID}/nested/photo.jpg`), null);
+  assertEquals(decideVerifyAuthorization(gateSignals({ hasUserBearer: true })), false);
+  assertEquals(decideVerifyAuthorization(gateSignals({ hasUserBearer: true, userIsParentOwner: true })), true);
+});
+
+Deno.test("parent media verification registers against the parent actor id", async () => {
+  let registeredOwner: string | null = null;
+  const req = new Request("https://edge.local/verify-social-media", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storage_path: `parents/${TEACHER_ID}/image.png`, declared_mime: "image/png" }),
+  });
+  const deps: MediaVerifierDeps = {
+    downloadObject: async () => pngBytes(),
+    registerMedia: async () => ({ ok: false, error: "wrong learner path" }),
+    registerParentMedia: async (owner, _path, _mime, _size) => {
+      registeredOwner = owner;
+      return { ok: true, mediaId: "parent-media" };
+    },
+    rejectMedia: async () => {},
+    removeObject: async () => {},
+  };
+  const response = await handleVerifySocialMedia(req, deps);
+  assertEquals(response.status, 200);
+  assertEquals(registeredOwner, TEACHER_ID);
+});
+
 Deno.test("verify gate allows teacher owner JWT, rejects bare bearer", () => {
   assertEquals(
     decideVerifyAuthorization(

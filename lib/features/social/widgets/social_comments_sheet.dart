@@ -180,6 +180,9 @@ class _SocialCommentsSheetState extends ConsumerState<SocialCommentsSheet> {
                   final isReply = comment.parentCommentId != null;
                   return SocialCommentTile(
                     comment: comment,
+                    viewerKind: 'learner',
+                    viewerLearnerId: widget.viewerLearnerId,
+                    sessionToken: widget.sessionToken,
                     isReadOnly: widget.isReadOnly,
                     onReply: (!widget.isReadOnly && !isReply)
                         ? () => setState(() {

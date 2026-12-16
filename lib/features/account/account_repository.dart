@@ -8,6 +8,7 @@ class ParentProfile {
     required this.fullName,
     required this.createdAt,
     required this.countryCode,
+    this.avatarStoragePath,
   });
 
   factory ParentProfile.fromJson(Map<String, dynamic> json) {
@@ -16,6 +17,7 @@ class ParentProfile {
       fullName: json['full_name'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       countryCode: json['country_code'] as String,
+      avatarStoragePath: json['avatar_storage_path'] as String?,
     );
   }
 
@@ -23,6 +25,7 @@ class ParentProfile {
   final String fullName;
   final DateTime createdAt;
   final String countryCode;
+  final String? avatarStoragePath;
 }
 
 class AccountRepository {
@@ -36,7 +39,7 @@ class AccountRepository {
 
     final data = await _client
         .from('profiles')
-        .select('id, full_name, created_at')
+        .select('id, full_name, created_at, avatar_storage_path')
         .eq('id', user.id)
         .single();
     final account = await _client
@@ -59,7 +62,7 @@ class AccountRepository {
         .from('profiles')
         .update({'full_name': fullName.trim()})
         .eq('id', user.id)
-        .select('id, full_name, created_at')
+        .select('id, full_name, created_at, avatar_storage_path')
         .single();
     final account = await _client
         .from('parent_accounts')

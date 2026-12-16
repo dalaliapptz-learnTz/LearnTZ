@@ -29,7 +29,7 @@ class AuthRepository {
         'country_code': countryCode,
         if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
           'phone_number': phoneNumber.trim(),
-        if (accountRole != null) 'account_role': accountRole,
+        'account_role': ?accountRole,
       },
     );
   }

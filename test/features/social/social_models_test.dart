@@ -2,6 +2,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:learntz/features/social/social_models.dart';
 
 void main() {
+  test('SocialPost preserves explicit parent public/private visibility', () {
+    final post = SocialPost.fromJson({
+      'id': 'parent-post',
+      'author_parent_user_id': 'parent-user',
+      'author_display_name': 'Parent',
+      'author_avatar_preset': 'owl_scholar',
+      'author_kind': 'parent',
+      'visibility': 'private',
+      'post_type': 'discovery',
+      'title': 'Question',
+      'content': 'How do you support reading?',
+      'created_at': '2026-12-16T10:00:00Z',
+    });
+    expect(post.authorKind, 'parent');
+    expect(post.authorParentUserId, 'parent-user');
+    expect(post.visibility, 'private');
+    expect(post.toJson()['visibility'], 'private');
+  });
+
   group('AvatarPreset tests', () {
     test('kAvatarPresets contains 8 unique child-safe animal personas', () {
       expect(kAvatarPresets.length, 8);

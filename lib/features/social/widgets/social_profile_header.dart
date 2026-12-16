@@ -1,9 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_navigator.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/storage/profile_picture_avatar.dart';
 import '../social_models.dart';
 import 'social_post_widgets.dart';
 
@@ -11,20 +13,24 @@ import 'social_post_widgets.dart';
 /// kind chip, bio, and primary actions. Shared by every account kind —
 /// role-specific data (grade/school) is rendered only when the server
 /// payload already authorized it.
-class SocialProfileHeader extends StatelessWidget {
+class SocialProfileHeader extends ConsumerWidget {
   const SocialProfileHeader({
     super.key,
     required this.profile,
     required this.child,
+    this.viewerLearnerId,
+    this.sessionToken,
   });
 
   final LearnerSocialProfile profile;
+  final String? viewerLearnerId;
+  final String? sessionToken;
 
   /// Action area (Edit for owner, follow/mute/block/report for others).
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final avatar = getAvatarPreset(profile.avatarPreset);
     final subline = <String?>[
       if (profile.gradeName != null && profile.gradeName!.isNotEmpty)
@@ -73,7 +79,11 @@ class SocialProfileHeader extends StatelessWidget {
                         width: 3,
                       ),
                     ),
-                    child: AppAvatar(
+                    child: ProfilePictureAvatar(
+                      storagePath: profile.avatarStoragePath,
+                      viewerKind: 'learner',
+                      viewerLearnerId: viewerLearnerId,
+                      sessionToken: sessionToken,
                       presetIcon: avatar.icon,
                       size: AppAvatarSize.xl,
                       backgroundColor: avatar.primaryColor,

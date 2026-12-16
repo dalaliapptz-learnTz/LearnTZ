@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _learnerId = 'learner-1';
 const _storagePath = 'learners/learner-1/abc.jpg';
+const _parentStoragePath = 'parents/parent-1/abc.jpg';
 
 // 1x1 transparent PNG.
 final _pngBytes = Uint8List.fromList(const [
@@ -83,6 +84,15 @@ class _ComposerStubRepository extends SocialRepository {
   }
 
   @override
+  Future<String> uploadParentSocialMediaBytes({
+    required List<int> bytes,
+    required String declaredMime,
+  }) async {
+    calls.add('parentUpload');
+    return _parentStoragePath;
+  }
+
+  @override
   Future<Map<String, dynamic>> verifyUploadedSocialMedia({
     required String storagePath,
     required String declaredMime,
@@ -125,6 +135,28 @@ class _ComposerStubRepository extends SocialRepository {
   }
 
   @override
+  Future<SocialPost> publishParentSocialPost({
+    required String postType,
+    required String title,
+    required String content,
+    String visibility = 'public',
+  }) async {
+    calls.add('parentPublish:$visibility');
+    return SocialPost(
+      id: 'parent-post-1',
+      authorLearnerId: '',
+      authorParentUserId: 'parent-1',
+      authorKind: 'parent',
+      authorDisplayName: 'Parent',
+      authorAvatarPreset: 'owl_scholar',
+      postType: postType,
+      title: title,
+      content: content,
+      createdAt: DateTime.utc(2026, 12, 11),
+    );
+  }
+
+  @override
   Future<bool> attachMediaToPost({
     required String postId,
     required String learnerId,
@@ -136,6 +168,15 @@ class _ComposerStubRepository extends SocialRepository {
       _attachAttempted = true;
       throw StateError('attach boom');
     }
+    return true;
+  }
+
+  @override
+  Future<bool> attachParentSocialMedia({
+    required String postId,
+    required String mediaId,
+  }) async {
+    calls.add('parentAttach:$postId:$mediaId');
     return true;
   }
 
@@ -194,6 +235,29 @@ Widget _buildFeed(_ComposerStubRepository repo) {
     ),
   );
 }
+
+Widget _buildParentComposer(_ComposerStubRepository repo) => ProviderScope(
+  overrides: [socialRepositoryProvider.overrideWithValue(repo)],
+  child: MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => CreateSocialPostSheet(
+              parentUserId: 'parent-1',
+              onCreated: () {},
+            ),
+          ),
+          child: const Text('Open Parent Composer'),
+        ),
+      ),
+    ),
+  ),
+);
 
 Future<void> _openComposer(WidgetTester tester) async {
   await tester.tap(find.text('Ask / Share'));
@@ -291,6 +355,30 @@ void main() {
       'attach:post-1:media-1',
     ]);
     expect(find.text('Share with Educational Community'), findsNothing);
+  });
+
+  testWidgets('Parent image post uses Parent identity and Parent media RPCs', (
+    tester,
+  ) async {
+    final repo = _ComposerStubRepository();
+    picker.picked = [
+      XFile.fromData(_pngBytes, name: 'photo.png', mimeType: 'image/png'),
+    ];
+    await tester.pumpWidget(_buildParentComposer(repo));
+    await tester.tap(find.text('Open Parent Composer'));
+    await tester.pumpAndSettle();
+    await _fillForm(tester);
+    await _pickOneImage(tester);
+    await tester.ensureVisible(find.text('Publish to Parent Social'));
+    await tester.tap(find.text('Publish to Parent Social'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, [
+      'parentUpload',
+      'verify:$_parentStoragePath',
+      'parentPublish:public',
+      'parentAttach:parent-post-1:media-1',
+    ]);
+    expect(find.text('Create a Parent post'), findsNothing);
   });
 
   testWidgets('attach failure retry reuses the created post (no duplicate)', (

@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select has_table('public','school_category_catalog','school category catalogue exists');
+select has_table('public','school_ownership_catalog','school ownership catalogue exists');
+select ok((select relrowsecurity from pg_class where oid='public.school_category_catalog'::regclass),'category catalogue has RLS');
+select ok((select relrowsecurity from pg_class where oid='public.school_ownership_catalog'::regclass),'ownership catalogue has RLS');
+select ok(has_table_privilege('anon','public.school_category_catalog','SELECT'),'anonymous clients can read enabled category labels');
+select ok(not has_table_privilege('authenticated','public.school_category_catalog','INSERT'),'clients cannot edit category configuration');
+select ok((select count(*)=8 from public.school_category_catalog where is_enabled),'approved school categories are configured in data');
+select ok((select count(*)=6 from public.school_ownership_catalog where is_enabled),'ownership types are configured in data');
+select * from finish();
+rollback;

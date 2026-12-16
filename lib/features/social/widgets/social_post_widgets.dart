@@ -257,6 +257,7 @@ class ReactionButton extends ConsumerWidget {
   final String viewerLearnerId;
   final String? sessionToken;
   final bool isTeacherViewer;
+  final String? parentUserId;
   final ValueChanged<SocialPost> onReplace;
   final SocialPost? Function(String postId, String type) onOptimistic;
 
@@ -268,6 +269,7 @@ class ReactionButton extends ConsumerWidget {
     required this.viewerLearnerId,
     required this.sessionToken,
     this.isTeacherViewer = false,
+    this.parentUserId,
     required this.onReplace,
     required this.onOptimistic,
   });
@@ -280,6 +282,10 @@ class ReactionButton extends ConsumerWidget {
         await ref
             .read(socialRepositoryProvider)
             .toggleTeacherReaction(postId: postId, reactionType: type);
+      } else if (parentUserId != null) {
+        await ref
+            .read(socialRepositoryProvider)
+            .toggleParentReaction(postId: postId, reactionType: type);
       } else {
         await ref
             .read(socialRepositoryProvider)

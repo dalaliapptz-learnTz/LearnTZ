@@ -280,6 +280,7 @@ class _TeacherCommentsSheetState extends ConsumerState<TeacherCommentsSheet> {
             final isReply = comment.parentCommentId != null;
             return SocialCommentTile(
               comment: comment,
+              viewerKind: 'teacher',
               isReadOnly: widget.isReadOnly,
               onReply: (!widget.isReadOnly && !isReply)
                   ? () => setState(() {

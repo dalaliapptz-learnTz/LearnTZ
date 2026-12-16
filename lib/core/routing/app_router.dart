@@ -67,6 +67,11 @@ import '../../features/onboarding/screens/onboarding_otp_screen.dart';
 import '../../features/onboarding/screens/onboarding_register_screen.dart';
 import '../../features/progression/screens/parent_progression_notifications_screen.dart';
 import '../../features/social/screens/community_feed_screen.dart';
+import '../../features/social/screens/parent_social_screen.dart';
+import '../../features/social/screens/parent_social_profile_screen.dart';
+import '../../features/social/screens/school_pages_screen.dart';
+import '../../features/schools/school_application_screen.dart';
+import '../../features/admin/screens/school_verification_admin_screen.dart';
 import '../../features/social/screens/communities_hub_screen.dart';
 import '../../features/social/screens/saved_posts_screen.dart';
 import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
@@ -146,6 +151,7 @@ abstract final class AppRoutes {
   static String adminTeacherVerificationDetail(String applicationId) =>
       '/admin/verification/$applicationId';
   static const adminTeacherAccess = '/admin/teacher-access';
+  static const adminSchoolVerification = '/admin/school-pages';
   static String adminTeacherAccessDetail(String applicationId) =>
       '/admin/teacher-access/$applicationId';
   static const curriculumAdmin = '/admin/curriculum';
@@ -164,6 +170,11 @@ abstract final class AppRoutes {
   static const challenges = '/social/challenges';
   static const communities = '/social/communities';
   static const communityFeed = '/social/feed';
+  static const parentSocial = '/social/parent';
+  static const parentSocialProfile = '/social/parent-profile';
+  static const schoolPageDirectory = '/schools';
+  static const schoolApplications = '/schools/applications';
+  static const schoolApplicationForm = '/schools/apply';
   static const notifications = '/social/notifications';
   static const peopleYouMayKnow = '/social/people';
   static const contactMatching = '/social/contact-matching';
@@ -237,6 +248,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final learnerSession = ref.read(activeLearnerSessionProvider);
       final isChildMode = learnerSession.asData?.value != null;
       final isSocialRoute = path.startsWith('/social/');
+      final isParentSocialRoute =
+          path == AppRoutes.parentSocial ||
+          path == AppRoutes.parentSocialProfile ||
+          path == AppRoutes.schoolPageDirectory ||
+          path.startsWith('${AppRoutes.schoolPageDirectory}/');
 
       if (isSocialRoute && !isSignedIn && learnerSession.isLoading) {
         return null;
@@ -264,6 +280,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // the RPCs authorize the session server-side; parent-only surfaces
         // stay blocked below.
         if (isSocialRoute &&
+            !isParentSocialRoute &&
             path != AppRoutes.socialProfile &&
             path != AppRoutes.communityFeed &&
             path != AppRoutes.socialSaved &&
@@ -395,6 +412,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           (path.startsWith('${AppRoutes.admin}/') && !isAdminPublicRoute) ||
           (path == AppRoutes.learn && !isChildMode) ||
           (path.startsWith('${AppRoutes.learn}/') && !isChildMode) ||
+          path == AppRoutes.schoolApplications ||
+          path == AppRoutes.schoolApplicationForm ||
           (isSocialRoute && !isChildMode) ||
           path == AppRoutes.authorNewLesson ||
           path == AppRoutes.examUpload;
@@ -424,6 +443,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           !learnerSession.isLoading &&
           !hasActiveLearner &&
           path != AppRoutes.contactMatching &&
+          !isParentSocialRoute &&
           !isProfileDeepLink) {
         return AppRoutes.parentDashboard;
       }
@@ -721,6 +741,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const TeacherAccessAdminScreen(),
           ),
           GoRoute(
+            path: AppRoutes.adminSchoolVerification,
+            builder: (context, state) => const SchoolVerificationAdminScreen(),
+          ),
+          GoRoute(
             path: '/admin/teacher-access/:applicationId',
             builder: (context, state) => TeacherAccessReviewScreen(
               applicationId: state.pathParameters['applicationId']!,
@@ -750,6 +774,35 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => CommunityFeedScreen(
               communityId: state.uri.queryParameters['communityId'],
             ),
+          ),
+          GoRoute(
+            path: AppRoutes.parentSocial,
+            builder: (context, state) => const ParentSocialScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.parentSocialProfile,
+            builder: (context, state) => ParentSocialProfileScreen(
+              userId: state.uri.queryParameters['userId'] ?? '',
+              kind: state.uri.queryParameters['kind'] ?? 'parent',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.schoolPageDirectory,
+            builder: (context, state) => const SchoolPageDirectoryScreen(),
+          ),
+          GoRoute(
+            path: '${AppRoutes.schoolPageDirectory}/:schoolPageId',
+            builder: (context, state) => SchoolPublicPageScreen(
+              schoolPageId: state.pathParameters['schoolPageId']!,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.schoolApplications,
+            builder: (context, state) => const SchoolApplicationsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.schoolApplicationForm,
+            builder: (context, state) => const SchoolApplicationFormScreen(),
           ),
           GoRoute(
             path: AppRoutes.socialSaved,

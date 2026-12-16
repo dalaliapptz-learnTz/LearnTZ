@@ -60,6 +60,7 @@ Deno.serve(async (req) => {
     userIsAuthorizedParent: false,
     userIsAdmin: false,
     userIsTeacherOwner: false,
+    userIsParentOwner: false,
   };
   if (!authorized && sessionToken && payloadPath) {
     const { data, error } = await supabase.rpc("can_upload_social_media_object", {
@@ -123,6 +124,12 @@ Deno.serve(async (req) => {
           { p_storage_path: payloadPath },
         );
         if (isTeacherOwner === true) signals.userIsTeacherOwner = true;
+      if (payloadPath) {
+        const isParentOwner = await rpcAsUser(
+          "can_verify_parent_social_media", { p_storage_path: payloadPath },
+        );
+        if (isParentOwner === true) signals.userIsParentOwner = true;
+      }
       }
       const isAdmin = await rpcAsUser("has_role", { p_role: "super_admin" });
       if (isAdmin === true) signals.userIsAdmin = true;
@@ -173,6 +180,21 @@ Deno.serve(async (req) => {
           p_thumbnail_storage_path: info?.thumbnailStoragePath ?? null,
         })
         .single();
+      if (error) return { ok: false, error: error.message };
+      const row = data as { id?: string } | null;
+      return { ok: true, mediaId: row?.id };
+    },
+    registerParentMedia: async (parentId, path, mime, size, info) => {
+      const { data, error } = await supabase.rpc("register_parent_social_media_upload", {
+        p_parent_user_id: parentId,
+        p_storage_path: path,
+        p_verified_mime: mime,
+        p_file_size_bytes: size,
+        p_duration_seconds: info?.durationSeconds ?? null,
+        p_width: info?.width ?? null,
+        p_height: info?.height ?? null,
+        p_thumbnail_storage_path: info?.thumbnailStoragePath ?? null,
+      }).single();
       if (error) return { ok: false, error: error.message };
       const row = data as { id?: string } | null;
       return { ok: true, mediaId: row?.id };

@@ -128,20 +128,51 @@ class SocialRepository {
     );
   }
 
-  Future<List<SocialFollowProfile>> getFollowers({required String profileLearnerId, required String viewerLearnerId, String? sessionToken}) =>
-      _getFollowList('get_learner_followers', profileLearnerId, viewerLearnerId, sessionToken);
+  Future<List<SocialFollowProfile>> getFollowers({
+    required String profileLearnerId,
+    required String viewerLearnerId,
+    String? sessionToken,
+  }) => _getFollowList(
+    'get_learner_followers',
+    profileLearnerId,
+    viewerLearnerId,
+    sessionToken,
+  );
 
-  Future<List<SocialFollowProfile>> getFollowing({required String profileLearnerId, required String viewerLearnerId, String? sessionToken}) =>
-      _getFollowList('get_learner_following', profileLearnerId, viewerLearnerId, sessionToken);
+  Future<List<SocialFollowProfile>> getFollowing({
+    required String profileLearnerId,
+    required String viewerLearnerId,
+    String? sessionToken,
+  }) => _getFollowList(
+    'get_learner_following',
+    profileLearnerId,
+    viewerLearnerId,
+    sessionToken,
+  );
 
-  Future<List<SocialFollowProfile>> _getFollowList(String rpc, String profileLearnerId, String viewerLearnerId, String? sessionToken) async {
-    final response = await _supabase.rpc(rpc, params: {
-      'p_profile_learner_id': profileLearnerId,
-      'p_viewer_learner_id': viewerLearnerId,
-      'p_session_token': ?sessionToken,
-    });
-    if (response is! List) throw StateError('Invalid response when fetching social list: $response');
-    return response.map((item) => SocialFollowProfile.fromJson(Map<String, dynamic>.from(item as Map))).toList();
+  Future<List<SocialFollowProfile>> _getFollowList(
+    String rpc,
+    String profileLearnerId,
+    String viewerLearnerId,
+    String? sessionToken,
+  ) async {
+    final response = await _supabase.rpc(
+      rpc,
+      params: {
+        'p_profile_learner_id': profileLearnerId,
+        'p_viewer_learner_id': viewerLearnerId,
+        'p_session_token': ?sessionToken,
+      },
+    );
+    if (response is! List)
+      throw StateError('Invalid response when fetching social list: $response');
+    return response
+        .map(
+          (item) => SocialFollowProfile.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
   }
 
   /// Fetches the educational activity feed for a learner.
@@ -220,6 +251,421 @@ class SocialRepository {
       return SocialFeedPage.fromJson(Map<String, dynamic>.from(response));
     }
     throw StateError('Invalid response when fetching feed page: $response');
+  }
+
+  Future<SocialPost> createParentPost({
+    required String postType,
+    required String title,
+    required String content,
+    String? subjectId,
+  }) async {
+    return publishParentSocialPost(
+      postType: postType,
+      title: title,
+      content: content,
+    );
+  }
+
+  Future<SocialPost> publishParentSocialPost({
+    required String postType,
+    required String title,
+    required String content,
+    String visibility = 'public',
+  }) async {
+    final response = await _guardedRpc(
+      'publish_parent_social_post',
+      params: {
+        'p_post_type': postType,
+        'p_title': title,
+        'p_content': content,
+        'p_visibility': visibility,
+      },
+      action: 'post_create',
+    );
+    if (response is Map)
+      return SocialPost.fromJson(Map<String, dynamic>.from(response));
+    throw StateError('Invalid response when creating parent post: $response');
+  }
+
+  Future<Map<String, dynamic>> toggleParentReaction({
+    required String postId,
+    required String reactionType,
+  }) async {
+    final response = await _guardedRpc(
+      'toggle_parent_post_reaction',
+      params: {'p_post_id': postId, 'p_reaction_type': reactionType},
+      action: 'reaction_toggle',
+    );
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'none'};
+  }
+
+  Future<SocialFeedPage> getParentSocialFeed({
+    SocialFeedCursor? cursor,
+    int limit = 20,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_parent_social_feed',
+      params: {
+        'p_limit': limit,
+        'p_cursor_created_at': ?cursor?.createdAt.toUtc().toIso8601String(),
+        'p_cursor_id': ?cursor?.id,
+      },
+    );
+    if (response is Map)
+      return SocialFeedPage.fromJson(Map<String, dynamic>.from(response));
+    throw StateError('Invalid parent social feed response');
+  }
+
+  Future<Map<String, dynamic>> getMyParentSocialProfile() async {
+    final response = await _supabase.rpc('get_my_parent_social_profile');
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid parent social profile response');
+  }
+
+  Future<Map<String, dynamic>?> getParentSocialPublicProfile({
+    required String kind,
+    required String userId,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_parent_social_public_profile',
+      params: {'p_target_kind': kind, 'p_target_id': userId},
+    );
+    return response is Map ? Map<String, dynamic>.from(response) : null;
+  }
+
+  Future<List<Map<String, dynamic>>> getParentSocialPeople({
+    int limit = 50,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_parent_social_people',
+      params: {'p_limit': limit},
+    );
+    if (response is List)
+      return response
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    return const [];
+  }
+
+  Future<List<Map<String, dynamic>>> getParentSocialSchoolPages({
+    int limit = 50,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_parent_social_school_pages',
+      params: {'p_limit': limit},
+    );
+    if (response is List) {
+      return response
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<List<Map<String, dynamic>>> searchSchoolPages({
+    String? search,
+    String? countryCode,
+    String? region,
+    String? district,
+    String? educationLevel,
+    String? schoolCategory,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    final response = await _supabase.rpc(
+      'search_school_pages',
+      params: {
+        'p_search': ?search,
+        'p_country_code': ?countryCode,
+        'p_region': ?region,
+        'p_district': ?district,
+        'p_education_level': ?educationLevel,
+        'p_curriculum_id': null,
+        'p_school_category': ?schoolCategory,
+        'p_page': page,
+        'p_page_size': pageSize,
+      },
+    );
+    if (response is List) {
+      return response
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>?> getSchoolPagePublicProfile(
+    String schoolPageId,
+  ) async {
+    final response = await _supabase.rpc(
+      'get_school_page_public_profile',
+      params: {'p_school_page_id': schoolPageId},
+    );
+    return response is Map ? Map<String, dynamic>.from(response) : null;
+  }
+
+  Future<Map<String, dynamic>> toggleSchoolPageFollow(
+    String schoolPageId,
+  ) async {
+    final response = await _supabase.rpc(
+      'toggle_school_page_follow',
+      params: {'p_school_page_id': schoolPageId},
+    );
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid school follow response');
+  }
+
+  Future<String> createSchoolVerificationDraft({
+    required Map<String, dynamic> application,
+  }) async {
+    final id = await _supabase.rpc(
+      'create_school_verification_draft',
+      params: {'p_application': application},
+    );
+    if (id is String) return id;
+    throw StateError('Could not create school application draft');
+  }
+
+  Future<void> saveSchoolVerificationDraft({
+    required String applicationId,
+    required Map<String, dynamic> publicDetails,
+    required Map<String, dynamic> applicantDetails,
+  }) async {
+    await _supabase.rpc(
+      'save_school_verification_draft',
+      params: {
+        'p_application_id': applicationId,
+        'p_public_details': publicDetails,
+        'p_applicant_details': applicantDetails,
+      },
+    );
+  }
+
+  Future<String> uploadSchoolVerificationEvidence({
+    required String applicationId,
+    required Uint8List bytes,
+    required String documentKind,
+  }) async {
+    if (bytes.isEmpty || bytes.lengthInBytes > 15 * 1024 * 1024) {
+      throw const FormatException('Evidence must be smaller than 15 MB');
+    }
+    final mime =
+        bytes.length >= 3 &&
+            bytes[0] == 0xff &&
+            bytes[1] == 0xd8 &&
+            bytes[2] == 0xff
+        ? 'image/jpeg'
+        : bytes.length >= 8 &&
+              bytes[0] == 0x89 &&
+              bytes[1] == 0x50 &&
+              bytes[2] == 0x4e &&
+              bytes[3] == 0x47 &&
+              bytes[4] == 0x0d &&
+              bytes[5] == 0x0a &&
+              bytes[6] == 0x1a &&
+              bytes[7] == 0x0a
+        ? 'image/png'
+        : null;
+    if (mime == null) {
+      throw const FormatException('Evidence must be a JPEG or PNG image');
+    }
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) throw StateError('Sign in before uploading evidence');
+    final extension = mime == 'image/jpeg' ? 'jpg' : 'png';
+    final path =
+        '$userId/$applicationId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+    try {
+      await _supabase.storage
+          .from('school-verification-evidence')
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: mime, upsert: false),
+          );
+      final id = await _supabase.rpc(
+        'register_school_verification_document',
+        params: {
+          'p_application_id': applicationId,
+          'p_storage_path': path,
+          'p_document_kind': documentKind,
+        },
+      );
+      if (id is! String) throw StateError('Evidence could not be registered');
+      return id;
+    } catch (_) {
+      await _supabase.storage.from('school-verification-evidence').remove([
+        path,
+      ]);
+      rethrow;
+    }
+  }
+
+  Future<void> submitSchoolVerificationApplication(String applicationId) async {
+    await _supabase.rpc(
+      'submit_school_verification_application',
+      params: {'p_application_id': applicationId},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>>
+  getMySchoolVerificationApplications() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) throw StateError('Sign in to view your applications');
+    final rows = await _supabase
+        .from('school_verification_applications')
+        .select(
+          'id,official_school_name,display_name,country_code,status,created_at,updated_at,decision_reason',
+        )
+        .eq('applicant_user_id', userId)
+        .order('updated_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolVerificationQueue({
+    String? countryCode,
+    String? status,
+    String? search,
+  }) async {
+    var query = _supabase
+        .from('school_verification_applications')
+        .select(
+          'id,applicant_user_id,school_id,country_code,official_school_name,display_name,public_details,applicant_details,status,created_at',
+        )
+        .inFilter('status', [
+          'submitted',
+          'under_review',
+          'information_requested',
+        ]);
+    if (countryCode != null && countryCode.isNotEmpty) {
+      query = query.eq('country_code', countryCode);
+    }
+    if (status != null && status.isNotEmpty) query = query.eq('status', status);
+    if (search != null && search.isNotEmpty) {
+      query = query.ilike('official_school_name', '%$search%');
+    }
+    final rows = await query.order('created_at').limit(100);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolEducationSystems(
+    String countryCode,
+  ) async {
+    final rows = await _supabase
+        .from('education_systems')
+        .select('id,name')
+        .eq('country_code', countryCode)
+        .order('name');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolCategoryOptions() async {
+    final rows = await _supabase
+        .from('school_category_catalog')
+        .select('code,label_en,label_sw')
+        .eq('is_enabled', true)
+        .order('sort_order');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolOwnershipOptions() async {
+    final rows = await _supabase
+        .from('school_ownership_catalog')
+        .select('code,label_en,label_sw')
+        .eq('is_enabled', true)
+        .order('sort_order');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolApplicationDocuments(
+    String applicationId,
+  ) async {
+    final rows = await _supabase
+        .from('school_verification_documents')
+        .select('id,storage_path,document_kind,created_at')
+        .eq('application_id', applicationId)
+        .order('created_at');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<Map<String, dynamic>> reviewSchoolApplication({
+    required String applicationId,
+    required String decision,
+    String? reason,
+    String? educationSystemId,
+    required String initialOwnerUserId,
+  }) async {
+    final result = await _supabase.rpc(
+      'review_school_verification_application',
+      params: {
+        'p_application_id': applicationId,
+        'p_decision': decision,
+        'p_reason': ?reason,
+        'p_education_system_id': ?educationSystemId,
+        'p_initial_owner_user_id': initialOwnerUserId,
+      },
+    );
+    if (result is Map) return Map<String, dynamic>.from(result);
+    throw StateError('Invalid school review response');
+  }
+
+  Future<String> createSchoolEvidenceSignedUrl(String storagePath) async =>
+      _supabase.storage
+          .from('school-verification-evidence')
+          .createSignedUrl(storagePath, 300);
+
+  Future<Map<String, dynamic>> toggleParentSocialFollow({
+    required String targetKind,
+    required String targetId,
+  }) async {
+    final response = await _supabase.rpc(
+      'toggle_parent_social_follow',
+      params: {'p_target_kind': targetKind, 'p_target_id': targetId},
+    );
+    return response is Map ? Map<String, dynamic>.from(response) : const {};
+  }
+
+  Future<Map<String, dynamic>> addParentSocialComment({
+    required String postId,
+    required String content,
+    String? parentCommentId,
+  }) async {
+    final response = await _supabase.rpc(
+      'add_parent_social_comment',
+      params: {
+        'p_post_id': postId,
+        'p_content': content,
+        'p_parent_comment_id': ?parentCommentId,
+      },
+    );
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid parent comment response');
+  }
+
+  Future<List<Map<String, dynamic>>> getParentSocialComments(
+    String postId,
+  ) async {
+    final response = await _supabase.rpc(
+      'get_parent_social_post_comments',
+      params: {'p_post_id': postId},
+    );
+    if (response is List)
+      return response
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> toggleParentSocialShare(String postId) async {
+    final response = await _supabase.rpc(
+      'toggle_parent_social_share',
+      params: {'p_post_id': postId},
+    );
+    return response is Map ? Map<String, dynamic>.from(response) : const {};
   }
 
   /// Unblocks a learner previously blocked by [blockerLearnerId].
@@ -476,6 +922,49 @@ class SocialRepository {
           fileOptions: const FileOptions(upsert: false),
         );
     return path;
+  }
+
+  Future<String> uploadParentSocialMediaBytes({
+    required List<int> bytes,
+    required String declaredMime,
+  }) async {
+    final prepared = await _supabase.rpc(
+      'prepare_parent_social_media_upload',
+      params: {'p_declared_mime': declaredMime},
+    );
+    if (prepared is! Map || prepared['storage_path'] is! String)
+      throw StateError('Parent media preparation failed');
+    final path = prepared['storage_path'] as String;
+    await _supabase.storage
+        .from('social-media')
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: const FileOptions(upsert: false),
+        );
+    return path;
+  }
+
+  Future<bool> attachParentSocialMedia({
+    required String postId,
+    required String mediaId,
+  }) async {
+    return await _supabase.rpc(
+          'attach_parent_social_media',
+          params: {'p_post_id': postId, 'p_media_id': mediaId},
+        ) ==
+        true;
+  }
+
+  Future<String?> getSignedParentMediaUrl({required String storagePath}) async {
+    final response = await _supabase.functions.invoke(
+      'sign-social-media',
+      body: {'storage_path': storagePath, 'viewer_kind': 'parent'},
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data['url'] as String?;
+    if (data is Map) return data['url'] as String?;
+    return null;
   }
 
   /// Asks the edge verifier to sniff previously uploaded bytes and approve

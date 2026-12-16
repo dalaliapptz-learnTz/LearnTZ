@@ -236,6 +236,16 @@ class _AdminPortalContentState extends ConsumerState<_AdminPortalContent> {
                               icon: const Icon(Icons.verified_outlined),
                               label: Text(l10n.adminVerificationTitle),
                             ),
+                            FilledButton.icon(
+                              key: const Key(
+                                'admin-open-school-verification-btn',
+                              ),
+                              onPressed: () => context.push(
+                                AppRoutes.adminSchoolVerification,
+                              ),
+                              icon: const Icon(Icons.account_balance_outlined),
+                              label: Text(l10n.schoolPagesVerificationCentre),
+                            ),
                           ],
                         ],
                       ),

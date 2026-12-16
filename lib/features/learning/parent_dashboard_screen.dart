@@ -149,6 +149,14 @@ class ParentDashboardScreen extends ConsumerWidget {
                   );
                 },
               ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push(AppRoutes.parentSocial),
+                  icon: const Icon(Icons.public, size: 18),
+                  label: const Text('Parent Social'),
+                ),
+              ),
               const SizedBox(height: 16),
               // Family Subscription & Safety Status Banner
               Container(

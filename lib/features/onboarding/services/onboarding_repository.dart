@@ -69,7 +69,7 @@ class OnboardingRepository {
           'country_code': countryCode.toUpperCase(),
           'phone_number': trimmedPhone,
           'onboarding_status': 'PHONE_VERIFICATION_PENDING',
-          if (accountRole != null) 'account_role': accountRole,
+          'account_role': ?accountRole,
         },
       );
 

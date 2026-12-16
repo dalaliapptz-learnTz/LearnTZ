@@ -10,6 +10,7 @@ import '../social_providers.dart';
 import '../screens/moderation_report_dialog.dart';
 import 'social_comments_sheet.dart';
 import 'social_media_gallery.dart';
+import 'social_author_avatar.dart';
 import 'social_post_widgets.dart';
 import 'social_sheet_chrome.dart';
 
@@ -473,11 +474,12 @@ class _AuthorAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preset = getAvatarPreset(post.authorAvatarPreset);
-    final avatar = CircleAvatar(
-      radius: 18,
-      backgroundColor: preset.primaryColor,
-      child: Icon(preset.icon, size: 18, color: Colors.white),
+    final avatar = SocialAuthorAvatar(
+      authorId: post.authorTeacherUserId ?? post.authorLearnerId,
+      authorKind: post.authorTeacherUserId == null ? 'learner' : 'teacher',
+      viewerKind: 'learner',
+      preset: post.authorAvatarPreset,
+      size: AppAvatarSize.md,
     );
     // Teacher authors have no learner profile route (same rule as the
     // saved-post cards); learner authors open their public profile.

@@ -71,6 +71,25 @@ void main() {
         return;
       }
 
+      if (path == '/rest/v1/rpc/publish_parent_social_post') {
+        recordedCalls['parent_publish'] = body;
+        _writeJson(request, 200, {
+          'id': 'parent-post-1',
+          'author_learner_id': null,
+          'author_teacher_user_id': null,
+          'author_parent_user_id': 'authenticated-parent',
+          'author_display_name': 'Parent',
+          'author_avatar_preset': 'owl_scholar',
+          'author_kind': 'parent',
+          'post_type': body['p_post_type'],
+          'title': body['p_title'],
+          'content': body['p_content'],
+          'visibility': body['p_visibility'],
+          'created_at': DateTime.utc(2026, 12, 16).toIso8601String(),
+        });
+        return;
+      }
+
       if (path == '/rest/v1/rpc/update_learner_social_profile') {
         recordedCalls['update'] = body;
         _writeJson(request, 200, {
@@ -104,9 +123,17 @@ void main() {
         return;
       }
 
-      if (path == '/rest/v1/rpc/get_learner_followers' || path == '/rest/v1/rpc/get_learner_following') {
-        recordedCalls[path.endsWith('followers') ? 'followers' : 'following'] = body;
-        _writeJson(request, 200, [{'learner_id': 'learner-2', 'display_name': 'Asha', 'avatar_preset': 'owl_scholar'}]);
+      if (path == '/rest/v1/rpc/get_learner_followers' ||
+          path == '/rest/v1/rpc/get_learner_following') {
+        recordedCalls[path.endsWith('followers') ? 'followers' : 'following'] =
+            body;
+        _writeJson(request, 200, [
+          {
+            'learner_id': 'learner-2',
+            'display_name': 'Asha',
+            'avatar_preset': 'owl_scholar',
+          },
+        ]);
         return;
       }
 
@@ -693,6 +720,23 @@ void main() {
     });
   });
 
+  test('Parent publishing sends visibility and no learner identity', () async {
+    final post = await repository.publishParentSocialPost(
+      postType: 'discovery',
+      title: 'Global discussion',
+      content: 'How do you support reading?',
+      visibility: 'public',
+    );
+    expect(post.authorParentUserId, 'authenticated-parent');
+    expect(post.authorLearnerId, isEmpty);
+    expect(recordedCalls['parent_publish'], {
+      'p_post_type': 'discovery',
+      'p_title': 'Global discussion',
+      'p_content': 'How do you support reading?',
+      'p_visibility': 'public',
+    });
+  });
+
   test('updateProfile invokes update RPC with updated parameters', () async {
     final profile = await repository.updateProfile(
       learnerId: 'learner-999',
@@ -732,14 +776,29 @@ void main() {
     );
   });
 
-  test('followers and following pass profile, verified viewer, session and parse rows', () async {
-    final followers = await repository.getFollowers(profileLearnerId: 'profile-1', viewerLearnerId: 'viewer-1', sessionToken: 'session-1');
-    final following = await repository.getFollowing(profileLearnerId: 'profile-1', viewerLearnerId: 'viewer-1', sessionToken: 'session-1');
-    expect(followers.single.displayName, 'Asha');
-    expect(following.single.id, 'learner-2');
-    expect(recordedCalls['followers'], {'p_profile_learner_id': 'profile-1', 'p_viewer_learner_id': 'viewer-1', 'p_session_token': 'session-1'});
-    expect(recordedCalls['following'], recordedCalls['followers']);
-  });
+  test(
+    'followers and following pass profile, verified viewer, session and parse rows',
+    () async {
+      final followers = await repository.getFollowers(
+        profileLearnerId: 'profile-1',
+        viewerLearnerId: 'viewer-1',
+        sessionToken: 'session-1',
+      );
+      final following = await repository.getFollowing(
+        profileLearnerId: 'profile-1',
+        viewerLearnerId: 'viewer-1',
+        sessionToken: 'session-1',
+      );
+      expect(followers.single.displayName, 'Asha');
+      expect(following.single.id, 'learner-2');
+      expect(recordedCalls['followers'], {
+        'p_profile_learner_id': 'profile-1',
+        'p_viewer_learner_id': 'viewer-1',
+        'p_session_token': 'session-1',
+      });
+      expect(recordedCalls['following'], recordedCalls['followers']);
+    },
+  );
 
   test('getSocialFeed invokes RPC and parses posts', () async {
     final posts = await repository.getSocialFeed(
@@ -803,46 +862,43 @@ void main() {
     },
   );
 
-  test(
-    'getSocialFeedPage sends cursor, subject and community',
-    () async {
-      final cursor = SocialFeedCursor(
-        createdAt: DateTime.utc(2026, 12, 19, 10, 30),
-        id: 'post-42',
-        score: 42.5,
-      );
-      await repository.getSocialFeedPage(
-        viewerLearnerId: 'learner-1',
-        scope: 'community',
-        subjectId: 'subject-7',
-        communityId: 'comm-9',
-        cursor: cursor,
-        limit: 5,
-        includeDemo: false,
-      );
-      final body = recordedCalls['get_feed_v2'] as Map<String, dynamic>;
-      expect(body.keys.toSet(), {
-        'p_viewer_learner_id',
-        'p_scope',
-        'p_subject_id',
-        'p_community_id',
-        'p_cursor_created_at',
-        'p_cursor_id',
-        'p_limit',
-        'p_include_demo',
-        'p_cursor_score',
-      });
-      expect(body['p_cursor_created_at'], '2026-12-19T10:30:00.000Z');
-      expect(body['p_cursor_id'], 'post-42');
-      expect(body['p_cursor_score'], 42.5);
-      expect(body['p_include_demo'], isFalse);
-      // Null session token is omitted (server default null), never sent.
-      expect(body.containsKey('p_session_token'), isFalse);
-      // Removed filters are never sent by the discovery client.
-      expect(body.containsKey('p_post_type'), isFalse);
-      expect(body.containsKey('p_author_kind'), isFalse);
-    },
-  );
+  test('getSocialFeedPage sends cursor, subject and community', () async {
+    final cursor = SocialFeedCursor(
+      createdAt: DateTime.utc(2026, 12, 19, 10, 30),
+      id: 'post-42',
+      score: 42.5,
+    );
+    await repository.getSocialFeedPage(
+      viewerLearnerId: 'learner-1',
+      scope: 'community',
+      subjectId: 'subject-7',
+      communityId: 'comm-9',
+      cursor: cursor,
+      limit: 5,
+      includeDemo: false,
+    );
+    final body = recordedCalls['get_feed_v2'] as Map<String, dynamic>;
+    expect(body.keys.toSet(), {
+      'p_viewer_learner_id',
+      'p_scope',
+      'p_subject_id',
+      'p_community_id',
+      'p_cursor_created_at',
+      'p_cursor_id',
+      'p_limit',
+      'p_include_demo',
+      'p_cursor_score',
+    });
+    expect(body['p_cursor_created_at'], '2026-12-19T10:30:00.000Z');
+    expect(body['p_cursor_id'], 'post-42');
+    expect(body['p_cursor_score'], 42.5);
+    expect(body['p_include_demo'], isFalse);
+    // Null session token is omitted (server default null), never sent.
+    expect(body.containsKey('p_session_token'), isFalse);
+    // Removed filters are never sent by the discovery client.
+    expect(body.containsKey('p_post_type'), isFalse);
+    expect(body.containsKey('p_author_kind'), isFalse);
+  });
 
   test('getSocialFeedPage defaults includeDemo from AppEnvironment', () async {
     await repository.getSocialFeedPage(viewerLearnerId: 'learner-1');

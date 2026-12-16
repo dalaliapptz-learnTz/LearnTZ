@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design_system/components/app_avatar.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../social_models.dart';
+import 'social_author_avatar.dart';
 
 /// Formats a [DateTime] as a compact relative timestamp ("2m ago",
 /// "3h ago", "1d ago", "12 Mar"). Returns empty for future dates.
@@ -24,23 +26,27 @@ String formatSocialCommentTime(DateTime createdAt, {DateTime? now}) {
 /// A single comment/reply tile using LearnTZ Design System 3.0 tokens.
 /// Preserves the original author/context layout and Reply affordance;
 /// only the chrome (avatar, typography, spacing, divider) is DS-aligned.
-class SocialCommentTile extends StatelessWidget {
+class SocialCommentTile extends ConsumerWidget {
   final PostComment comment;
   final bool isReadOnly;
   final VoidCallback? onReply;
+  final String viewerKind;
+  final String? viewerLearnerId;
+  final String? sessionToken;
 
   const SocialCommentTile({
     super.key,
     required this.comment,
     this.isReadOnly = false,
     this.onReply,
+    this.viewerKind = 'learner',
+    this.viewerLearnerId,
+    this.sessionToken,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isReply = comment.parentCommentId != null;
-    final avatar = getAvatarPreset(comment.authorAvatarPreset);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -53,11 +59,14 @@ class SocialCommentTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppAvatar(
-                presetIcon: avatar.icon,
+              SocialAuthorAvatar(
+                authorKind: comment.authorKind,
+                authorId: comment.authorTeacherUserId ?? comment.authorLearnerId,
+                viewerKind: viewerKind,
+                viewerLearnerId: viewerLearnerId,
+                sessionToken: sessionToken,
+                preset: comment.authorAvatarPreset,
                 size: AppAvatarSize.sm,
-                backgroundColor: avatar.primaryColor,
-                foregroundColor: avatar.secondaryColor,
               ),
               const SizedBox(width: LearnTzSpacing.xs),
               Expanded(

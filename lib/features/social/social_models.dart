@@ -92,6 +92,7 @@ class LearnerSocialProfile {
   final String learnerId;
   final String displayName;
   final String avatarPreset;
+  final String? avatarStoragePath;
   final String? bio;
   final List<String> academicInterests;
   final int points;
@@ -118,6 +119,7 @@ class LearnerSocialProfile {
     required this.learnerId,
     required this.displayName,
     required this.avatarPreset,
+    this.avatarStoragePath,
     this.bio,
     this.academicInterests = const [],
     this.points = 0,
@@ -146,6 +148,7 @@ class LearnerSocialProfile {
       learnerId: json['learner_id'] as String? ?? '',
       displayName: json['display_name'] as String? ?? 'Learner',
       avatarPreset: json['avatar_preset'] as String? ?? 'owl_scholar',
+      avatarStoragePath: json['avatar_storage_path'] as String?,
       bio: json['bio'] as String?,
       academicInterests:
           (json['academic_interests'] as List<dynamic>?)
@@ -182,6 +185,7 @@ class LearnerSocialProfile {
     'learner_id': learnerId,
     'display_name': displayName,
     'avatar_preset': avatarPreset,
+    'avatar_storage_path': avatarStoragePath,
     'bio': bio,
     'academic_interests': academicInterests,
     'points': points,
@@ -229,12 +233,14 @@ class LearnerSocialProfile {
     int? followersCount,
     int? followingCount,
     bool? viewerIsFollowing,
+    String? avatarStoragePath,
   }) {
     return LearnerSocialProfile(
       id: id ?? this.id,
       learnerId: learnerId ?? this.learnerId,
       displayName: displayName ?? this.displayName,
       avatarPreset: avatarPreset ?? this.avatarPreset,
+      avatarStoragePath: avatarStoragePath ?? this.avatarStoragePath,
       bio: bio ?? this.bio,
       academicInterests: academicInterests ?? this.academicInterests,
       points: points ?? this.points,
@@ -262,18 +268,27 @@ class LearnerSocialProfile {
 
 /// Safe identity fields returned by the follower/following list RPCs.
 class SocialFollowProfile {
-  const SocialFollowProfile({required this.id, required this.displayName, required this.avatarPreset, this.accountKind = 'learner'});
+  const SocialFollowProfile({
+    required this.id,
+    required this.displayName,
+    required this.avatarPreset,
+    this.avatarStoragePath,
+    this.accountKind = 'learner',
+  });
   final String id;
   final String displayName;
   final String avatarPreset;
+  final String? avatarStoragePath;
   final String accountKind;
 
-  factory SocialFollowProfile.fromJson(Map<String, dynamic> json) => SocialFollowProfile(
-    id: (json['learner_id'] ?? json['teacher_user_id'] ?? '').toString(),
-    displayName: json['display_name']?.toString() ?? 'Learner',
-    avatarPreset: json['avatar_preset']?.toString() ?? 'owl_scholar',
-    accountKind: json['account_kind']?.toString() ?? 'learner',
-  );
+  factory SocialFollowProfile.fromJson(Map<String, dynamic> json) =>
+      SocialFollowProfile(
+        id: (json['learner_id'] ?? json['teacher_user_id'] ?? '').toString(),
+        displayName: json['display_name']?.toString() ?? 'Learner',
+        avatarPreset: json['avatar_preset']?.toString() ?? 'owl_scholar',
+        avatarStoragePath: json['avatar_storage_path']?.toString(),
+        accountKind: json['account_kind']?.toString() ?? 'learner',
+      );
 }
 
 /// Kind of a [SocialPostMedia] item (server `social_post_media.media_kind`).
@@ -436,6 +451,8 @@ class SocialPost {
   /// Teacher author user id (Workstream B). Non-null only on teacher-authored
   /// posts; learner-authored posts leave it null and set [authorLearnerId].
   final String? authorTeacherUserId;
+  final String? authorParentUserId;
+  final String visibility;
   final String authorDisplayName;
   final String authorAvatarPreset;
   final String? communityId;
@@ -476,6 +493,8 @@ class SocialPost {
     required this.id,
     required this.authorLearnerId,
     this.authorTeacherUserId,
+    this.authorParentUserId,
+    this.visibility = 'public',
     required this.authorDisplayName,
     required this.authorAvatarPreset,
     this.communityId,
@@ -531,6 +550,8 @@ class SocialPost {
       id: json['id'] as String? ?? '',
       authorLearnerId: json['author_learner_id'] as String? ?? '',
       authorTeacherUserId: json['author_teacher_user_id'] as String?,
+      authorParentUserId: json['author_parent_user_id'] as String?,
+      visibility: json['visibility'] as String? ?? 'public',
       authorDisplayName: json['author_display_name'] as String? ?? 'Learner',
       authorAvatarPreset:
           json['author_avatar_preset'] as String? ?? 'owl_scholar',
@@ -567,7 +588,11 @@ class SocialPost {
       // author_kind; a teacher author id implies 'teacher'.
       authorKind:
           json['author_kind'] as String? ??
-          (json['author_teacher_user_id'] != null ? 'teacher' : 'learner'),
+          (json['author_parent_user_id'] != null
+              ? 'parent'
+              : json['author_teacher_user_id'] != null
+              ? 'teacher'
+              : 'learner'),
       authorIsVerified: json['author_is_verified'] as bool? ?? false,
       authorIsDemo: json['author_is_demo'] as bool? ?? false,
       authorFollowersCount:
@@ -593,6 +618,8 @@ class SocialPost {
     id: id,
     authorLearnerId: authorLearnerId,
     authorTeacherUserId: authorTeacherUserId,
+    authorParentUserId: authorParentUserId,
+    visibility: visibility,
     authorDisplayName: authorDisplayName,
     authorAvatarPreset: authorAvatarPreset,
     communityId: communityId,
@@ -627,6 +654,8 @@ class SocialPost {
     'id': id,
     'author_learner_id': authorLearnerId,
     'author_teacher_user_id': authorTeacherUserId,
+    'author_parent_user_id': authorParentUserId,
+    'visibility': visibility,
     'author_display_name': authorDisplayName,
     'author_avatar_preset': authorAvatarPreset,
     'community_id': communityId,
@@ -720,7 +749,11 @@ class SocialFeedCursor {
   /// Null on chronological pages and legacy payloads.
   final double? score;
 
-  const SocialFeedCursor({required this.createdAt, required this.id, this.score});
+  const SocialFeedCursor({
+    required this.createdAt,
+    required this.id,
+    this.score,
+  });
 
   String encode() => base64Url.encode(
     utf8.encode(
@@ -933,6 +966,7 @@ class TeacherSocialProfile {
   final String userId;
   final String displayName;
   final String avatarPreset;
+  final String? avatarStoragePath;
   final String? bio;
   final List<String> academicInterests;
   final int points;
@@ -947,6 +981,7 @@ class TeacherSocialProfile {
     required this.userId,
     required this.displayName,
     this.avatarPreset = 'owl_scholar',
+    this.avatarStoragePath,
     this.bio,
     this.academicInterests = const [],
     this.points = 0,
@@ -963,6 +998,7 @@ class TeacherSocialProfile {
       userId: json['user_id'] as String? ?? '',
       displayName: json['display_name'] as String? ?? 'Teacher',
       avatarPreset: json['avatar_preset'] as String? ?? 'owl_scholar',
+      avatarStoragePath: json['avatar_storage_path'] as String?,
       bio: json['bio'] as String?,
       academicInterests:
           (json['academic_interests'] as List<dynamic>?)

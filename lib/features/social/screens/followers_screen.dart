@@ -14,19 +14,39 @@ class FollowersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final identity = ref.watch(activeSocialLearnerIdentityProvider);
     final l10n = AppLocalizations.of(context)!;
-    if (identity == null) return Scaffold(body: Center(child: Text(l10n.socialSelectLearner)));
+    if (identity == null) {
+      return Scaffold(body: Center(child: Text(l10n.socialSelectLearner)));
+    }
     final profileId = learnerId ?? identity.learnerId;
-    final args = (profileLearnerId: profileId, viewerLearnerId: identity.learnerId, sessionToken: identity.sessionToken);
+    final args = (
+      profileLearnerId: profileId,
+      viewerLearnerId: identity.learnerId,
+      sessionToken: identity.sessionToken,
+    );
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(title: Text(l10n.socialFollowersFollowing), bottom: TabBar(tabs: [
-          Tab(text: l10n.socialFollowers), Tab(text: l10n.socialFollowing),
-        ])),
-        body: TabBarView(children: [
-          _FollowList(provider: learnerFollowersProvider(args), emptyText: l10n.socialNoFollowers),
-          _FollowList(provider: learnerFollowingProvider(args), emptyText: l10n.socialNoFollowing),
-        ]),
+        appBar: AppBar(
+          title: Text(l10n.socialFollowersFollowing),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: l10n.socialFollowers),
+              Tab(text: l10n.socialFollowing),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _FollowList(
+              provider: learnerFollowersProvider(args),
+              emptyText: l10n.socialNoFollowers,
+            ),
+            _FollowList(
+              provider: learnerFollowingProvider(args),
+              emptyText: l10n.socialNoFollowing,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -38,24 +58,37 @@ class _FollowList extends ConsumerWidget {
   final String emptyText;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ref.watch(provider).when(
-    loading: () => const Center(child: CircularProgressIndicator()),
-    error: (_, _) => Center(child: Text(AppLocalizations.of(context)!.socialListUnavailable)),
-    data: (people) => people.isEmpty
-      ? Center(child: Text(emptyText))
-      : ListView.separated(
-          itemCount: people.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final person = people[index];
-            return ListTile(
-              leading: CircleAvatar(child: Text(person.displayName.characters.first.toUpperCase())),
-              title: Text(person.displayName),
-              onTap: person.accountKind == 'learner'
-                ? () => AppNavigator.push(context, AppRoutes.socialProfileFor(person.id))
-                : null,
-            );
-          },
-        ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(provider)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: Text(AppLocalizations.of(context)!.socialListUnavailable),
+          ),
+          data: (people) => people.isEmpty
+              ? Center(child: Text(emptyText))
+              : ListView.separated(
+                  itemCount: people.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final person = people[index];
+                    return ListTile(
+                      leading: CircleAvatar(
+                        child: Text(
+                          person.displayName.characters.first.toUpperCase(),
+                        ),
+                      ),
+                      title: Text(person.displayName),
+                      onTap: person.accountKind == 'learner'
+                          ? () => AppNavigator.push(
+                              context,
+                              AppRoutes.socialProfileFor(person.id),
+                            )
+                          : null,
+                    );
+                  },
+                ),
+        );
+  }
 }

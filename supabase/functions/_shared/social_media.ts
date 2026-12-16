@@ -239,6 +239,7 @@ export interface VerifyCallerSignals {
   /// B2: valid user JWT that owns the pending teacher row at this path
   /// (resolved server-side via can_teacher_verify_social_media as-user).
   userIsTeacherOwner?: boolean;
+  userIsParentOwner?: boolean;
 }
 
 export function decideVerifyAuthorization(s: VerifyCallerSignals): boolean {
@@ -246,6 +247,7 @@ export function decideVerifyAuthorization(s: VerifyCallerSignals): boolean {
   if (s.hasSessionToken && s.sessionOwnsPath) return true;
   if (s.hasUserBearer && (s.userIsAuthorizedParent || s.userIsAdmin)) return true;
   if (s.hasUserBearer && s.userIsTeacherOwner) return true;
+  if (s.hasUserBearer && s.userIsParentOwner) return true;
   return false;
 }
 
@@ -266,6 +268,10 @@ export interface MediaVerifierDeps {
     sizeBytes: number,
     info?: MediaRegisterInfo,
   ) => Promise<{ ok: boolean; error?: string; mediaId?: string }>;
+  registerParentMedia?: (
+    parentId: string, path: string, verifiedMime: VerifiedMime, sizeBytes: number,
+    info?: MediaRegisterInfo,
+  ) => Promise<{ ok: boolean; error?: string; mediaId?: string }>;
   rejectMedia: (path: string, reason: string) => Promise<void>;
   removeObject: (path: string) => Promise<void>;
 }
@@ -275,11 +281,12 @@ const UUID_RE =
 
 export function parseMediaPath(
   path: string,
-): { learnerId: string } | { teacherId: string } | null {
+): { learnerId: string } | { teacherId: string } | { parentId: string } | null {
   const parts = path.split("/");
   if (parts.length !== 3 || !UUID_RE.test(parts[1])) return null;
   if (parts[0] === "learners") return { learnerId: parts[1] };
   if (parts[0] === "teachers") return { teacherId: parts[1] };
+  if (parts[0] === "parents") return { parentId: parts[1] };
   return null;
 }
 
@@ -343,6 +350,10 @@ export async function handleVerifySocialMedia(
         parsed.teacherId, path, result.mime, bytes.length, registerInfo,
       )
       : { ok: false, error: "teacher_registration_not_configured" })
+    : "parentId" in parsed
+    ? (deps.registerParentMedia
+      ? await deps.registerParentMedia(parsed.parentId, path, result.mime, bytes.length, registerInfo)
+      : { ok: false, error: "parent_registration_not_configured" })
     : await deps.registerMedia(
       parsed.learnerId, path, result.mime, bytes.length, registerInfo,
     );

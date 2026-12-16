@@ -1,8 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/storage/profile_picture_providers.dart';
+import '../../../core/storage/profile_picture_service.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../gamification/gamification_providers.dart';
 import '../../learners/providers/learner_auth_providers.dart';
@@ -235,6 +240,8 @@ class _ProfileBody extends ConsumerWidget {
       children: [
         SocialProfileHeader(
           profile: profile,
+          viewerLearnerId: viewerId,
+          sessionToken: viewerToken,
           child: _headerActions(context, ref),
         ),
         const SizedBox(height: LearnTzSpacing.sm),
@@ -541,6 +548,9 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   late bool _allowFollowers;
   late bool _showAchievements;
   late bool _showCommunities;
+  Uint8List? _pictureBytes;
+  String _pictureMime = 'image/jpeg';
+  bool _removePicture = false;
   bool _isSaving = false;
 
   @override
@@ -592,6 +602,24 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
         showCommunities: _showCommunities,
         sessionToken: widget.sessionToken,
       );
+      final pictures = ref.read(profilePictureServiceProvider);
+      if (_pictureBytes case final bytes?) {
+        if (pictures == null) throw StateError('Profile pictures are unavailable');
+        await pictures.upload(
+          ownerKind: 'learner',
+          ownerId: widget.profile.learnerId,
+          bytes: bytes,
+          mimeType: _pictureMime,
+          sessionToken: widget.sessionToken,
+        );
+      } else if (_removePicture) {
+        if (pictures == null) throw StateError('Profile pictures are unavailable');
+        await pictures.clear(
+          ownerKind: 'learner',
+          ownerId: widget.profile.learnerId,
+          sessionToken: widget.sessionToken,
+        );
+      }
 
       if (mounted) {
         widget.onSaved();
@@ -617,6 +645,36 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
     }
   }
 
+  Future<void> _pickProfilePicture() async {
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (image == null) return;
+    final bytes = await image.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureTooLarge)),
+      );
+      return;
+    }
+    final mimeType = detectProfilePictureMimeType(bytes);
+    if (mimeType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureUnavailable)),
+      );
+      return;
+    }
+    setState(() {
+      _pictureBytes = bytes;
+      _pictureMime = mimeType;
+      _removePicture = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -633,6 +691,33 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundImage: _pictureBytes == null ? null : MemoryImage(_pictureBytes!),
+                    child: _pictureBytes == null
+                        ? Icon(getAvatarPreset(_selectedAvatar).icon)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _isSaving ? null : _pickProfilePicture,
+                    icon: const Icon(Icons.add_a_photo_outlined),
+                    label: Text(AppLocalizations.of(context)!.profilePictureAdd),
+                  )),
+                  if (widget.profile.avatarStoragePath != null || _pictureBytes != null)
+                    IconButton(
+                      tooltip: AppLocalizations.of(context)!.profilePictureRemove,
+                      onPressed: _isSaving ? null : () => setState(() {
+                        _pictureBytes = null;
+                        _removePicture = true;
+                      }),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                ],
+              ),
+              const SizedBox(height: LearnTzSpacing.md),
               Text(
                 'Choose Safe Educational Avatar',
                 style: LearnTzTypography.h4.copyWith(

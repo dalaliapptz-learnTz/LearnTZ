@@ -52,8 +52,9 @@ Deno.serve(async (req) => {
   const path = payload.storage_path;
   const viewer = payload.viewer_learner_id;
   const isTeacherViewer = payload.viewer_kind === "teacher";
+  const isParentViewer = payload.viewer_kind === "parent";
   if (typeof path !== "string") return json(400, { error: "storage_path_required" });
-  if (!isTeacherViewer && typeof viewer !== "string") {
+  if (!isTeacherViewer && !isParentViewer && typeof viewer !== "string") {
     return json(400, { error: "viewer_learner_id_required" });
   }
   const token = typeof payload.session_token === "string" ? payload.session_token : null;
@@ -67,7 +68,21 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
   let approvedPath: string | null = null;
-  if (isTeacherViewer) {
+  if (isParentViewer) {
+    if (token) return json(403, { error: "forbidden" });
+    const bearer = authHeader.slice("Bearer ".length);
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? serviceKey;
+    try {
+      const res = await fetch(`${url}/rest/v1/rpc/get_parent_social_media_signed_path`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}`, apikey: anonKey },
+        body: JSON.stringify({ p_storage_path: path }),
+      });
+      if (!res.ok) return json(403, { error: "forbidden" });
+      const data = await res.json() as unknown;
+      approvedPath = typeof data === "string" ? data : null;
+    } catch { return json(403, { error: "forbidden" }); }
+  } else if (isTeacherViewer) {
     // Teacher viewer: run the gate as the caller so auth.uid() inside
     // get_teacher_social_media_signed_path is the signed-in teacher. Same
     // publishable-key pattern as the parent branch below. A session token

@@ -1,15 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/storage/profile_picture_avatar.dart';
+import '../../../core/storage/profile_picture_providers.dart';
+import '../../../core/storage/profile_picture_service.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../learners/learner_models.dart';
 import '../../learners/learner_providers.dart';
 import '../teacher_models.dart';
 import '../teacher_providers.dart';
+import '../../social/social_providers.dart';
 import '../widgets/teacher_specialisation_tile.dart';
 import '../widgets/teacher_verification_status_card.dart';
 import '../widgets/teacher_workspace_state_widgets.dart';
@@ -35,6 +40,54 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
   bool _isSaving = false;
   String? _lastUserId;
   String? _busySpecialisationId;
+
+  Future<void> _pickProfilePicture() async {
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (image == null || !mounted) return;
+    final bytes = await image.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context)!.profilePictureTooLarge),
+      ));
+      return;
+    }
+    final mimeType = detectProfilePictureMimeType(bytes);
+    if (mimeType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context)!.profilePictureUnavailable),
+      ));
+      return;
+    }
+    final profile = ref.read(myTeacherSocialProfileProvider).asData?.value;
+    final service = ref.read(profilePictureServiceProvider);
+    if (profile == null || service == null) return;
+    try {
+      await service.upload(
+        ownerKind: 'teacher',
+        ownerId: profile.userId,
+        bytes: bytes,
+        mimeType: mimeType,
+      );
+      ref.invalidate(myTeacherSocialProfileProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)!.profilePictureChange),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)!.profilePictureSaveFailed(error.toString())),
+        ));
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -165,13 +218,18 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
               AppCard(
                 child: Row(
                   children: [
-                    AppAvatar(
-                      initials: initials,
-                      size: AppAvatarSize.xl,
-                      // 3C.5: announce the teacher by name, not initials.
-                      semanticLabel: profile.fullName.isEmpty
-                          ? null
-                          : profile.fullName,
+                    GestureDetector(
+                      onTap: _pickProfilePicture,
+                      child: Consumer(builder: (context, ref, _) {
+                        final social = ref.watch(myTeacherSocialProfileProvider).asData?.value;
+                        return ProfilePictureAvatar(
+                          storagePath: social?.avatarStoragePath,
+                          viewerKind: 'teacher',
+                          initials: initials,
+                          size: AppAvatarSize.xl,
+                          semanticLabel: profile.fullName.isEmpty ? null : profile.fullName,
+                        );
+                      }),
                     ),
                     const SizedBox(width: LearnTzSpacing.lg),
                     Expanded(

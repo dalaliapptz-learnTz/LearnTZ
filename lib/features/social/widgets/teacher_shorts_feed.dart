@@ -7,6 +7,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import 'social_media_gallery.dart';
+import 'social_author_avatar.dart';
 import 'social_post_widgets.dart';
 import 'social_sheet_chrome.dart';
 import 'teacher_comments_sheet.dart';
@@ -500,11 +501,12 @@ class _TeacherAuthorAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preset = getAvatarPreset(post.authorAvatarPreset);
-    return CircleAvatar(
-      radius: 18,
-      backgroundColor: preset.primaryColor,
-      child: Icon(preset.icon, size: 18, color: Colors.white),
+    return SocialAuthorAvatar(
+      authorId: post.authorTeacherUserId ?? post.authorLearnerId,
+      authorKind: post.authorTeacherUserId == null ? 'learner' : 'teacher',
+      viewerKind: 'teacher',
+      preset: post.authorAvatarPreset,
+      size: AppAvatarSize.md,
     );
   }
 }

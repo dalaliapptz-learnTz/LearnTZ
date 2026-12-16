@@ -23,6 +23,7 @@ class SocialMediaGallery extends ConsumerStatefulWidget {
   /// through the teacher signed-read gate (`viewer_kind: 'teacher'`) instead
   /// of the learner session/parent path. [viewerLearnerId] is then unused.
   final bool isTeacherViewer;
+  final bool isParentViewer;
 
   /// Shorts mode: videos fill the available box (cover) instead of keeping
   /// their natural aspect ratio, so a vertical short covers a full-screen
@@ -40,6 +41,7 @@ class SocialMediaGallery extends ConsumerStatefulWidget {
     required this.viewerLearnerId,
     this.sessionToken,
     this.isTeacherViewer = false,
+    this.isParentViewer = false,
     this.fillCover = false,
     this.autoplay = true,
   });
@@ -56,7 +58,11 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
   Future<String?> _signedUrl(String path) {
     return _signedFutures.putIfAbsent(
       path,
-      () => widget.isTeacherViewer
+      () => widget.isParentViewer
+          ? ref
+                .read(socialRepositoryProvider)
+                .getSignedParentMediaUrl(storagePath: path)
+          : widget.isTeacherViewer
           ? ref
                 .read(socialRepositoryProvider)
                 .getSignedTeacherMediaUrl(storagePath: path)
