@@ -128,6 +128,22 @@ class SocialRepository {
     );
   }
 
+  Future<List<SocialFollowProfile>> getFollowers({required String profileLearnerId, required String viewerLearnerId, String? sessionToken}) =>
+      _getFollowList('get_learner_followers', profileLearnerId, viewerLearnerId, sessionToken);
+
+  Future<List<SocialFollowProfile>> getFollowing({required String profileLearnerId, required String viewerLearnerId, String? sessionToken}) =>
+      _getFollowList('get_learner_following', profileLearnerId, viewerLearnerId, sessionToken);
+
+  Future<List<SocialFollowProfile>> _getFollowList(String rpc, String profileLearnerId, String viewerLearnerId, String? sessionToken) async {
+    final response = await _supabase.rpc(rpc, params: {
+      'p_profile_learner_id': profileLearnerId,
+      'p_viewer_learner_id': viewerLearnerId,
+      'p_session_token': ?sessionToken,
+    });
+    if (response is! List) throw StateError('Invalid response when fetching social list: $response');
+    return response.map((item) => SocialFollowProfile.fromJson(Map<String, dynamic>.from(item as Map))).toList();
+  }
+
   /// Fetches the educational activity feed for a learner.
   Future<List<SocialPost>> getSocialFeed({
     required String viewerLearnerId,

@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select has_function('public','get_learner_followers',array['uuid','uuid','text'], 'followers RPC exists');
+select has_function('public','get_learner_following',array['uuid','uuid','text'], 'following RPC exists');
+select ok(not has_function_privilege('anon','public.get_learner_followers(uuid,uuid,text)','execute'), 'anon cannot call followers RPC');
+select ok(not has_function_privilege('anon','public.get_learner_following(uuid,uuid,text)','execute'), 'anon cannot call following RPC');
+select ok(has_function_privilege('authenticated','public.get_learner_followers(uuid,uuid,text)','execute'), 'authenticated can call followers RPC');
+select ok(has_function_privilege('authenticated','public.get_learner_following(uuid,uuid,text)','execute'), 'authenticated can call following RPC');
+select like(pg_get_functiondef('public.get_learner_followers(uuid,uuid,text)'::regprocedure), '%can_access_social_learner%', 'followers RPC checks viewer session');
+select like(pg_get_functiondef('public.get_learner_following(uuid,uuid,text)'::regprocedure), '%can_view_social_profile_as_learner%', 'following RPC checks profile visibility');
+select * from finish();
+rollback;

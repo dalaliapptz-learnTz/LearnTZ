@@ -2100,5 +2100,12 @@
   "adminTeacherAccessAuditApproved": "Limeidhinishwa (ufikiaji wa mwalimu umetolewa, wasifu ambao haujahakikiwa umeundwa)",
   "@adminTeacherAccessAuditApproved": {},
   "adminTeacherAccessAuditRejected": "Limekataliwa",
-  "@adminTeacherAccessAuditRejected": {}
+  "@adminTeacherAccessAuditRejected": {},
+  "socialFollowersFollowing": "Wafuasi na Wanaofuatwa",
+  "socialFollowers": "Wafuasi",
+  "socialFollowing": "Wanaofuatwa",
+  "socialNoFollowers": "Hakuna wafuasi wa kuonyesha.",
+  "socialNoFollowing": "Bado humfuati mtu yeyote.",
+  "socialListUnavailable": "Orodha hii haipatikani.",
+  "socialSelectLearner": "Tafadhali chagua mwanafunzi aliye hai."
 }

@@ -260,6 +260,22 @@ class LearnerSocialProfile {
   }
 }
 
+/// Safe identity fields returned by the follower/following list RPCs.
+class SocialFollowProfile {
+  const SocialFollowProfile({required this.id, required this.displayName, required this.avatarPreset, this.accountKind = 'learner'});
+  final String id;
+  final String displayName;
+  final String avatarPreset;
+  final String accountKind;
+
+  factory SocialFollowProfile.fromJson(Map<String, dynamic> json) => SocialFollowProfile(
+    id: (json['learner_id'] ?? json['teacher_user_id'] ?? '').toString(),
+    displayName: json['display_name']?.toString() ?? 'Learner',
+    avatarPreset: json['avatar_preset']?.toString() ?? 'owl_scholar',
+    accountKind: json['account_kind']?.toString() ?? 'learner',
+  );
+}
+
 /// Kind of a [SocialPostMedia] item (server `social_post_media.media_kind`).
 enum SocialMediaKind { image, video }
 

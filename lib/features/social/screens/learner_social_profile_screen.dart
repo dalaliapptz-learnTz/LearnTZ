@@ -239,6 +239,7 @@ class _ProfileBody extends ConsumerWidget {
         ),
         const SizedBox(height: LearnTzSpacing.sm),
         SocialProfileStats(
+          learnerId: profile.learnerId,
           followersCount: profile.followersCount,
           followingCount: profile.followingCount,
         ),

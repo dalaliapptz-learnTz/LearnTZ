@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_navigator.dart';
+import '../../../core/routing/app_router.dart';
 import '../social_models.dart';
 import 'social_post_widgets.dart';
 
@@ -288,10 +289,12 @@ class _SocialProfileActionsState extends State<SocialProfileActions> {
 class SocialProfileStats extends StatelessWidget {
   const SocialProfileStats({
     super.key,
+    required this.learnerId,
     required this.followersCount,
     required this.followingCount,
   });
 
+  final String learnerId;
   final int followersCount;
   final int followingCount;
 
@@ -303,8 +306,10 @@ class SocialProfileStats extends StatelessWidget {
         _StatCell(
           value: '$followersCount',
           label: 'Followers',
-          onTap: () =>
-              AppNavigator.push(context, '/social/people-you-may-know'),
+          onTap: () => AppNavigator.push(
+            context,
+            '${AppRoutes.socialFollowers}?learnerId=$learnerId',
+          ),
         ),
         const SizedBox(width: LearnTzSpacing.xl),
         _StatCell(value: '$followingCount', label: 'Following', onTap: null),

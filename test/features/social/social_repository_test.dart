@@ -104,6 +104,12 @@ void main() {
         return;
       }
 
+      if (path == '/rest/v1/rpc/get_learner_followers' || path == '/rest/v1/rpc/get_learner_following') {
+        recordedCalls[path.endsWith('followers') ? 'followers' : 'following'] = body;
+        _writeJson(request, 200, [{'learner_id': 'learner-2', 'display_name': 'Asha', 'avatar_preset': 'owl_scholar'}]);
+        return;
+      }
+
       if (path == '/rest/v1/rpc/get_social_feed') {
         recordedCalls['get_feed'] = body;
         _writeJson(request, 200, [
@@ -724,6 +730,15 @@ void main() {
       recordedCalls['get_public']['p_session_token'],
       'viewer-session-token',
     );
+  });
+
+  test('followers and following pass profile, verified viewer, session and parse rows', () async {
+    final followers = await repository.getFollowers(profileLearnerId: 'profile-1', viewerLearnerId: 'viewer-1', sessionToken: 'session-1');
+    final following = await repository.getFollowing(profileLearnerId: 'profile-1', viewerLearnerId: 'viewer-1', sessionToken: 'session-1');
+    expect(followers.single.displayName, 'Asha');
+    expect(following.single.id, 'learner-2');
+    expect(recordedCalls['followers'], {'p_profile_learner_id': 'profile-1', 'p_viewer_learner_id': 'viewer-1', 'p_session_token': 'session-1'});
+    expect(recordedCalls['following'], recordedCalls['followers']);
   });
 
   test('getSocialFeed invokes RPC and parses posts', () async {

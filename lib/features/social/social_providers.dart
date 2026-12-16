@@ -46,6 +46,11 @@ final learnerSocialProfileProvider =
       );
     });
 
+final learnerFollowersProvider = FutureProvider.family<List<SocialFollowProfile>, ({String profileLearnerId, String viewerLearnerId, String? sessionToken})>((ref, args) =>
+  ref.watch(socialRepositoryProvider).getFollowers(profileLearnerId: args.profileLearnerId, viewerLearnerId: args.viewerLearnerId, sessionToken: args.sessionToken));
+final learnerFollowingProvider = FutureProvider.family<List<SocialFollowProfile>, ({String profileLearnerId, String viewerLearnerId, String? sessionToken})>((ref, args) =>
+  ref.watch(socialRepositoryProvider).getFollowing(profileLearnerId: args.profileLearnerId, viewerLearnerId: args.viewerLearnerId, sessionToken: args.sessionToken));
+
 final publicLearnerSocialProfileProvider =
     FutureProvider.family<
       LearnerSocialProfile?,

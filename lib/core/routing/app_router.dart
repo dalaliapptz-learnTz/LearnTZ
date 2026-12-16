@@ -73,6 +73,7 @@ import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
 import '../../features/social/screens/contact_matching_screen.dart';
 import '../../features/social/screens/learner_social_profile_screen.dart';
 import '../../features/social/screens/people_you_may_know_screen.dart';
+import '../../features/social/screens/followers_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
 import '../../features/social/screens/blocked_muted_learners_screen.dart';
 import '../../features/teachers/screens/become_teacher_screen.dart';
@@ -168,6 +169,7 @@ abstract final class AppRoutes {
   static const contactMatching = '/social/contact-matching';
   static const blockedMuted = '/social/blocked-muted';
   static const socialProfile = '/social/profile';
+  static const socialFollowers = '/social/followers';
   static const socialSaved = '/social/saved';
   static String socialProfileFor(String learnerId) =>
       '/social/profile?learnerId=$learnerId';
@@ -764,6 +766,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.peopleYouMayKnow,
             builder: (context, state) => const PeopleYouMayKnowScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.socialFollowers,
+            builder: (context, state) => FollowersScreen(
+              learnerId: state.uri.queryParameters['learnerId'],
+            ),
           ),
           GoRoute(
             path: AppRoutes.contactMatching,

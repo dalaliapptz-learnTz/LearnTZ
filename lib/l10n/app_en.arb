@@ -2100,5 +2100,12 @@
   "adminTeacherAccessAuditApproved": "Approved (teacher access granted, unverified profile provisioned)",
   "@adminTeacherAccessAuditApproved": {},
   "adminTeacherAccessAuditRejected": "Rejected",
-  "@adminTeacherAccessAuditRejected": {}
+  "@adminTeacherAccessAuditRejected": {},
+  "socialFollowersFollowing": "Followers and Following",
+  "socialFollowers": "Followers",
+  "socialFollowing": "Following",
+  "socialNoFollowers": "No followers to show.",
+  "socialNoFollowing": "Not following anyone yet.",
+  "socialListUnavailable": "This list is unavailable.",
+  "socialSelectLearner": "Please select an active learner."
 }
