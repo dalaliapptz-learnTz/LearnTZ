@@ -451,6 +451,50 @@ class SocialRepository {
     );
   }
 
+  static String detectEvidenceMime(Uint8List bytes) {
+    // PDF magic: %PDF
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x25 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x44 &&
+        bytes[3] == 0x46) {
+      return 'application/pdf';
+    }
+    // JPEG magic: FF D8 FF
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xff &&
+        bytes[1] == 0xd8 &&
+        bytes[2] == 0xff) {
+      return 'image/jpeg';
+    }
+    // PNG magic: 89 50 4E 47 0D 0A 1A 0A
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4e &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0d &&
+        bytes[5] == 0x0a &&
+        bytes[6] == 0x1a &&
+        bytes[7] == 0x0a) {
+      return 'image/png';
+    }
+    return '';
+  }
+
+  static String _extensionForMime(String mime) {
+    switch (mime) {
+      case 'application/pdf':
+        return 'pdf';
+      case 'image/jpeg':
+        return 'jpg';
+      case 'image/png':
+        return 'png';
+      default:
+        return 'bin';
+    }
+  }
+
   Future<String> uploadSchoolVerificationEvidence({
     required String applicationId,
     required Uint8List bytes,
@@ -459,29 +503,14 @@ class SocialRepository {
     if (bytes.isEmpty || bytes.lengthInBytes > 15 * 1024 * 1024) {
       throw const FormatException('Evidence must be smaller than 15 MB');
     }
-    final mime =
-        bytes.length >= 3 &&
-            bytes[0] == 0xff &&
-            bytes[1] == 0xd8 &&
-            bytes[2] == 0xff
-        ? 'image/jpeg'
-        : bytes.length >= 8 &&
-              bytes[0] == 0x89 &&
-              bytes[1] == 0x50 &&
-              bytes[2] == 0x4e &&
-              bytes[3] == 0x47 &&
-              bytes[4] == 0x0d &&
-              bytes[5] == 0x0a &&
-              bytes[6] == 0x1a &&
-              bytes[7] == 0x0a
-        ? 'image/png'
-        : null;
-    if (mime == null) {
-      throw const FormatException('Evidence must be a JPEG or PNG image');
+    final mime = detectEvidenceMime(bytes);
+    if (mime.isEmpty ||
+        !{'application/pdf', 'image/jpeg', 'image/png'}.contains(mime)) {
+      throw const FormatException('Evidence must be a PDF, JPEG, or PNG file');
     }
     final userId = _supabase.auth.currentUser?.id;
     if (userId == null) throw StateError('Sign in before uploading evidence');
-    final extension = mime == 'image/jpeg' ? 'jpg' : 'png';
+    final extension = _extensionForMime(mime);
     final path =
         '$userId/$applicationId/${DateTime.now().microsecondsSinceEpoch}.$extension';
     try {
@@ -529,6 +558,35 @@ class SocialRepository {
         .eq('applicant_user_id', userId)
         .order('updated_at', ascending: false);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolVerificationApplications(
+    String userId,
+  ) async {
+    final rows = await _supabase
+        .from('school_verification_applications')
+        .select(
+          'id,official_school_name,display_name,country_code,status,created_at,updated_at,decision_reason,public_details,applicant_details',
+        )
+        .eq('applicant_user_id', userId)
+        .order('updated_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  /// Fetches a single application by id. Only the applicant or an
+  /// authorized country administrator can read it (enforced by RLS).
+  Future<Map<String, dynamic>?> getSchoolVerificationApplication(
+    String applicationId,
+  ) async {
+    final rows = await _supabase
+        .from('school_verification_applications')
+        .select(
+          'id,applicant_user_id,school_id,country_code,official_school_name,display_name,status,decision_reason,public_details,applicant_details',
+        )
+        .eq('id', applicationId)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    return Map<String, dynamic>.from(rows.first as Map);
   }
 
   Future<List<Map<String, dynamic>>> getSchoolVerificationQueue({

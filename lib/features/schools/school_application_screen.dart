@@ -1,31 +1,57 @@
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../social/social_providers.dart';
 import '../social/social_repository.dart';
 
-class SchoolApplicationsScreen extends ConsumerWidget {
+class SchoolApplicationsScreen extends ConsumerStatefulWidget {
   const SchoolApplicationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SchoolApplicationsScreen> createState() =>
+      _SchoolApplicationsScreenState();
+}
+
+class _SchoolApplicationsScreenState
+    extends ConsumerState<SchoolApplicationsScreen> {
+  late Future<List<Map<String, dynamic>>> _applicationsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _applicationsFuture = ref
+        .read(socialRepositoryProvider)
+        .getMySchoolVerificationApplications();
+  }
+
+  Future<void> _openRoute(String route) async {
+    await context.push(route);
+    if (mounted) {
+      setState(_reload);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.schoolPagesApplications)),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/schools/apply'),
+        onPressed: () => _openRoute('/schools/apply'),
         icon: const Icon(Icons.add_business),
         label: Text(l10n.schoolPagesApply),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: ref
-            .read(socialRepositoryProvider)
-            .getMySchoolVerificationApplications(),
+        future: _applicationsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -42,14 +68,33 @@ class SchoolApplicationsScreen extends ConsumerWidget {
             itemCount: applications.length,
             itemBuilder: (context, index) {
               final application = applications[index];
+              final id = application['id']?.toString();
+              final reason = application['decision_reason']?.toString().trim();
+              final statusLine =
+                  '${application['country_code']} · ${application['status']}';
               return Card(
                 child: ListTile(
                   leading: const Icon(Icons.account_balance_outlined),
-                  title: Text(application['display_name']?.toString() ?? ''),
-                  subtitle: Text(
-                    '${application['country_code']} · ${application['status']}',
+                  title: Text(
+                    application['display_name']?.toString() ??
+                        application['official_school_name']?.toString() ??
+                        '',
                   ),
+                  subtitle: Text(
+                    reason != null && reason.isNotEmpty
+                        ? '$statusLine\n$reason'
+                        : statusLine,
+                  ),
+                  isThreeLine: reason != null && reason.isNotEmpty,
                   trailing: const Icon(Icons.chevron_right),
+                  onTap: id == null
+                      ? null
+                      : () => _openRoute(
+                          Uri(
+                            path: '/schools/apply',
+                            queryParameters: {'edit': id},
+                          ).toString(),
+                        ),
                 ),
               );
             },
@@ -61,7 +106,16 @@ class SchoolApplicationsScreen extends ConsumerWidget {
 }
 
 class SchoolApplicationFormScreen extends ConsumerStatefulWidget {
-  const SchoolApplicationFormScreen({super.key});
+  const SchoolApplicationFormScreen({
+    super.key,
+    this.initialApplicationId,
+    this.initialPublicDetails,
+    this.initialApplicantDetails,
+  });
+
+  final String? initialApplicationId;
+  final Map<String, dynamic>? initialPublicDetails;
+  final Map<String, dynamic>? initialApplicantDetails;
 
   @override
   ConsumerState<SchoolApplicationFormScreen> createState() =>
@@ -98,21 +152,208 @@ class _SchoolApplicationFormScreenState
     'contactPhone',
   ];
   Uint8List? _evidence;
+  String? _evidenceFileName;
+  bool _isImageEvidence = false;
+  bool _hasExistingEvidence = false;
   String? _applicationId;
+  String _status = 'draft';
+  String? _decisionReason;
   String? _schoolCategory;
   String? _ownershipCategory;
   late Future<List<Map<String, dynamic>>> _categories;
   late Future<List<Map<String, dynamic>>> _ownershipOptions;
   bool _authorityConfirmed = false;
+  bool _loadingApplication = false;
+  bool _applicationMissing = false;
   bool _busy = false;
 
   SocialRepository get _repository => ref.read(socialRepositoryProvider);
 
+  bool get _isEditable =>
+      _status == 'draft' || _status == 'information_requested';
+
   @override
   void initState() {
     super.initState();
+    _fields['countryCode']!.text = 'TZ';
     _categories = _repository.getSchoolCategoryOptions();
     _ownershipOptions = _repository.getSchoolOwnershipOptions();
+    _applicationId = widget.initialApplicationId;
+
+    if (widget.initialPublicDetails != null ||
+        widget.initialApplicantDetails != null) {
+      _prefillDetails(
+        publicDetails: widget.initialPublicDetails ?? const {},
+        applicantDetails: widget.initialApplicantDetails ?? const {},
+      );
+    }
+
+    final editId = widget.initialApplicationId?.trim();
+    if (editId != null && editId.isNotEmpty) {
+      _loadingApplication = true;
+      _loadExistingApplication(editId);
+    }
+  }
+
+  Future<void> _loadExistingApplication(String applicationId) async {
+    try {
+      final app = await _repository.getSchoolVerificationApplication(
+        applicationId,
+      );
+      if (!mounted) return;
+      if (app == null) {
+        setState(() {
+          _applicationMissing = true;
+          _loadingApplication = false;
+        });
+        return;
+      }
+
+      List<Map<String, dynamic>> existingDocs = const [];
+      try {
+        existingDocs = await _repository.getSchoolApplicationDocuments(
+          applicationId,
+        );
+      } catch (_) {
+        existingDocs = const [];
+      }
+      if (!mounted) return;
+
+      final publicDetails = app['public_details'] is Map
+          ? Map<String, dynamic>.from(app['public_details'] as Map)
+          : const <String, dynamic>{};
+      final applicantDetails = app['applicant_details'] is Map
+          ? Map<String, dynamic>.from(app['applicant_details'] as Map)
+          : const <String, dynamic>{};
+
+      setState(() {
+        _applicationId = app['id']?.toString() ?? applicationId;
+        _status = app['status']?.toString() ?? 'draft';
+        _decisionReason = app['decision_reason']?.toString().trim();
+        _hasExistingEvidence = existingDocs.isNotEmpty;
+
+        final officialName =
+            app['official_school_name']?.toString() ??
+            publicDetails['official_school_name']?.toString() ??
+            '';
+        final displayName =
+            app['display_name']?.toString() ??
+            publicDetails['display_name']?.toString() ??
+            officialName;
+        final countryCode =
+            (app['country_code']?.toString() ??
+                    publicDetails['country_code']?.toString() ??
+                    'TZ')
+                .toUpperCase();
+
+        _fields['officialName']!.text = officialName;
+        _fields['displayName']!.text = displayName;
+        _fields['countryCode']!.text = countryCode.isEmpty ? 'TZ' : countryCode;
+
+        _prefillDetails(
+          publicDetails: publicDetails,
+          applicantDetails: applicantDetails,
+        );
+        _loadingApplication = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingApplication = false);
+      _showError(error);
+    }
+  }
+
+  void _prefillDetails({
+    required Map<String, dynamic> publicDetails,
+    required Map<String, dynamic> applicantDetails,
+  }) {
+    String stringVal(Map<String, dynamic> map, String key) =>
+        map[key]?.toString() ?? '';
+
+    String listVal(Map<String, dynamic> map, String key) {
+      final raw = map[key];
+      if (raw is Iterable) {
+        return raw
+            .map((item) => item?.toString().trim() ?? '')
+            .where((item) => item.isNotEmpty)
+            .join(', ');
+      }
+      return raw?.toString() ?? '';
+    }
+
+    if (publicDetails.isNotEmpty) {
+      if (publicDetails['official_school_name'] != null &&
+          _fields['officialName']!.text.isEmpty) {
+        _fields['officialName']!.text = stringVal(
+          publicDetails,
+          'official_school_name',
+        );
+      }
+      if (publicDetails['display_name'] != null &&
+          _fields['displayName']!.text.isEmpty) {
+        _fields['displayName']!.text = stringVal(publicDetails, 'display_name');
+      }
+      if (publicDetails['country_code'] != null) {
+        final cc = stringVal(publicDetails, 'country_code').toUpperCase();
+        if (cc.isNotEmpty) _fields['countryCode']!.text = cc;
+      }
+      _fields['description']!.text = stringVal(publicDetails, 'description');
+      _fields['motto']!.text = stringVal(publicDetails, 'motto');
+      _fields['establishedYear']!.text = stringVal(
+        publicDetails,
+        'established_year',
+      );
+      _fields['region']!.text = stringVal(publicDetails, 'region');
+      _fields['district']!.text = stringVal(publicDetails, 'district');
+      _fields['locality']!.text = stringVal(publicDetails, 'locality');
+      _fields['address']!.text = stringVal(publicDetails, 'physical_address');
+      _fields['officialEmail']!.text = stringVal(
+        publicDetails,
+        'official_email',
+      );
+      _fields['officialPhone']!.text = stringVal(
+        publicDetails,
+        'official_phone',
+      );
+      _fields['website']!.text = stringVal(publicDetails, 'website');
+      _fields['educationLevels']!.text = listVal(
+        publicDetails,
+        'education_levels',
+      );
+      _fields['grades']!.text = listVal(publicDetails, 'grades');
+      _fields['languages']!.text = listVal(
+        publicDetails,
+        'instruction_languages',
+      );
+      final category = publicDetails['school_category']?.toString();
+      if (category != null && category.isNotEmpty) {
+        _schoolCategory = category;
+      }
+      final ownership = publicDetails['ownership_category']?.toString();
+      if (ownership != null && ownership.isNotEmpty) {
+        _ownershipCategory = ownership;
+      }
+    }
+
+    if (applicantDetails.isNotEmpty) {
+      _fields['applicantName']!.text = stringVal(applicantDetails, 'full_name');
+      _fields['designation']!.text = stringVal(applicantDetails, 'designation');
+      _fields['relationship']!.text = stringVal(
+        applicantDetails,
+        'relationship',
+      );
+      _fields['contactEmail']!.text = stringVal(
+        applicantDetails,
+        'contact_email',
+      );
+      _fields['contactPhone']!.text = stringVal(
+        applicantDetails,
+        'contact_phone',
+      );
+      final confirmed = applicantDetails['authority_confirmed'];
+      _authorityConfirmed =
+          confirmed == true || confirmed?.toString() == 'true';
+    }
   }
 
   @override
@@ -193,9 +434,15 @@ class _SchoolApplicationFormScreenState
   }
 
   Future<void> _pickEvidence() async {
-    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (image == null) return;
-    final bytes = await image.readAsBytes();
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) return;
     if (bytes.lengthInBytes > 15 * 1024 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -208,7 +455,22 @@ class _SchoolApplicationFormScreenState
       }
       return;
     }
-    setState(() => _evidence = bytes);
+    final detectedMime = SocialRepository.detectEvidenceMime(bytes);
+    if (detectedMime.isEmpty) {
+      if (mounted) {
+        _showError(
+          const FormatException('Evidence must be a PDF, JPEG, or PNG file'),
+        );
+      }
+      return;
+    }
+    final isImage =
+        detectedMime == 'image/jpeg' || detectedMime == 'image/png';
+    setState(() {
+      _evidence = bytes;
+      _evidenceFileName = file.name;
+      _isImageEvidence = isImage;
+    });
   }
 
   Future<void> _saveDraft() async {
@@ -239,7 +501,7 @@ class _SchoolApplicationFormScreenState
       );
       return;
     }
-    if (_evidence == null) {
+    if (_evidence == null && !_hasExistingEvidence) {
       _showError(
         StateError(AppLocalizations.of(context)!.schoolPagesEvidenceRequired),
       );
@@ -248,11 +510,14 @@ class _SchoolApplicationFormScreenState
     setState(() => _busy = true);
     try {
       final id = await _save();
-      await _repository.uploadSchoolVerificationEvidence(
-        applicationId: id,
-        bytes: _evidence!,
-        documentKind: 'registration',
-      );
+      if (_evidence != null) {
+        await _repository.uploadSchoolVerificationEvidence(
+          applicationId: id,
+          bytes: _evidence!,
+          documentKind: 'registration',
+        );
+        _hasExistingEvidence = true;
+      }
       await _repository.submitSchoolVerificationApplication(id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -278,12 +543,14 @@ class _SchoolApplicationFormScreenState
     String key,
     String label, {
     bool required = false,
+    bool readOnly = false,
     int lines = 1,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextFormField(
       controller: _fields[key],
       maxLines: lines,
+      readOnly: readOnly || !_isEditable,
       textCapitalization: TextCapitalization.sentences,
       validator: required
           ? (value) => (value ?? '').trim().length < 2
@@ -309,27 +576,32 @@ class _SchoolApplicationFormScreenState
         );
       }
       final language = Localizations.localeOf(context).languageCode;
+      final items = snapshot.data!
+          .map(
+            (row) => DropdownMenuItem<String>(
+              value: row['code'].toString(),
+              child: Text(
+                (language == 'sw' ? row['label_sw'] : row['label_en'])
+                        ?.toString() ??
+                    row['code'].toString(),
+              ),
+            ),
+          )
+          .toList();
+      final effectiveValue = items.any((item) => item.value == value)
+          ? value
+          : null;
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: DropdownButtonFormField<String>(
-          initialValue: value,
+          key: ValueKey<String?>('$label:$effectiveValue'),
+          initialValue: effectiveValue,
           validator: (selected) => selected == null
               ? AppLocalizations.of(context)!.schoolPagesCompleteRequired
               : null,
           decoration: InputDecoration(labelText: label),
-          items: snapshot.data!
-              .map(
-                (row) => DropdownMenuItem(
-                  value: row['code'].toString(),
-                  child: Text(
-                    (language == 'sw' ? row['label_sw'] : row['label_en'])
-                            ?.toString() ??
-                        row['code'].toString(),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
+          items: items,
+          onChanged: _isEditable ? onChanged : null,
         ),
       );
     },
@@ -338,9 +610,21 @@ class _SchoolApplicationFormScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    _fields['countryCode']!.text = _fields['countryCode']!.text.isEmpty
-        ? 'TZ'
-        : _fields['countryCode']!.text;
+    if (_loadingApplication) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.schoolPagesApply)),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_applicationMissing) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.schoolPagesApply)),
+        body: Center(child: Text(l10n.schoolPagesApplicationLoadError)),
+      );
+    }
+
+    final identityLocked = _applicationId != null;
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.schoolPagesApply)),
       body: Form(
@@ -348,6 +632,20 @@ class _SchoolApplicationFormScreenState
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (_applicationId != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(_status),
+                    subtitle:
+                        _decisionReason != null && _decisionReason!.isNotEmpty
+                        ? Text(_decisionReason!)
+                        : null,
+                  ),
+                ),
+              ),
             Text(
               l10n.schoolPagesInstitutionalDetails,
               style: Theme.of(context).textTheme.titleLarge,
@@ -356,9 +654,20 @@ class _SchoolApplicationFormScreenState
               'officialName',
               l10n.schoolPagesOfficialName,
               required: true,
+              readOnly: identityLocked,
             ),
-            _field('displayName', l10n.schoolPagesDisplayName, required: true),
-            _field('countryCode', l10n.schoolPagesCountryCode, required: true),
+            _field(
+              'displayName',
+              l10n.schoolPagesDisplayName,
+              required: true,
+              readOnly: identityLocked,
+            ),
+            _field(
+              'countryCode',
+              l10n.schoolPagesCountryCode,
+              required: true,
+              readOnly: identityLocked,
+            ),
             _field('description', l10n.schoolPagesDescription, lines: 3),
             _field('motto', l10n.schoolPagesMotto),
             _field('establishedYear', l10n.schoolPagesEstablishedYear),
@@ -424,38 +733,61 @@ class _SchoolApplicationFormScreenState
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _authorityConfirmed,
-              onChanged: (value) =>
-                  setState(() => _authorityConfirmed = value ?? false),
+              onChanged: _isEditable
+                  ? (value) =>
+                        setState(() => _authorityConfirmed = value ?? false)
+                  : null,
               title: Text(l10n.schoolPagesAuthorityConfirmation),
             ),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _pickEvidence,
-              icon: const Icon(Icons.upload_file),
-              label: Text(
-                _evidence == null
-                    ? l10n.schoolPagesUploadEvidence
-                    : l10n.schoolPagesEvidenceSelected,
+            if (_isEditable)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _pickEvidence,
+                icon: const Icon(Icons.upload_file),
+                label: Text(
+                  _evidence == null && !_hasExistingEvidence
+                      ? l10n.schoolPagesUploadEvidence
+                      : l10n.schoolPagesEvidenceSelected,
+                ),
               ),
-            ),
             if (_evidence != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Image.memory(
-                  _evidence!,
-                  height: 180,
-                  fit: BoxFit.contain,
-                ),
+                child: _isImageEvidence
+                    ? Image.memory(
+                        _evidence!,
+                        height: 180,
+                        fit: BoxFit.contain,
+                      )
+                    : Row(
+                        children: [
+                          const Icon(
+                            Icons.picture_as_pdf_outlined,
+                            size: 36,
+                            color: Colors.redAccent,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _evidenceFileName ?? l10n.schoolPagesEvidence,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             if (_busy) const LinearProgressIndicator(),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _busy ? null : _saveDraft,
-              child: Text(l10n.schoolPagesSaveDraft),
-            ),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: Text(l10n.schoolPagesSubmitApplication),
-            ),
+            if (_isEditable) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _busy ? null : _saveDraft,
+                child: Text(l10n.schoolPagesSaveDraft),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: Text(l10n.schoolPagesSubmitApplication),
+              ),
+            ],
           ],
         ),
       ),

@@ -802,7 +802,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.schoolApplicationForm,
-            builder: (context, state) => const SchoolApplicationFormScreen(),
+            builder: (context, state) => SchoolApplicationFormScreen(
+              initialApplicationId: state.uri.queryParameters['edit'],
+            ),
           ),
           GoRoute(
             path: AppRoutes.socialSaved,

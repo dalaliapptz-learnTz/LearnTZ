@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learntz/features/social/screens/school_pages_screen.dart';
@@ -13,6 +15,12 @@ class _SchoolRepository extends SocialRepository {
   String? searchedName;
   bool following = false;
   bool draftSaved = false;
+  String? updatedApplicationId;
+  Map<String, dynamic>? updatedPublicDetails;
+  Map<String, dynamic>? updatedApplicantDetails;
+  Map<String, dynamic>? existingApplication;
+  List<Map<String, dynamic>> existingDocuments = const [];
+  bool submitted = false;
 
   @override
   Future<List<Map<String, dynamic>>> searchSchoolPages({
@@ -60,7 +68,18 @@ class _SchoolRepository extends SocialRepository {
 
   @override
   Future<List<Map<String, dynamic>>>
-  getMySchoolVerificationApplications() async => const [];
+  getMySchoolVerificationApplications() async =>
+      existingApplication == null ? const [] : [existingApplication!];
+
+  @override
+  Future<Map<String, dynamic>?> getSchoolVerificationApplication(
+    String applicationId,
+  ) async => existingApplication;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolApplicationDocuments(
+    String applicationId,
+  ) async => existingDocuments;
 
   @override
   Future<String> createSchoolVerificationDraft({
@@ -68,6 +87,22 @@ class _SchoolRepository extends SocialRepository {
   }) async {
     draftSaved = true;
     return 'application-1';
+  }
+
+  @override
+  Future<void> saveSchoolVerificationDraft({
+    required String applicationId,
+    required Map<String, dynamic> publicDetails,
+    required Map<String, dynamic> applicantDetails,
+  }) async {
+    updatedApplicationId = applicationId;
+    updatedPublicDetails = publicDetails;
+    updatedApplicantDetails = applicantDetails;
+  }
+
+  @override
+  Future<void> submitSchoolVerificationApplication(String applicationId) async {
+    submitted = true;
   }
 
   @override
@@ -148,5 +183,151 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.draftSaved, isTrue);
     expect(find.textContaining('Draft saved'), findsOneWidget);
+  });
+
+  testWidgets(
+    'school application form loads existing draft and updates details',
+    (tester) async {
+      final repository = _SchoolRepository()
+        ..existingApplication = {
+          'id': 'app-existing-1',
+          'country_code': 'tz',
+          'official_school_name': 'Azania Secondary School',
+          'display_name': 'Azania Secondary',
+          'status': 'information_requested',
+          'decision_reason': 'Please clarify physical address.',
+          'public_details': {
+            'description': 'Government secondary school',
+            'region': 'Dar es Salaam',
+            'district': 'Ilala',
+            'physical_address': 'Upanga Road',
+            'school_category': 'other',
+            'ownership_category': 'private',
+            'education_levels': ['O-Level', 'A-Level'],
+          },
+          'applicant_details': {
+            'full_name': 'Neema Joseph',
+            'designation': 'Headmistress',
+            'relationship': 'Employee',
+            'contact_email': 'neema@azania.ac.tz',
+            'contact_phone': '+255700111222',
+            'authority_confirmed': true,
+          },
+        }
+        ..existingDocuments = [
+          {
+            'id': 'doc-1',
+            'storage_path': 'u1/app-existing-1/1.pdf',
+            'document_kind': 'registration',
+          },
+        ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SchoolApplicationFormScreen(
+              initialApplicationId: 'app-existing-1',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Azania Secondary School'), findsOneWidget);
+      expect(find.text('Please clarify physical address.'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.widgetWithText(TextFormField, 'Physical address'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Physical address'),
+        'Plot 14 Upanga West',
+      );
+      await tester.scrollUntilVisible(
+        find.text('O-Level, A-Level'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('O-Level, A-Level'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Save draft'),
+        350,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+
+      expect(repository.updatedApplicationId, 'app-existing-1');
+      expect(
+        repository.updatedPublicDetails?['physical_address'],
+        'Plot 14 Upanga West',
+      );
+      expect(repository.updatedApplicantDetails?['full_name'], 'Neema Joseph');
+    },
+  );
+
+  testWidgets('submitted school application opens in read-only mode', (
+    tester,
+  ) async {
+    final repository = _SchoolRepository()
+      ..existingApplication = {
+        'id': 'app-submitted-1',
+        'country_code': 'TZ',
+        'official_school_name': 'Kilimanjaro Academy',
+        'display_name': 'Kilimanjaro Academy',
+        'status': 'submitted',
+        'public_details': const <String, dynamic>{},
+        'applicant_details': const <String, dynamic>{},
+      };
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SchoolApplicationFormScreen(
+            initialApplicationId: 'app-submitted-1',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('submitted'), findsOneWidget);
+    expect(find.text('Save draft'), findsNothing);
+    expect(find.text('Submit for verification'), findsNothing);
+  });
+
+  test('detectEvidenceMime identifies PDF, JPEG, PNG and rejects unknown', () {
+    expect(
+      SocialRepository.detectEvidenceMime(
+        Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]),
+      ),
+      'application/pdf',
+    );
+    expect(
+      SocialRepository.detectEvidenceMime(
+        Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0]),
+      ),
+      'image/jpeg',
+    );
+    expect(
+      SocialRepository.detectEvidenceMime(
+        Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      ),
+      'image/png',
+    );
+    expect(
+      SocialRepository.detectEvidenceMime(
+        Uint8List.fromList([0x50, 0x4b, 0x03, 0x04]),
+      ),
+      isEmpty,
+    );
   });
 }
