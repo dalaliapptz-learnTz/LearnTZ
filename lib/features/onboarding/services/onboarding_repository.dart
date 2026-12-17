@@ -40,9 +40,10 @@ class OnboardingRepository {
 
   /// Register parent account in Supabase Authentication.
   ///
-  /// [accountRole] ('parent' or 'teacher') is the mandatory role the user
-  /// explicitly selected during onboarding; it travels as user metadata so
-  /// the server-side auth trigger can provision the matching account role.
+  /// [accountRole] ('parent', 'teacher', or 'school') is the mandatory role
+  /// the user explicitly selected during onboarding; it travels as user
+  /// metadata so the server-side auth trigger can provision the matching
+  /// account role.
   /// The server re-validates the value — client metadata never grants
   /// privileges by itself.
   Future<AuthResponse> registerParent({

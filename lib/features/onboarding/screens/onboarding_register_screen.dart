@@ -94,7 +94,7 @@ class _OnboardingRegisterScreenState
     if (_selectedRole == null) {
       setState(() {
         _errorMessage =
-            'Please choose how you would like to use LearnTZ: Parent or Teacher.';
+            'Please choose how you would like to use LearnTZ: Parent, Teacher, or School.';
       });
       return;
     }
@@ -227,14 +227,15 @@ class _OnboardingRegisterScreenState
                     style: const TextStyle(fontSize: 18),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Registering in ${session.countryName}',
-                    style: LearnTzTypography.bodyRegular.copyWith(
-                      color: LearnTzColors.primary,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      'Registering in ${session.countryName}',
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        color: LearnTzColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   TextButton(
                     onPressed: () => context.go(AppRoutes.onboardingCountry),
                     child: const Text('Change Country'),
@@ -545,11 +546,14 @@ class _OnboardingRegisterScreenState
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    'Create Account & Verify Phone',
-                                    style: LearnTzTypography.button.copyWith(
-                                      color: Colors.white,
-                                      fontSize: 16,
+                                  Flexible(
+                                    child: Text(
+                                      'Create Account & Verify Phone',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: LearnTzTypography.button.copyWith(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -563,8 +567,9 @@ class _OnboardingRegisterScreenState
 
                     // Already have an account?
                     Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             'Already registered?',
@@ -587,39 +592,64 @@ class _OnboardingRegisterScreenState
     );
   }
 
-  /// Mandatory role choice: Parent or Teacher (mutually exclusive). The
-  /// user cannot proceed without selecting; there is no default.
+  /// Mandatory role choice: Parent, Teacher, or School (mutually exclusive).
+  /// The user cannot proceed without selecting; there is no default.
   Widget _buildRoleSelection() {
     bool selected(String role) => _selectedRole == role;
-    // IntrinsicHeight + stretch keeps both role cards the same height even
-    // when a subtitle wraps to an extra line.
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-        Expanded(
-          child: _roleCard(
-            key: const Key('onboarding-role-parent'),
-            role: 'parent',
-            title: 'Parent',
-            subtitle: 'Manage my children\'s learning',
-            icon: Icons.family_restroom_rounded,
-            isSelected: selected('parent'),
+    final parentCard = _roleCard(
+      key: const Key('onboarding-role-parent'),
+      role: 'parent',
+      title: 'Parent',
+      subtitle: 'Manage my children\'s learning',
+      icon: Icons.family_restroom_rounded,
+      isSelected: selected('parent'),
+    );
+    final teacherCard = _roleCard(
+      key: const Key('onboarding-role-teacher'),
+      role: 'teacher',
+      title: 'Teacher',
+      subtitle: 'Teach, share, connect and monetize',
+      icon: Icons.school_rounded,
+      isSelected: selected('teacher'),
+    );
+    final schoolCard = _roleCard(
+      key: const Key('onboarding-role-school'),
+      role: 'school',
+      title: 'School',
+      subtitle: 'Register and manage an official school page',
+      icon: Icons.account_balance_rounded,
+      isSelected: selected('school'),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 440) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              parentCard,
+              const SizedBox(height: 10),
+              teacherCard,
+              const SizedBox(height: 10),
+              schoolCard,
+            ],
+          );
+        }
+        // IntrinsicHeight + stretch keeps all three role cards the same height
+        // even when a subtitle wraps to an extra line.
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: parentCard),
+              const SizedBox(width: 10),
+              Expanded(child: teacherCard),
+              const SizedBox(width: 10),
+              Expanded(child: schoolCard),
+            ],
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _roleCard(
-            key: const Key('onboarding-role-teacher'),
-            role: 'teacher',
-            title: 'Teacher',
-            subtitle: 'Teach, share, connect and monetize',
-            icon: Icons.school_rounded,
-            isSelected: selected('teacher'),
-          ),
-        ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -707,16 +737,18 @@ class _OnboardingRegisterScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'STEP $currentStep OF $totalSteps: REGISTRATION',
-              style: LearnTzTypography.caption.copyWith(
-                color: LearnTzColors.primary,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.1,
+            Expanded(
+              child: Text(
+                'STEP $currentStep OF $totalSteps: REGISTRATION',
+                style: LearnTzTypography.caption.copyWith(
+                  color: LearnTzColors.primary,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${((currentStep / totalSteps) * 100).toInt()}% Complete',
               style: LearnTzTypography.caption.copyWith(

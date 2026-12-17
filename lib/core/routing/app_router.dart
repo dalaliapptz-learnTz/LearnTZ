@@ -791,12 +791,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const SchoolPageDirectoryScreen(),
           ),
           GoRoute(
-            path: '${AppRoutes.schoolPageDirectory}/:schoolPageId',
-            builder: (context, state) => SchoolPublicPageScreen(
-              schoolPageId: state.pathParameters['schoolPageId']!,
-            ),
-          ),
-          GoRoute(
             path: AppRoutes.schoolApplications,
             builder: (context, state) => const SchoolApplicationsScreen(),
           ),
@@ -804,6 +798,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.schoolApplicationForm,
             builder: (context, state) => SchoolApplicationFormScreen(
               initialApplicationId: state.uri.queryParameters['edit'],
+            ),
+          ),
+          GoRoute(
+            path: '${AppRoutes.schoolPageDirectory}/:schoolPageId',
+            builder: (context, state) => SchoolPublicPageScreen(
+              schoolPageId: state.pathParameters['schoolPageId']!,
             ),
           ),
           GoRoute(

@@ -99,11 +99,14 @@ class _OnboardingOtpScreenState extends ConsumerState<OnboardingOtpScreen> {
       ref.read(onboardingSessionProvider.notifier).markPhoneVerified();
 
       if (mounted) {
-        // Teachers proceed without the (parent-oriented) child-registration
-        // step: their journey continues via the teacher access application.
-        // Parents continue to add-child as before.
+        // Teachers and Schools proceed without the (parent-oriented)
+        // child-registration step: teachers continue via the teacher access
+        // application, schools continue via the official school registration
+        // form, and parents continue to add-child.
         if (session.accountRole == 'teacher') {
           context.go(AppRoutes.becomeTeacher);
+        } else if (session.accountRole == 'school') {
+          context.go(AppRoutes.schoolApplicationForm);
         } else {
           context.go(AppRoutes.onboardingAddChild);
         }

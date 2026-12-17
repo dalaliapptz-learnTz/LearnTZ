@@ -76,6 +76,8 @@ class AccountScreen extends ConsumerWidget {
     // provisioned teacher profile row exists for this same account.
     final teacherProfile = ref.watch(myTeacherProfileProvider).asData?.value;
     final isProvisionedTeacher = teacherProfile != null;
+    final accountRole = profile.asData?.value.accountRole;
+    final isSchoolAccount = accountRole == 'school';
 
     final canAccessAdmin = adminAccess.asData?.value.canAccessAdmin ?? false;
     final canAccessCurriculum =
@@ -129,89 +131,98 @@ class AccountScreen extends ConsumerWidget {
                               ),
                       ),
 
-                      // 2. Colourful Interactive Family Quick Analytics Snapshot KPIs
-                      _FamilyQuickAnalyticsStrip(
-                        learners: learnerList,
-                        overviews: overviewList,
-                        gamification: gamifList,
-                      ),
-                      const SizedBox(height: 18),
+                      // 1b. Official School Workspace (highlighted at top when accountRole == 'school')
+                      if (isSchoolAccount) ...[
+                        _buildSchoolWorkspaceSection(context, l10n),
+                        const SizedBox(height: 18),
+                      ],
 
-                      // 3. Learners At-a-Glance Visual Snapshot Cards
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Learners at a Glance',
-                                  style: LearnTzTypography.h3.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: LearnTzColors.textPrimary,
+                      // 2. Colourful Interactive Family Quick Analytics Snapshot KPIs
+                      if (!isSchoolAccount) ...[
+                        _FamilyQuickAnalyticsStrip(
+                          learners: learnerList,
+                          overviews: overviewList,
+                          gamification: gamifList,
+                        ),
+                        const SizedBox(height: 18),
+
+                        // 3. Learners At-a-Glance Visual Snapshot Cards
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Learners at a Glance',
+                                    style: LearnTzTypography.h3.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: LearnTzColors.textPrimary,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Track mastery, streaks, XP, and recent badges in one view.',
-                                  style: LearnTzTypography.bodySmall.copyWith(
-                                    color: LearnTzColors.textSecondary,
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Track mastery, streaks, XP, and recent badges in one view.',
+                                    style: LearnTzTypography.bodySmall.copyWith(
+                                      color: LearnTzColors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            ds.AppButton(
+                              label: l10n.addLearnerAction,
+                              icon: Icons.person_add_alt_1_rounded,
+                              variant: ds.AppButtonVariant.primary,
+                              size: ds.AppButtonSize.sm,
+                              onPressed: () =>
+                                  context.push(AppRoutes.addLearner),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        learners.when(
+                          loading: () => const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: CircularProgressIndicator(),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          ds.AppButton(
-                            label: l10n.addLearnerAction,
-                            icon: Icons.person_add_alt_1_rounded,
-                            variant: ds.AppButtonVariant.primary,
-                            size: ds.AppButtonSize.sm,
-                            onPressed: () => context.push(AppRoutes.addLearner),
+                          error: (error, _) => AuthInlineMessage(
+                            message: _accountErrorMessage(error, l10n),
+                            isError: true,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      learners.when(
-                        loading: () => const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: CircularProgressIndicator(),
-                          ),
-                        ),
-                        error: (error, _) => AuthInlineMessage(
-                          message: _accountErrorMessage(error, l10n),
-                          isError: true,
-                        ),
-                        data: (items) {
-                          if (items.isEmpty) {
-                            return _EmptyLearnersSnapshotCard(
-                              l10n: l10n,
-                              onAddLearner: () =>
-                                  context.push(AppRoutes.addLearner),
-                            );
-                          }
-                          final overviewById = {
-                            for (final o in overviewList) o.learnerId: o,
-                          };
-                          final gamifById = {
-                            for (final g in gamifList) g.learnerId: g,
-                          };
-                          return Column(
-                            children: [
-                              for (var i = 0; i < items.length; i++) ...[
-                                _LearnerSnapshotAnalyticsCard(
-                                  learner: items[i],
-                                  overview: overviewById[items[i].id],
-                                  gamification: gamifById[items[i].id],
-                                  colorIndex: i,
-                                ),
-                                const SizedBox(height: 14),
+                          data: (items) {
+                            if (items.isEmpty) {
+                              return _EmptyLearnersSnapshotCard(
+                                l10n: l10n,
+                                onAddLearner: () =>
+                                    context.push(AppRoutes.addLearner),
+                              );
+                            }
+                            final overviewById = {
+                              for (final o in overviewList) o.learnerId: o,
+                            };
+                            final gamifById = {
+                              for (final g in gamifList) g.learnerId: g,
+                            };
+                            return Column(
+                              children: [
+                                for (var i = 0; i < items.length; i++) ...[
+                                  _LearnerSnapshotAnalyticsCard(
+                                    learner: items[i],
+                                    overview: overviewById[items[i].id],
+                                    gamification: gamifById[items[i].id],
+                                    colorIndex: i,
+                                  ),
+                                  const SizedBox(height: 14),
+                                ],
                               ],
-                            ],
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        ),
+                      ],
 
                       // 3b. Teacher workspace (only shown to provisioned teachers)
                       if (isProvisionedTeacher) ...[
@@ -288,9 +299,9 @@ class AccountScreen extends ConsumerWidget {
                       ],
 
                       // 3c. Become a Teacher (Increment A1): shown only when
-                      // no provisioned teacher profile exists yet. Provisioned
-                      // teachers get the workspace shortcut in 3b above.
-                      if (!isProvisionedTeacher) ...[
+                      // no provisioned teacher profile exists yet and account
+                      // is not a dedicated school representative account.
+                      if (!isProvisionedTeacher && !isSchoolAccount) ...[
                         const SizedBox(height: 18),
                         Container(
                           key: const ValueKey('account-become-teacher'),
@@ -362,6 +373,12 @@ class AccountScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
+                      ],
+
+                      // 3d. Official School Pages shortcut for non-school accounts
+                      if (!isSchoolAccount) ...[
+                        const SizedBox(height: 18),
+                        _buildSchoolWorkspaceSection(context, l10n),
                       ],
 
                       // 4. Role-Gated Staff & Academic Workspaces (only shown to staff/admins)
@@ -740,6 +757,89 @@ class AccountScreen extends ConsumerWidget {
         );
       }
     }
+  }
+
+  Widget _buildSchoolWorkspaceSection(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    return Container(
+      key: const ValueKey('account-school-pages'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFF15803D).withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15803D),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.account_balance_outlined,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.schoolPagesTitle,
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF15803D),
+                      ),
+                    ),
+                    Text(
+                      l10n.schoolPagesDiscoverAction,
+                      style: LearnTzTypography.caption.copyWith(
+                        color: LearnTzColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _WorkspaceShortcutTile(
+            icon: Icons.add_business_outlined,
+            title: l10n.schoolPagesApply,
+            subtitle: l10n.schoolPagesInstitutionalDetails,
+            onTap: () => context.push(AppRoutes.schoolApplicationForm),
+          ),
+          const SizedBox(height: 8),
+          _WorkspaceShortcutTile(
+            icon: Icons.assignment_outlined,
+            title: l10n.schoolPagesApplications,
+            subtitle: l10n.schoolPagesVerificationCentre,
+            onTap: () => context.push(AppRoutes.schoolApplications),
+          ),
+          const SizedBox(height: 8),
+          _WorkspaceShortcutTile(
+            icon: Icons.public_outlined,
+            title: l10n.schoolPagesDiscoverAction,
+            subtitle: l10n.schoolPagesTitle,
+            onTap: () => context.push(AppRoutes.schoolPageDirectory),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildStaffWorkspacesSection({

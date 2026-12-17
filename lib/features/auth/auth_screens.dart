@@ -325,7 +325,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     if (_selectedRole == null) {
       setState(
         () => _error =
-            'Please choose how you would like to use LearnTZ: Parent or Teacher.',
+            'Please choose how you would like to use LearnTZ: Parent, Teacher, or School.',
       );
       return;
     }
@@ -353,7 +353,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       );
       if (!mounted) return;
       if (response.session != null) {
-        context.go(AppRoutes.account);
+        if (_selectedRole == 'teacher') {
+          context.go(AppRoutes.becomeTeacher);
+        } else if (_selectedRole == 'school') {
+          context.go(AppRoutes.schoolApplicationForm);
+        } else {
+          context.go(AppRoutes.account);
+        }
       } else {
         context.go(
           Uri(
@@ -381,6 +387,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         .when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => AuthFormFrame(
+            maxWidth: 560,
             title: l10n.signUpTitle,
             description: l10n.signUpDescription(country.productName),
             children: [
@@ -416,10 +423,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       orElse: () => countries.first,
     );
     return AuthFormFrame(
+      maxWidth: 560,
       title: l10n.signUpTitle,
       description: l10n.signUpDescription(country.productName),
       children: [
-        // Mandatory account role selection: Parent or Teacher (no default).
+        // Mandatory account role selection: Parent, Teacher, or School (no default).
         Text(
           'How would you like to use LearnTZ?',
           style: const TextStyle(
@@ -551,91 +559,120 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   Widget _buildRoleSelection() {
     Widget card(String role, String title, String subtitle, IconData icon) {
       final isSelected = _selectedRole == role;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: isSelected,
-          label: '$title. $subtitle',
-          child: InkWell(
-            key: Key('signup-role-$role'),
-            onTap: () => setState(() => _selectedRole = role),
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-              decoration: BoxDecoration(
+      return Semantics(
+        button: true,
+        selected: isSelected,
+        label: '$title. $subtitle',
+        child: InkWell(
+          key: Key('signup-role-$role'),
+          onTap: () => setState(() => _selectedRole = role),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
                 color: isSelected
-                    ? const Color(0xFFEFF6FF)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFF0F4C81)
-                      : const Color(0xFFE2E8F0),
-                  width: isSelected ? 2 : 1.5,
+                    ? const Color(0xFF0F4C81)
+                    : const Color(0xFFE2E8F0),
+                width: isSelected ? 2 : 1.5,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: isSelected
+                          ? const Color(0xFF0F4C81)
+                          : const Color(0xFF64748B),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      isSelected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_outlined,
+                      size: 18,
+                      color: isSelected
+                          ? const Color(0xFF0F4C81)
+                          : const Color(0xFF64748B),
+                    ),
+                  ],
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        icon,
-                        size: 20,
-                        color: isSelected
-                            ? const Color(0xFF0F4C81)
-                            : const Color(0xFF64748B),
-                      ),
-                      const Spacer(),
-                      Icon(
-                        isSelected
-                            ? Icons.radio_button_checked_rounded
-                            : Icons.radio_button_off_outlined,
-                        size: 18,
-                        color: isSelected
-                            ? const Color(0xFF0F4C81)
-                            : const Color(0xFF64748B),
-                      ),
-                    ],
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       );
     }
 
-    // IntrinsicHeight + stretch keeps both role cards the same height even
-    // when a subtitle wraps to an extra line.
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          card('parent', 'Parent', "Manage my children's learning",
-              Icons.family_restroom_rounded),
-          const SizedBox(width: 12),
-          card('teacher', 'Teacher', 'Teach, share, connect and monetize',
-              Icons.school_rounded),
-        ],
-      ),
+    final parentCard = card(
+      'parent',
+      'Parent',
+      "Manage my children's learning",
+      Icons.family_restroom_rounded,
+    );
+    final teacherCard = card(
+      'teacher',
+      'Teacher',
+      'Teach, share, connect and monetize',
+      Icons.school_rounded,
+    );
+    final schoolCard = card(
+      'school',
+      'School',
+      'Register and manage an official school page',
+      Icons.account_balance_rounded,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 420) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              parentCard,
+              const SizedBox(height: 10),
+              teacherCard,
+              const SizedBox(height: 10),
+              schoolCard,
+            ],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: parentCard),
+              const SizedBox(width: 10),
+              Expanded(child: teacherCard),
+              const SizedBox(width: 10),
+              Expanded(child: schoolCard),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -916,12 +953,14 @@ class AuthFormFrame extends StatelessWidget {
     required this.title,
     required this.description,
     required this.children,
+    this.maxWidth = 460,
     super.key,
   });
 
   final String title;
   final String description;
   final List<Widget> children;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -944,7 +983,7 @@ class AuthFormFrame extends StatelessWidget {
         ),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(

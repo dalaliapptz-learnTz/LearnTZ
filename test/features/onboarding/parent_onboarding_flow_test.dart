@@ -3,8 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:learntz/app.dart';
+import 'package:learntz/core/state/app_providers.dart';
 import 'package:learntz/core/config/country_configuration.dart';
+import 'package:learntz/core/config/country_providers.dart';
 import 'package:learntz/core/routing/app_router.dart';
+import 'package:learntz/features/auth/auth_screens.dart';
+import 'package:learntz/l10n/generated/app_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:learntz/features/onboarding/models/child_draft.dart';
 import 'package:learntz/features/onboarding/models/onboarding_session.dart';
 import 'package:learntz/features/onboarding/models/onboarding_step.dart';
@@ -271,16 +276,22 @@ void main() {
       expect(find.text('How would you like to use LearnTZ?'), findsOneWidget);
       expect(find.text('Parent'), findsWidgets);
       expect(find.text('Teacher'), findsWidgets);
+      expect(find.text('School'), findsWidgets);
       expect(find.byKey(const Key('onboarding-role-parent')), findsOneWidget);
       expect(find.byKey(const Key('onboarding-role-teacher')), findsOneWidget);
-      // Both role cards have equal heights even when a subtitle wraps.
+      expect(find.byKey(const Key('onboarding-role-school')), findsOneWidget);
+      // All three role cards have equal heights even when a subtitle wraps.
       final parentCardSize = tester.getSize(
         find.byKey(const Key('onboarding-role-parent')),
       );
       final teacherCardSize = tester.getSize(
         find.byKey(const Key('onboarding-role-teacher')),
       );
+      final schoolCardSize = tester.getSize(
+        find.byKey(const Key('onboarding-role-school')),
+      );
       expect(teacherCardSize.height, parentCardSize.height);
+      expect(schoolCardSize.height, parentCardSize.height);
       expect(find.text('Full Name'), findsOneWidget);
       expect(find.text('Mobile Phone Number'), findsOneWidget);
       expect(find.text('Security Password'), findsOneWidget);
@@ -483,5 +494,88 @@ void main() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
+
+    testWidgets(
+      'OnboardingRegisterScreen displays School option without overflow on mobile',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(body: OnboardingRegisterScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final schoolCard = find.byKey(const Key('onboarding-role-school'));
+        expect(schoolCard, findsOneWidget);
+        await tester.ensureVisible(schoolCard);
+        await tester.tap(schoolCard);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'SignUpScreen displays Parent, Teacher, and School options on desktop and mobile',
+      (tester) async {
+        final fakeClient = SupabaseClient(
+          'http://127.0.0.1:54321',
+          'test-anon-key',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        );
+        const tz = CountryConfiguration(
+          countryCode: 'TZ',
+          displayName: 'Tanzania',
+          productName: 'LearnTZ',
+          primaryBrandColor: 0xFF0F4C81,
+          accentBrandColor: 0xFF15803D,
+          currencyCode: 'TZS',
+          educationSystem: 'TIE',
+          supportedLanguageCodes: ['en', 'sw'],
+          isDefault: true,
+        );
+
+        for (final size in const [Size(1024, 900), Size(360, 800)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                supabaseClientProvider.overrideWithValue(fakeClient),
+                countriesProvider.overrideWith((ref) async => const [tz]),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const Scaffold(body: SignUpScreen()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(const Key('signup-role-parent')), findsOneWidget);
+          expect(find.byKey(const Key('signup-role-teacher')), findsOneWidget);
+          expect(find.byKey(const Key('signup-role-school')), findsOneWidget);
+
+          final schoolFinder = find.byKey(const Key('signup-role-school'));
+          await tester.ensureVisible(schoolFinder);
+          await tester.tap(schoolFinder);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      },
+    );
   });
 }

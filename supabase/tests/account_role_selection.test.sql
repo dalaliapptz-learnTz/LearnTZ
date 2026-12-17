@@ -7,7 +7,7 @@
 -- ============================================================================
 begin;
 
-select plan(16);
+select plan(22);
 
 -- Fixtures ------------------------------------------------------------------
 insert into auth.users (
@@ -44,6 +44,19 @@ insert into auth.users (
   'role-legacy@example.test', '', now(),
   '{"provider":"email","providers":["email"]}',
   '{}',
+  now(), now()
+);
+
+-- School representative user: explicit account_role = 'school'.
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  '00000000-0000-0000-0000-000000000000',
+  '00000000-0000-0000-0000-000000000704', 'authenticated', 'authenticated',
+  'role-school@example.test', '', now(),
+  '{"provider":"email","providers":["email"]}',
+  '{"full_name":"Role School","country_code":"TZ","account_role":"school"}',
   now(), now()
 );
 
@@ -131,6 +144,35 @@ select ok(not public.has_role('parent'), 'has_role(parent) is false for teacher 
 select ok(
   not exists (select 1 from public.learners where created_by_parent_user_id = '00000000-0000-0000-0000-000000000702'),
   'teacher fixture has zero registered learners'
+);
+
+-- 17-22: School selected -> persisted, no parent_accounts row, immutable, mutually exclusive.
+select is(
+  (select account_role from public.profiles where id = '00000000-0000-0000-0000-000000000704'),
+  'school', 'school selection persists on profiles.account_role'
+);
+select is(
+  (select count(*)::integer from public.parent_accounts where user_id = '00000000-0000-0000-0000-000000000704'),
+  0, 'school selection creates NO parent_accounts row'
+);
+select is(
+  (select count(*)::integer from public.user_roles where user_id = '00000000-0000-0000-0000-000000000704' and role in ('parent', 'teacher', 'school')),
+  1, 'school selection grants exactly one end-user role'
+);
+select ok(
+  exists (select 1 from public.user_roles
+          where user_id = '00000000-0000-0000-0000-000000000704' and role = 'school'),
+  'school user holds the school role'
+);
+select throws_ok(
+  $$ update public.profiles set account_role = 'parent'
+     where id = '00000000-0000-0000-0000-000000000704' $$,
+  '42501', null, 'profile edit cannot switch school role to parent'
+);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000704', true);
+select ok(
+  public.has_role('school') and not public.has_role('parent') and not public.has_role('teacher'),
+  'has_role(school) is mutually exclusive from parent and teacher'
 );
 
 select * from finish();
