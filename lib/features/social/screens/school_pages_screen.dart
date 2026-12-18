@@ -366,13 +366,13 @@ class _SchoolPublicPageScreenState
                               .read(socialRepositoryProvider)
                               .toggleSchoolPageFollow(widget.schoolPageId);
                           if (!context.mounted) return;
-                          setState(
-                            () => _page = ref
+                          setState(() {
+                            _page = ref
                                 .read(socialRepositoryProvider)
                                 .getSchoolPagePublicProfile(
                                   widget.schoolPageId,
-                                ),
-                          );
+                                );
+                          });
                         } catch (error) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
