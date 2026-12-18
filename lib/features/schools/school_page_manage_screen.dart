@@ -779,6 +779,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                   DropdownMenuItem(value: 'administrator', child: Text('Administrator')),
                   DropdownMenuItem(value: 'editor', child: Text('Editor')),
                   DropdownMenuItem(value: 'moderator', child: Text('Moderator')),
+                  DropdownMenuItem(value: 'analyst', child: Text('Analyst')),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _staffRole = v);

@@ -393,6 +393,7 @@ class _SchoolPageCreateWizardScreenState
                               DropdownMenuItem(value: 'private', child: Text('Private')),
                               DropdownMenuItem(value: 'faith_based', child: Text('Faith-based')),
                               DropdownMenuItem(value: 'community', child: Text('Community')),
+                              DropdownMenuItem(value: 'international', child: Text('International')),
                               DropdownMenuItem(value: 'other', child: Text('Other')),
                             ],
                             onChanged: (v) {

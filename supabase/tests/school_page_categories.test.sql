@@ -7,6 +7,6 @@ select ok((select relrowsecurity from pg_class where oid='public.school_ownershi
 select ok(has_table_privilege('anon','public.school_category_catalog','SELECT'),'anonymous clients can read enabled category labels');
 select ok(not has_table_privilege('authenticated','public.school_category_catalog','INSERT'),'clients cannot edit category configuration');
 select ok((select count(*)=8 from public.school_category_catalog where is_enabled),'approved school categories are configured in data');
-select ok((select count(*)=6 from public.school_ownership_catalog where is_enabled),'ownership types are configured in data');
+select ok((select count(*)=7 from public.school_ownership_catalog where is_enabled),'ownership types are configured in data');
 select * from finish();
 rollback;
