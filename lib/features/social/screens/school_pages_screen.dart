@@ -259,7 +259,6 @@ class _SchoolPublicPageScreenState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.schoolPagesTitle)),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _page,
         builder: (context, snapshot) {
@@ -277,20 +276,51 @@ class _SchoolPublicPageScreenState
           final coverPath = school['cover_storage_path']?.toString();
           final logoPath = school['logo_storage_path']?.toString();
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               if (coverPath != null && coverPath.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: _SchoolSignedMediaView(
-                    storagePath: coverPath,
-                    mediaKind: 'image',
-                    height: 160,
-                  ),
+                Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: _SchoolSignedMediaView(
+                        storagePath: coverPath,
+                        mediaKind: 'image',
+                        height: 200,
+                      ),
+                    ),
+                    Positioned(
+                      bottom: -44,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: logoPath != null && logoPath.isNotEmpty
+                            ? ClipOval(
+                                child: SizedBox(
+                                  width: 84,
+                                  height: 84,
+                                  child: _SchoolSignedMediaView(
+                                    storagePath: logoPath,
+                                    mediaKind: 'image',
+                                    height: 84,
+                                  ),
+                                ),
+                              )
+                            : const CircleAvatar(
+                                radius: 42,
+                                child: Icon(Icons.account_balance, size: 42),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-              ],
-              if (logoPath != null && logoPath.isNotEmpty)
+                const SizedBox(height: 52),
+              ] else if (logoPath != null && logoPath.isNotEmpty) ...[
                 Center(
                   child: ClipOval(
                     child: SizedBox(
@@ -303,13 +333,15 @@ class _SchoolPublicPageScreenState
                       ),
                     ),
                   ),
-                )
-              else
+                ),
+                const SizedBox(height: 12),
+              ] else ...[
                 const CircleAvatar(
                   radius: 42,
                   child: Icon(Icons.account_balance, size: 42),
                 ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
+              ],
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -497,23 +529,7 @@ class _SchoolPublicPageScreenState
                                           Text(post['content']?.toString() ?? ''),
                                           if (media.isNotEmpty) ...[
                                             const SizedBox(height: 10),
-                                            ...media.map((raw) {
-                                              final m = Map<String, dynamic>.from(raw as Map);
-                                              final path = m['storage_path']?.toString() ?? '';
-                                              final kind = m['media_kind']?.toString() ?? 'image';
-                                              if (path.isEmpty) return const SizedBox.shrink();
-                                              return Padding(
-                                                padding: const EdgeInsets.only(bottom: 8),
-                                                child: ClipRRect(
-                                                  borderRadius: BorderRadius.circular(10),
-                                                  child: _SchoolSignedMediaView(
-                                                    storagePath: path,
-                                                    mediaKind: kind,
-                                                    height: 220,
-                                                  ),
-                                                ),
-                                              );
-                                            }),
+                                            _SchoolPostMediaCarousel(media: media),
                                           ],
                                           const SizedBox(height: 6),
                                           Text(
@@ -552,23 +568,29 @@ class _SchoolPublicPageScreenState
                           if (items.isEmpty) {
                             return const Text('No public media uploaded yet.');
                           }
-                          return Column(
-                            children: items
-                                .map(
-                                  (m) => ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: Icon(switch (m['media_kind']) {
-                                      'video' => Icons.videocam_outlined,
-                                      'document' => Icons.picture_as_pdf_outlined,
-                                      _ => Icons.image_outlined,
-                                    }),
-                                    title: Text(
-                                      m['title']?.toString() ?? m['media_kind'].toString(),
-                                    ),
-                                    subtitle: Text('${m['media_kind']} • ${m['mime_type']}'),
-                                  ),
-                                )
-                                .toList(),
+                          return GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 3,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                ),
+                            itemCount: items.length,
+                            itemBuilder: (context, index) {
+                              final m = items[index];
+                              final path = m['storage_path']?.toString() ?? '';
+                              final kind = m['media_kind']?.toString() ?? 'image';
+                              return ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: _SchoolSignedMediaView(
+                                  storagePath: path,
+                                  mediaKind: kind,
+                                  height: 110,
+                                ),
+                              );
+                            },
                           );
                         },
                       ),
@@ -580,6 +602,100 @@ class _SchoolPublicPageScreenState
           );
         },
       ),
+    );
+  }
+}
+
+class _SchoolPostMediaCarousel extends StatefulWidget {
+  const _SchoolPostMediaCarousel({required this.media});
+
+  final List<dynamic> media;
+
+  @override
+  State<_SchoolPostMediaCarousel> createState() =>
+      _SchoolPostMediaCarouselState();
+}
+
+class _SchoolPostMediaCarouselState extends State<_SchoolPostMediaCarousel> {
+  final PageController _controller = PageController();
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.media
+        .map((raw) => Map<String, dynamic>.from(raw as Map))
+        .where((m) => (m['storage_path']?.toString() ?? '').isNotEmpty)
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 240,
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: _controller,
+                itemCount: items.length,
+                onPageChanged: (i) => setState(() => _index = i),
+                itemBuilder: (context, i) {
+                  final m = items[i];
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: _SchoolSignedMediaView(
+                      storagePath: m['storage_path'].toString(),
+                      mediaKind: m['media_kind']?.toString() ?? 'image',
+                      height: 240,
+                    ),
+                  );
+                },
+              ),
+              if (items.length > 1)
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${_index + 1}/${items.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (items.length > 1) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(
+              items.length,
+              (i) => Container(
+                width: _index == i ? 16 : 6,
+                height: 6,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: _index == i
+                      ? const Color(0xFF0F4C81)
+                      : const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
