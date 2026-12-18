@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -585,6 +586,7 @@ class _SchoolPublicPageScreenState
                               return ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
                                 child: _SchoolSignedMediaView(
+                                  key: ValueKey('grid-$path'),
                                   storagePath: path,
                                   mediaKind: kind,
                                   height: 110,
@@ -640,21 +642,32 @@ class _SchoolPostMediaCarouselState extends State<_SchoolPostMediaCarousel> {
           height: 240,
           child: Stack(
             children: [
-              PageView.builder(
-                controller: _controller,
-                itemCount: items.length,
-                onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (context, i) {
-                  final m = items[i];
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: _SchoolSignedMediaView(
-                      storagePath: m['storage_path'].toString(),
-                      mediaKind: m['media_kind']?.toString() ?? 'image',
-                      height: 240,
-                    ),
-                  );
-                },
+              ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  dragDevices: {
+                    PointerDeviceKind.touch,
+                    PointerDeviceKind.mouse,
+                    PointerDeviceKind.trackpad,
+                  },
+                ),
+                child: PageView.builder(
+                  controller: _controller,
+                  itemCount: items.length,
+                  onPageChanged: (i) => setState(() => _index = i),
+                  itemBuilder: (context, i) {
+                    final m = items[i];
+                    final path = m['storage_path'].toString();
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: _SchoolSignedMediaView(
+                        key: ValueKey('post-$path'),
+                        storagePath: path,
+                        mediaKind: m['media_kind']?.toString() ?? 'image',
+                        height: 240,
+                      ),
+                    );
+                  },
+                ),
               ),
               if (items.length > 1)
                 Positioned(
@@ -702,6 +715,7 @@ class _SchoolPostMediaCarouselState extends State<_SchoolPostMediaCarousel> {
 
 class _SchoolSignedMediaView extends ConsumerStatefulWidget {
   const _SchoolSignedMediaView({
+    super.key,
     required this.storagePath,
     required this.mediaKind,
     this.height = 200,
@@ -723,6 +737,18 @@ class _SchoolSignedMediaViewState
   @override
   void initState() {
     super.initState();
+    _loadUrl();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SchoolSignedMediaView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.storagePath != widget.storagePath) {
+      _loadUrl();
+    }
+  }
+
+  void _loadUrl() {
     _urlFuture = ref
         .read(socialRepositoryProvider)
         .createSchoolPageMediaSignedUrl(widget.storagePath);
@@ -741,19 +767,27 @@ class _SchoolSignedMediaViewState
       final url = snapshot.data;
       if (url == null || url.isEmpty || snapshot.hasError) {
         return Container(
-          height: 64,
+          height: widget.height,
           color: const Color(0xFFF1F5F9),
           alignment: Alignment.center,
-          child: const Text('Media unavailable'),
+          child: const Icon(Icons.broken_image_outlined, color: Color(0xFF64748B)),
         );
       }
-      if (widget.mediaKind == 'video') {
-        return ListTile(
-          tileColor: const Color(0xFFF1F5F9),
-          leading: const Icon(Icons.play_circle_fill, size: 36, color: Color(0xFF0F4C81)),
-          title: const Text('Video Attachment'),
-          subtitle: const Text('Tap to play video'),
+      if (widget.mediaKind == 'video' || widget.mediaKind == 'document') {
+        final isVideo = widget.mediaKind == 'video';
+        return InkWell(
           onTap: () => launchUrl(Uri.parse(url)),
+          child: Container(
+            height: widget.height,
+            width: double.infinity,
+            color: const Color(0xFFF1F5F9),
+            alignment: Alignment.center,
+            child: Icon(
+              isVideo ? Icons.play_circle_fill : Icons.picture_as_pdf_outlined,
+              size: 40,
+              color: const Color(0xFF0F4C81),
+            ),
+          ),
         );
       }
       return InkWell(
@@ -769,10 +803,10 @@ class _SchoolSignedMediaViewState
           width: double.infinity,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
-            height: 64,
+            height: widget.height,
             color: const Color(0xFFF1F5F9),
             alignment: Alignment.center,
-            child: const Text('Unable to load image'),
+            child: const Icon(Icons.broken_image_outlined, color: Color(0xFF64748B)),
           ),
         ),
       );
