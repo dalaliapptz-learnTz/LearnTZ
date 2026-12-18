@@ -701,7 +701,6 @@ class _SchoolPostMediaCarouselState extends State<_SchoolPostMediaCarousel> {
                         key: ValueKey('post-$path'),
                         storagePath: path,
                         mediaKind: m['media_kind']?.toString() ?? 'image',
-                        height: 240,
                       ),
                     );
                   },
@@ -756,12 +755,12 @@ class _SchoolSignedMediaView extends ConsumerStatefulWidget {
     super.key,
     required this.storagePath,
     required this.mediaKind,
-    this.height = 200,
+    this.height,
   });
 
   final String storagePath;
   final String mediaKind;
-  final double height;
+  final double? height;
 
   @override
   ConsumerState<_SchoolSignedMediaView> createState() =>

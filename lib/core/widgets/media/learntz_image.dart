@@ -132,8 +132,10 @@ class _LearnTZImageState extends State<LearnTZImage> {
           context,
         ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35);
 
+    final resolvedWidth =
+        widget.width ?? (widget.height == null ? double.infinity : null);
     Widget content = Container(
-      width: widget.width,
+      width: resolvedWidth,
       height: widget.height,
       constraints: widget.constraints,
       decoration: BoxDecoration(
@@ -199,9 +201,13 @@ class _LearnTZImageState extends State<LearnTZImage> {
       return _buildError();
     }
 
+    final resolvedWidth =
+        widget.width ?? (widget.height == null ? double.infinity : null);
     final img = Image.network(
       trimmed,
       key: ValueKey('ltz_img_${trimmed}_$_retryCount'),
+      width: resolvedWidth,
+      height: widget.height,
       fit: widget.fit,
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
@@ -225,8 +231,12 @@ class _LearnTZImageState extends State<LearnTZImage> {
   @override
   Widget build(BuildContext context) {
     if (widget.memoryBytes != null) {
+      final resolvedWidth =
+          widget.width ?? (widget.height == null ? double.infinity : null);
       final img = Image.memory(
         widget.memoryBytes!,
+        width: resolvedWidth,
+        height: widget.height,
         fit: widget.fit,
         alignment: widget.alignment,
         semanticLabel: widget.semanticLabel,

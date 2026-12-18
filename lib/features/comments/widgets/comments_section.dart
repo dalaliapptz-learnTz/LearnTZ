@@ -1004,13 +1004,15 @@ class _CommentMediaPreviewState extends ConsumerState<CommentMediaPreview> {
             child: const Center(child: Icon(Icons.image_outlined)),
           );
         }
-        return LearnTZImage(
-          imageUrl: url,
-          width: 140,
-          height: 110,
-          fit: BoxFit.contain,
-          borderRadius: BorderRadius.circular(10),
-          enableFullScreen: true,
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: LearnTZImage(
+            imageUrl: url,
+            width: double.infinity,
+            fit: BoxFit.contain,
+            borderRadius: BorderRadius.circular(10),
+            enableFullScreen: true,
+          ),
         );
       },
     );

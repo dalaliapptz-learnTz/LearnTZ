@@ -295,17 +295,19 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
           );
         }
         if (widget.media.isImage) {
-          return AspectRatio(
-            aspectRatio: _aspectRatio,
-            child: LearnTZImage(
-              imageUrl: url,
-              fit: BoxFit.contain,
-              width: double.infinity,
-              borderRadius: BorderRadius.circular(12),
-              enableFullScreen: false,
-              onTap: widget.onOpenViewer,
-            ),
+          final ar = widget.media.aspectRatio;
+          final img = LearnTZImage(
+            imageUrl: url,
+            fit: BoxFit.contain,
+            width: double.infinity,
+            borderRadius: BorderRadius.circular(12),
+            enableFullScreen: false,
+            onTap: widget.onOpenViewer,
           );
+          if (ar != null && ar > 0) {
+            return AspectRatio(aspectRatio: ar, child: img);
+          }
+          return img;
         }
         return _videoTile(url);
       },
