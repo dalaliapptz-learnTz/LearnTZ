@@ -162,9 +162,9 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
                     thumbnailSignedUrl: item.thumbnailStoragePath == null
                         ? null
                         : _signedUrl(item.thumbnailStoragePath!),
-                    // Only the visible carousel page autoplays, so
+                    // Only the visible carousel page autoplays (when feed gate allows), so
                     // off-screen videos don't stream or play silently.
-                    autoplay: index == safePage,
+                    autoplay: widget.autoplay && index == safePage,
                     onRetry: () => _retry(item.storagePath),
                     onOpenViewer: () => _openViewer(index),
                     onAspectRatioResolved: (ratio) {

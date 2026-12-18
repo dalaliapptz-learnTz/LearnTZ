@@ -319,25 +319,28 @@ void main() {
               ),
             ],
             viewerLearnerId: 'viewer-1',
+            autoplay: false,
           ),
         ),
       );
       await tester.pump();
 
-      // Page 0 is current, so the video on page 1 must remain in its
-      // tap-to-play poster state rather than mounting an autoplayer.
+      // Page 0 is current: off-screen page 1 video must not sign or autoplay yet.
+      expect(repo.requested, isNot(contains('learners/a1/v.mp4')));
+
+      // Swipe to page 1: with autoplay disabled, video shows tap-to-play poster.
+      await tester.drag(find.byType(PageView), const Offset(-800, 0));
+      await tester.pumpAndSettle();
+
       expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
       expect(find.text('1:05'), findsOneWidget);
       expect(repo.requested, contains('learners/a1/t.jpg'));
 
-      // Tap the visible sliver of the prebuilt next page (its tile spans
-      // roughly x 1160–2248 on this surface, so only x≈1160–1200 is
-      // on-screen; the play icon center at x≈1704 is off-screen).
-      await tester.tapAt(const Offset(1180, 110));
-      await tester.pump();
-
       // Tapping mounts the inline player; its loading backdrop replaces
       // the poster, including the duration badge.
+      await tester.tap(find.byIcon(Icons.play_circle_fill));
+      await tester.pump();
+
       expect(find.byIcon(Icons.play_circle_fill), findsNothing);
       expect(find.text('1:05'), findsNothing);
     });
