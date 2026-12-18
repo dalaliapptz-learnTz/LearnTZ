@@ -452,6 +452,7 @@ class SocialPost {
   /// posts; learner-authored posts leave it null and set [authorLearnerId].
   final String? authorTeacherUserId;
   final String? authorParentUserId;
+  final String? schoolPageId;
   final String visibility;
   final String authorDisplayName;
   final String authorAvatarPreset;
@@ -478,7 +479,7 @@ class SocialPost {
   final List<SocialPostMedia> media;
   final DateTime createdAt;
   // Demo/community additions (absent on older payloads).
-  final String authorKind; // 'learner' | 'parent' | 'teacher'
+  final String authorKind; // 'learner' | 'parent' | 'teacher' | 'school'
   final bool authorIsVerified;
   final bool authorIsDemo;
   final int authorFollowersCount;
@@ -494,6 +495,7 @@ class SocialPost {
     required this.authorLearnerId,
     this.authorTeacherUserId,
     this.authorParentUserId,
+    this.schoolPageId,
     this.visibility = 'public',
     required this.authorDisplayName,
     required this.authorAvatarPreset,
@@ -551,6 +553,7 @@ class SocialPost {
       authorLearnerId: json['author_learner_id'] as String? ?? '',
       authorTeacherUserId: json['author_teacher_user_id'] as String?,
       authorParentUserId: json['author_parent_user_id'] as String?,
+      schoolPageId: json['school_page_id'] as String?,
       visibility: json['visibility'] as String? ?? 'public',
       authorDisplayName: json['author_display_name'] as String? ?? 'Learner',
       authorAvatarPreset:
@@ -588,7 +591,9 @@ class SocialPost {
       // author_kind; a teacher author id implies 'teacher'.
       authorKind:
           json['author_kind'] as String? ??
-          (json['author_parent_user_id'] != null
+          (json['school_page_id'] != null
+              ? 'school'
+              : json['author_parent_user_id'] != null
               ? 'parent'
               : json['author_teacher_user_id'] != null
               ? 'teacher'
@@ -619,6 +624,7 @@ class SocialPost {
     authorLearnerId: authorLearnerId,
     authorTeacherUserId: authorTeacherUserId,
     authorParentUserId: authorParentUserId,
+    schoolPageId: schoolPageId,
     visibility: visibility,
     authorDisplayName: authorDisplayName,
     authorAvatarPreset: authorAvatarPreset,
@@ -655,6 +661,7 @@ class SocialPost {
     'author_learner_id': authorLearnerId,
     'author_teacher_user_id': authorTeacherUserId,
     'author_parent_user_id': authorParentUserId,
+    'school_page_id': schoolPageId,
     'visibility': visibility,
     'author_display_name': authorDisplayName,
     'author_avatar_preset': authorAvatarPreset,
@@ -898,7 +905,7 @@ class PostComment {
   final String postId;
   final String authorLearnerId;
   final String? authorTeacherUserId;
-  final String authorKind; // 'learner' | 'parent' | 'teacher'
+  final String authorKind; // 'learner' | 'parent' | 'teacher' | 'school'
   final bool authorIsVerified;
   final String authorDisplayName;
   final String authorAvatarPreset;

@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 select has_column('public', 'social_posts', 'scheduled_for', 'social_posts has scheduled_for');
 select has_column('public', 'social_post_media', 'school_page_id', 'social_post_media has school_page_id');
@@ -128,6 +128,7 @@ end $$;
 select ok(true, 'End-to-end global feed distribution, media attachments, parent engagement, teacher discovery, and admin moderation passed');
 select matches(pg_get_functiondef('public.get_admin_school_page_reports(text)'::regprocedure), 'social_moderation_reports', 'get_admin_school_page_reports queries social_moderation_reports');
 select matches(pg_get_functiondef('public.get_school_page_manage_posts(uuid)'::regprocedure), 'scheduled_for', 'get_school_page_manage_posts returns drafts and scheduled posts');
+select matches(pg_get_functiondef('public.get_social_feed_v2(uuid,text,text,uuid,uuid,timestamptz,uuid,integer,text,text,boolean,numeric)'::regprocedure), 'school_page_id', 'get_social_feed_v2 includes school_page_id for learner global feed');
 
 select * from finish();
 rollback;

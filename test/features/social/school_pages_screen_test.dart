@@ -3,8 +3,10 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learntz/features/social/screens/school_pages_screen.dart';
+import 'package:learntz/features/social/social_models.dart';
 import 'package:learntz/features/social/social_providers.dart';
 import 'package:learntz/features/social/social_repository.dart';
+import 'package:learntz/features/social/widgets/social_media_gallery.dart';
 import 'package:learntz/features/admin/screens/school_verification_admin_screen.dart';
 import 'package:learntz/features/schools/school_application_screen.dart';
 import 'package:learntz/features/schools/school_page_create_screen.dart';
@@ -582,5 +584,31 @@ void main() {
     expect(find.text('Staff'), findsOneWidget);
     expect(find.text('Analytics'), findsOneWidget);
     expect(find.text('Create School Post'), findsOneWidget);
+  });
+
+  test('SocialPost parses school_page_id and FeedVideoPlaybackCoordinator allows only one active video', () {
+    final post = SocialPost.fromJson({
+      'id': 'post-school-1',
+      'school_page_id': 'school-page-1',
+      'author_display_name': 'Ahmes Schools',
+      'author_avatar_preset': 'school',
+      'post_type': 'resource_share',
+      'title': 'Term 1 Notice',
+      'content': 'Welcome to the new term!',
+      'author_is_verified': true,
+      'created_at': '2026-12-18T10:00:00Z',
+    });
+    expect(post.schoolPageId, 'school-page-1');
+    expect(post.authorKind, 'school');
+    expect(post.authorIsVerified, isTrue);
+
+    FeedVideoPlaybackCoordinator.claim('post-1');
+    expect(FeedVideoPlaybackCoordinator.activePostId.value, 'post-1');
+    FeedVideoPlaybackCoordinator.claim('post-2');
+    expect(FeedVideoPlaybackCoordinator.activePostId.value, 'post-2');
+    FeedVideoPlaybackCoordinator.release('post-1');
+    expect(FeedVideoPlaybackCoordinator.activePostId.value, 'post-2');
+    FeedVideoPlaybackCoordinator.release('post-2');
+    expect(FeedVideoPlaybackCoordinator.activePostId.value, isNull);
   });
 }

@@ -363,19 +363,23 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                 Row(
                                   children: [
                                     InkWell(
-                                      onTap:
-                                          post.authorKind == 'parent' ||
-                                              post.authorKind == 'teacher' ||
-                                              post.authorKind == 'learner'
+                                      onTap: post.schoolPageId != null
+                                          ? () => context.push(
+                                              '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
+                                            )
+                                          : post.authorKind == 'parent' ||
+                                                post.authorKind == 'teacher' ||
+                                                post.authorKind == 'learner'
                                           ? () => context.push(
                                               '${AppRoutes.parentSocialProfile}?kind=${post.authorKind}&userId=${post.authorParentUserId ?? post.authorTeacherUserId ?? post.authorLearnerId}',
                                             )
                                           : null,
                                       child: SocialAuthorAvatar(
                                         authorId:
-                                            (post.authorParentUserId ??
+                                            post.schoolPageId ??
+                                            post.authorParentUserId ??
                                             post.authorTeacherUserId ??
-                                            post.authorLearnerId),
+                                            post.authorLearnerId,
                                         authorKind: post.authorKind,
                                         viewerKind: 'parent',
                                         preset: post.authorAvatarPreset,
@@ -384,10 +388,14 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: InkWell(
-                                        onTap:
-                                            post.authorKind == 'parent' ||
-                                                post.authorKind == 'teacher' ||
-                                                post.authorKind == 'learner'
+                                        onTap: post.schoolPageId != null
+                                            ? () => context.push(
+                                                '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
+                                              )
+                                            : post.authorKind == 'parent' ||
+                                                  post.authorKind ==
+                                                      'teacher' ||
+                                                  post.authorKind == 'learner'
                                             ? () => context.push(
                                                 '${AppRoutes.parentSocialProfile}?kind=${post.authorKind}&userId=${post.authorParentUserId ?? post.authorTeacherUserId ?? post.authorLearnerId}',
                                               )
@@ -396,23 +404,36 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              post.authorDisplayName,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                              ),
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    post.authorDisplayName,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (post.authorIsVerified) ...[
+                                                  const SizedBox(width: 4),
+                                                  const Icon(
+                                                    Icons.verified,
+                                                    size: 16,
+                                                    color: Color(0xFF0F4C81),
+                                                  ),
+                                                ],
+                                              ],
                                             ),
                                             Text(
-                                              post.authorKind == 'teacher'
+                                              post.authorKind == 'school'
+                                                  ? l10n.schoolPagesTitle
+                                                  : post.authorKind == 'teacher'
                                                   ? l10n.parentSocialRoleTeacher
-                                                  : post.authorKind ==
-                                                            'parent' ||
-                                                        post.authorKind ==
-                                                            'teacher' ||
-                                                        post.authorKind ==
-                                                            'learner'
+                                                  : post.authorKind == 'parent'
                                                   ? l10n.parentSocialRoleParent
-                                                  : l10n.parentSocialRoleLearner,
+                                                  : l10n
+                                                        .parentSocialRoleLearner,
                                               style: Theme.of(
                                                 context,
                                               ).textTheme.bodySmall,
@@ -437,10 +458,17 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                 if (post.effectiveMedia.isNotEmpty)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 10),
-                                    child: SocialMediaGallery(
-                                      media: post.effectiveMedia,
-                                      viewerLearnerId: '',
-                                      isParentViewer: true,
+                                    child: FeedVideoAutoplayGate(
+                                      postId: post.id,
+                                      hasVideo: post.effectiveMedia.any(
+                                        (m) => m.isVideo,
+                                      ),
+                                      builder: (autoplay) => SocialMediaGallery(
+                                        media: post.effectiveMedia,
+                                        viewerLearnerId: '',
+                                        isParentViewer: true,
+                                        autoplay: autoplay,
+                                      ),
                                     ),
                                   ),
                                 const Divider(),

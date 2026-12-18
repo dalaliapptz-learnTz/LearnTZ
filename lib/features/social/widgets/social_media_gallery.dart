@@ -58,7 +58,11 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
   Future<String?> _signedUrl(String path) {
     return _signedFutures.putIfAbsent(
       path,
-      () => widget.isParentViewer
+      () => path.startsWith('school-pages/')
+          ? ref
+                .read(socialRepositoryProvider)
+                .createSchoolPageMediaSignedUrl(path)
+          : widget.isParentViewer
           ? ref
                 .read(socialRepositoryProvider)
                 .getSignedParentMediaUrl(storagePath: path)
@@ -933,6 +937,110 @@ class _SocialMediaViewerState extends State<_SocialMediaViewer> {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+/// Ensures at most one feed video autoplays at a time across the social feed.
+class FeedVideoPlaybackCoordinator {
+  FeedVideoPlaybackCoordinator._();
+
+  static final ValueNotifier<String?> activePostId = ValueNotifier<String?>(
+    null,
+  );
+
+  static void claim(String postId) {
+    if (activePostId.value != postId) {
+      activePostId.value = postId;
+    }
+  }
+
+  static void release(String postId) {
+    if (activePostId.value == postId) {
+      activePostId.value = null;
+    }
+  }
+}
+
+/// Tracks whether a feed post's media area is visible in the viewport and
+/// coordinates single-active muted autoplay.
+class FeedVideoAutoplayGate extends StatefulWidget {
+  const FeedVideoAutoplayGate({
+    super.key,
+    required this.postId,
+    required this.hasVideo,
+    required this.builder,
+  });
+
+  final String postId;
+  final bool hasVideo;
+  final Widget Function(bool autoplay) builder;
+
+  @override
+  State<FeedVideoAutoplayGate> createState() => _FeedVideoAutoplayGateState();
+}
+
+class _FeedVideoAutoplayGateState extends State<FeedVideoAutoplayGate> {
+  final GlobalKey _boxKey = GlobalKey();
+  ScrollPosition? _scrollPosition;
+  bool _inViewport = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.hasVideo) return;
+    final nextPos = Scrollable.maybeOf(context)?.position;
+    if (_scrollPosition != nextPos) {
+      _scrollPosition?.removeListener(_checkVisibility);
+      _scrollPosition = nextPos;
+      _scrollPosition?.addListener(_checkVisibility);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  @override
+  void dispose() {
+    _scrollPosition?.removeListener(_checkVisibility);
+    FeedVideoPlaybackCoordinator.release(widget.postId);
+    super.dispose();
+  }
+
+  void _checkVisibility() {
+    if (!mounted || !widget.hasVideo) return;
+    final renderObj = _boxKey.currentContext?.findRenderObject();
+    if (renderObj is! RenderBox || !renderObj.hasSize) return;
+    final top = renderObj.localToGlobal(Offset.zero).dy;
+    final bottom = top + renderObj.size.height;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final visibleHeight =
+        (bottom.clamp(0.0, screenHeight) - top.clamp(0.0, screenHeight));
+    final ratio = renderObj.size.height > 0
+        ? visibleHeight / renderObj.size.height
+        : 0.0;
+    final isVisible = ratio >= 0.45;
+    if (isVisible != _inViewport) {
+      _inViewport = isVisible;
+      if (_inViewport) {
+        FeedVideoPlaybackCoordinator.claim(widget.postId);
+      } else {
+        FeedVideoPlaybackCoordinator.release(widget.postId);
+      }
+    } else if (_inViewport &&
+        FeedVideoPlaybackCoordinator.activePostId.value == null) {
+      FeedVideoPlaybackCoordinator.claim(widget.postId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.hasVideo) return widget.builder(false);
+    return KeyedSubtree(
+      key: _boxKey,
+      child: ValueListenableBuilder<String?>(
+        valueListenable: FeedVideoPlaybackCoordinator.activePostId,
+        builder: (context, activeId, _) =>
+            widget.builder(activeId == widget.postId),
       ),
     );
   }

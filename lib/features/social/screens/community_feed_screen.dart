@@ -492,15 +492,23 @@ class _PostCard extends ConsumerWidget {
             else
               Row(
                 children: [
-                  SocialAuthorAvatar(
-                    authorId:
-                        post.authorParentUserId ??
-                        post.authorTeacherUserId ??
-                        post.authorLearnerId,
-                    authorKind: post.authorKind,
-                    viewerKind: 'learner',
-                    preset: post.authorAvatarPreset,
-                    size: AppAvatarSize.lg,
+                  InkWell(
+                    onTap: post.schoolPageId != null
+                        ? () => context.push(
+                            '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
+                          )
+                        : null,
+                    child: SocialAuthorAvatar(
+                      authorId:
+                          post.schoolPageId ??
+                          post.authorParentUserId ??
+                          post.authorTeacherUserId ??
+                          post.authorLearnerId,
+                      authorKind: post.authorKind,
+                      viewerKind: 'learner',
+                      preset: post.authorAvatarPreset,
+                      size: AppAvatarSize.lg,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -510,12 +518,19 @@ class _PostCard extends ConsumerWidget {
                         Row(
                           children: [
                             Flexible(
-                              child: Text(
-                                post.authorDisplayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                              child: InkWell(
+                                onTap: post.schoolPageId != null
+                                    ? () => context.push(
+                                        '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
+                                      )
+                                    : null,
+                                child: Text(
+                                  post.authorDisplayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
@@ -598,10 +613,15 @@ class _PostCard extends ConsumerWidget {
             // inline video); legacy media_paths fall back transparently.
             if (post.effectiveMedia.isNotEmpty) ...[
               const SizedBox(height: 10),
-              SocialMediaGallery(
-                media: post.effectiveMedia,
-                viewerLearnerId: viewerLearnerId,
-                sessionToken: sessionToken,
+              FeedVideoAutoplayGate(
+                postId: post.id,
+                hasVideo: post.effectiveMedia.any((m) => m.isVideo),
+                builder: (autoplay) => SocialMediaGallery(
+                  media: post.effectiveMedia,
+                  viewerLearnerId: viewerLearnerId,
+                  sessionToken: sessionToken,
+                  autoplay: autoplay,
+                ),
               ),
             ],
             // Phase 4: recipient-gated shared lesson. Server only includes
@@ -813,6 +833,21 @@ class _PostCard extends ConsumerWidget {
   Future<void> _toggleAuthorFollow(BuildContext context, WidgetRef ref) async {
     final notifier = feedNotifier;
     if (notifier == null) return;
+    if (post.schoolPageId != null) {
+      final res = await ref
+          .read(socialRepositoryProvider)
+          .toggleSchoolPageFollow(post.schoolPageId!);
+      final isFollowing = res['action'] == 'followed';
+      notifier.replacePost(
+        post.copyWith(
+          viewerIsFollowingAuthor: isFollowing,
+          authorFollowersCount:
+              (post.authorFollowersCount + (isFollowing ? 1 : -1))
+                  .clamp(0, 1 << 30),
+        ),
+      );
+      return;
+    }
     await toggleLearnerAuthorFollow(
       context: context,
       ref: ref,
