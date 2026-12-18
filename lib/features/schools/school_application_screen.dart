@@ -23,6 +23,7 @@ class SchoolApplicationsScreen extends ConsumerStatefulWidget {
 class _SchoolApplicationsScreenState
     extends ConsumerState<SchoolApplicationsScreen> {
   late Future<List<Map<String, dynamic>>> _applicationsFuture;
+  late Future<List<Map<String, dynamic>>> _managedPagesFuture;
 
   @override
   void initState() {
@@ -31,9 +32,11 @@ class _SchoolApplicationsScreenState
   }
 
   void _reload() {
-    _applicationsFuture = ref
-        .read(socialRepositoryProvider)
-        .getMySchoolVerificationApplications();
+    final repo = ref.read(socialRepositoryProvider);
+    _applicationsFuture = repo.getMySchoolVerificationApplications();
+    _managedPagesFuture = repo.getMyManagedSchoolPages().catchError(
+      (_) => <Map<String, dynamic>>[],
+    );
   }
 
   Future<void> _openRoute(String route) async {
@@ -53,56 +56,117 @@ class _SchoolApplicationsScreenState
         icon: const Icon(Icons.add_business),
         label: Text(l10n.schoolPagesApply),
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _applicationsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text(l10n.schoolPagesApplicationLoadError));
-          }
-          final applications = snapshot.data ?? const [];
-          if (applications.isEmpty) {
-            return Center(child: Text(l10n.schoolPagesNoApplications));
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: applications.length,
-            itemBuilder: (context, index) {
-              final application = applications[index];
-              final id = application['id']?.toString();
-              final reason = application['decision_reason']?.toString().trim();
-              final statusLine =
-                  '${application['country_code']} · ${application['status']}';
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.account_balance_outlined),
-                  title: Text(
-                    application['display_name']?.toString() ??
-                        application['official_school_name']?.toString() ??
-                        '',
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _managedPagesFuture,
+            builder: (context, managedSnap) {
+              final pages = managedSnap.data ?? const [];
+              if (pages.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'My School Pages',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  subtitle: Text(
-                    reason != null && reason.isNotEmpty
-                        ? '$statusLine\n$reason'
-                        : statusLine,
-                  ),
-                  isThreeLine: reason != null && reason.isNotEmpty,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: id == null
-                      ? null
-                      : () => _openRoute(
-                          Uri(
-                            path: '/schools/apply',
-                            queryParameters: {'edit': id},
-                          ).toString(),
+                  const SizedBox(height: 8),
+                  ...pages.map((page) {
+                    final pageId = page['id']?.toString() ?? '';
+                    return Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.school, color: Color(0xFF0F4C81)),
+                        title: Text(page['display_name']?.toString() ?? ''),
+                        subtitle: Text(
+                          '${page['country_code']} · Role: ${page['manager_role']} · '
+                          '${page['publication_status']} · ${page['verification_status']}',
                         ),
-                ),
+                        trailing: Wrap(
+                          spacing: 6,
+                          children: [
+                            OutlinedButton(
+                              onPressed: () => _openRoute('/schools/$pageId'),
+                              child: const Text('View'),
+                            ),
+                            FilledButton(
+                              onPressed: () => _openRoute('/schools/$pageId/manage'),
+                              child: const Text('Manage'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.schoolPagesApplications,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                ],
               );
             },
-          );
-        },
+          ),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _applicationsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
+              if (snapshot.hasError) {
+                return Center(child: Text(l10n.schoolPagesApplicationLoadError));
+              }
+              final applications = snapshot.data ?? const [];
+              if (applications.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(l10n.schoolPagesNoApplications),
+                  ),
+                );
+              }
+              return Column(
+                children: applications.map((application) {
+                  final id = application['id']?.toString();
+                  final reason = application['decision_reason']?.toString().trim();
+                  final statusLine =
+                      '${application['country_code']} · ${application['status']}';
+                  return Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.account_balance_outlined),
+                      title: Text(
+                        application['display_name']?.toString() ??
+                            application['official_school_name']?.toString() ??
+                            '',
+                      ),
+                      subtitle: Text(
+                        reason != null && reason.isNotEmpty
+                            ? '$statusLine\n$reason'
+                            : statusLine,
+                      ),
+                      isThreeLine: reason != null && reason.isNotEmpty,
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: id == null
+                          ? null
+                          : () => _openRoute(
+                              Uri(
+                                path: '/schools/apply',
+                                queryParameters: {'edit': id},
+                              ).toString(),
+                            ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

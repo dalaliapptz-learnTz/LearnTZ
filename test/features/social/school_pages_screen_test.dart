@@ -114,6 +114,56 @@ class _SchoolRepository extends SocialRepository {
   }) async => const [];
 
   @override
+  Future<List<Map<String, dynamic>>> getMyManagedSchoolPages() async => [
+    {
+      'id': 'page-1',
+      'display_name': 'Mlimani Primary School',
+      'country_code': 'TZ',
+      'manager_role': 'owner',
+      'publication_status': 'published',
+      'verification_status': 'verified',
+    },
+  ];
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolPageMedia(
+    String schoolPageId, {
+    String? mediaKind,
+  }) async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolPageStaff(
+    String schoolPageId,
+  ) async => [
+    {
+      'user_id': 'u-1',
+      'full_name': 'Principal Owner',
+      'email': 'owner@school.tz',
+      'manager_role': 'owner',
+    },
+  ];
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolPageComments(
+    String schoolPageId, {
+    int limit = 50,
+  }) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> getSchoolPageAnalytics(
+    String schoolPageId,
+  ) async => {
+    'followers_count': 12,
+    'posts_count': 3,
+    'total_likes': 8,
+    'total_comments': 2,
+    'photos_count': 1,
+    'videos_count': 0,
+    'documents_count': 1,
+    'staff_count': 1,
+  };
+
+  @override
   Future<List<Map<String, dynamic>>> getAdminSchoolPageAuditLogs({
     String? schoolPageId,
     int limit = 50,
@@ -497,5 +547,29 @@ void main() {
     expect(find.text('Verification Queue'), findsOneWidget);
     expect(find.text('Audit History'), findsOneWidget);
     expect(find.text('Total Schools'), findsOneWidget);
+  });
+
+  testWidgets('SchoolPageManageScreen renders 6 owner management tabs', (
+    tester,
+  ) async {
+    final repository = _SchoolRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SchoolPageManageScreen(schoolPageId: 'page-1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Posts'), findsOneWidget);
+    expect(find.text('Media & Docs'), findsOneWidget);
+    expect(find.text('Profile & Settings'), findsOneWidget);
+    expect(find.text('Comments'), findsOneWidget);
+    expect(find.text('Staff'), findsOneWidget);
+    expect(find.text('Analytics'), findsOneWidget);
+    expect(find.text('Create School Post'), findsOneWidget);
   });
 }

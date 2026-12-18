@@ -880,6 +880,186 @@ class SocialRepository {
     return const [];
   }
 
+  Future<List<Map<String, dynamic>>> getMyManagedSchoolPages() async {
+    final result = await _supabase.rpc('get_my_managed_school_pages');
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> updateSchoolPagePost({
+    required String postId,
+    required String title,
+    required String content,
+  }) async {
+    final result = await _supabase.rpc(
+      'update_school_page_post',
+      params: {'p_post_id': postId, 'p_title': title, 'p_content': content},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> deleteSchoolPagePost(String postId) async {
+    final result = await _supabase.rpc(
+      'delete_school_page_post',
+      params: {'p_post_id': postId},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolPageComments(
+    String schoolPageId, {
+    int limit = 50,
+  }) async {
+    final result = await _supabase.rpc(
+      'get_school_page_comments',
+      params: {'p_school_page_id': schoolPageId, 'p_limit': limit},
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> moderateSchoolPageComment({
+    required String commentId,
+    required String status,
+    String? reason,
+  }) async {
+    final result = await _supabase.rpc(
+      'moderate_school_page_comment',
+      params: {
+        'p_comment_id': commentId,
+        'p_status': status,
+        'p_reason': ?reason,
+      },
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> uploadAndRegisterSchoolPageMedia({
+    required String schoolPageId,
+    required String mediaKind,
+    required Uint8List bytes,
+    required String filename,
+    required String mimeType,
+    String? title,
+  }) async {
+    final safeName = filename.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path =
+        'school-pages/$schoolPageId/$mediaKind/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+    await _supabase.storage.from('social-media').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: mimeType, upsert: true),
+        );
+    final registered = await _supabase.rpc(
+      'register_school_page_media',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_media_kind': mediaKind,
+        'p_storage_path': path,
+        'p_mime_type': mimeType,
+        'p_title': ?title,
+        'p_file_size_bytes': bytes.length,
+      },
+    );
+    return registered is Map ? Map<String, dynamic>.from(registered) : const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolPageMedia(
+    String schoolPageId, {
+    String? mediaKind,
+  }) async {
+    final result = await _supabase.rpc(
+      'get_school_page_media',
+      params: {'p_school_page_id': schoolPageId, 'p_media_kind': ?mediaKind},
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> deleteSchoolPageMedia(String mediaId) async {
+    final result = await _supabase.rpc(
+      'delete_school_page_media',
+      params: {'p_media_id': mediaId},
+    );
+    if (result is Map) {
+      final map = Map<String, dynamic>.from(result);
+      final storagePath = map['storage_path']?.toString();
+      if (storagePath != null && storagePath.isNotEmpty) {
+        await _supabase.storage.from('social-media').remove([storagePath]);
+      }
+      return map;
+    }
+    return const {};
+  }
+
+  Future<String> createSchoolPageMediaSignedUrl(String storagePath) =>
+      _supabase.storage.from('social-media').createSignedUrl(storagePath, 300);
+
+  Future<List<Map<String, dynamic>>> getSchoolPageStaff(
+    String schoolPageId,
+  ) async {
+    final result = await _supabase.rpc(
+      'get_school_page_staff',
+      params: {'p_school_page_id': schoolPageId},
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> manageSchoolPageStaff({
+    required String schoolPageId,
+    required String targetEmailOrId,
+    required String managerRole,
+    required bool grant,
+    String? reason,
+  }) async {
+    final result = await _supabase.rpc(
+      'manage_school_page_staff',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_target_email_or_id': targetEmailOrId,
+        'p_manager_role': managerRole,
+        'p_grant': grant,
+        'p_reason': ?reason,
+      },
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> transferSchoolPageOwnership({
+    required String schoolPageId,
+    required String newOwnerEmailOrId,
+    required String reason,
+  }) async {
+    final result = await _supabase.rpc(
+      'transfer_school_page_ownership',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_new_owner_email_or_id': newOwnerEmailOrId,
+        'p_reason': reason,
+      },
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> getSchoolPageAnalytics(
+    String schoolPageId,
+  ) async {
+    final result = await _supabase.rpc(
+      'get_school_page_analytics',
+      params: {'p_school_page_id': schoolPageId},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
   Future<Map<String, dynamic>> toggleParentSocialFollow({
     required String targetKind,
     required String targetId,
