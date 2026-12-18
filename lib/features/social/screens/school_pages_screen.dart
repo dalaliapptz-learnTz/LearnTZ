@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,6 +84,11 @@ class _SchoolPageDirectoryScreenState
       appBar: AppBar(
         title: Text(l10n.schoolPagesTitle),
         actions: [
+          IconButton(
+            tooltip: 'Create School Page',
+            onPressed: () => context.push('/schools/create'),
+            icon: const Icon(Icons.add_business_outlined),
+          ),
           IconButton(
             tooltip: l10n.schoolPagesApplications,
             onPressed: () => context.push('/schools/applications'),
@@ -236,13 +242,14 @@ class SchoolPublicPageScreen extends ConsumerStatefulWidget {
 class _SchoolPublicPageScreenState
     extends ConsumerState<SchoolPublicPageScreen> {
   late Future<Map<String, dynamic>?> _page;
+  late Future<List<Map<String, dynamic>>> _posts;
 
   @override
   void initState() {
     super.initState();
-    _page = ref
-        .read(socialRepositoryProvider)
-        .getSchoolPagePublicProfile(widget.schoolPageId);
+    final repo = ref.read(socialRepositoryProvider);
+    _page = repo.getSchoolPagePublicProfile(widget.schoolPageId);
+    _posts = repo.getSchoolPagePosts(widget.schoolPageId);
   }
 
   @override
@@ -310,7 +317,9 @@ class _SchoolPublicPageScreenState
                   label: Text(
                     school['is_verified'] == true
                         ? 'Verified Official School'
-                        : 'Live · Pending Verification',
+                        : (school['verification_status'] == 'pending'
+                            ? 'Unverified School Page · Pending Verification'
+                            : 'Unverified School Page'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -343,50 +352,118 @@ class _SchoolPublicPageScreenState
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              if (ref.watch(supabaseClientProvider)?.auth.currentSession !=
-                  null)
-                FilledButton.tonalIcon(
-                  onPressed: () async {
-                    try {
-                      await ref
-                          .read(socialRepositoryProvider)
-                          .toggleSchoolPageFollow(widget.schoolPageId);
-                      if (!context.mounted) return;
-                      setState(
-                        () => _page = ref
-                            .read(socialRepositoryProvider)
-                            .getSchoolPagePublicProfile(widget.schoolPageId),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (ref.watch(supabaseClientProvider)?.auth.currentSession !=
+                      null)
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        try {
+                          await ref
+                              .read(socialRepositoryProvider)
+                              .toggleSchoolPageFollow(widget.schoolPageId);
+                          if (!context.mounted) return;
+                          setState(
+                            () => _page = ref
+                                .read(socialRepositoryProvider)
+                                .getSchoolPagePublicProfile(
+                                  widget.schoolPageId,
+                                ),
+                          );
+                        } catch (error) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(error.toString())),
+                            );
+                          }
+                        }
+                      },
+                      icon: Icon(
+                        school['viewer_is_following'] == true
+                            ? Icons.check
+                            : Icons.add,
+                      ),
+                      label: Text(
+                        '${school['viewer_is_following'] == true ? l10n.parentSocialUnfollow : l10n.schoolPagesFollow} · ${school['followers_count'] ?? 0}',
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(
+                        ClipboardData(text: '/schools/${widget.schoolPageId}'),
                       );
-                    } catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(error.toString())),
-                        );
-                      }
-                    }
-                  },
-                  icon: Icon(
-                    school['viewer_is_following'] == true
-                        ? Icons.check
-                        : Icons.add,
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('School Page link copied')),
+                      );
+                    },
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Share'),
                   ),
-                  label: Text(
-                    '${school['viewer_is_following'] == true ? l10n.parentSocialUnfollow : l10n.schoolPagesFollow} · ${school['followers_count'] ?? 0}',
-                  ),
-                ),
+                  if (school['viewer_is_manager'] == true)
+                    FilledButton.icon(
+                      onPressed: () => context.push(
+                        '/schools/${widget.schoolPageId}/manage',
+                      ),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Manage'),
+                    ),
+                ],
+              ),
               const SizedBox(height: 20),
               _SchoolSection(
                 title: l10n.schoolPagesAbout,
                 body: school['description']?.toString() ?? '',
               ),
               _SchoolSection(title: l10n.schoolPagesAcademics, body: levels),
-              _SchoolSection(
-                title: l10n.schoolPagesEvents,
-                body: l10n.schoolPagesEventsComingSoon,
-              ),
-              _SchoolSection(
-                title: l10n.schoolPagesPosts,
-                body: l10n.schoolPagesPostsComingSoon,
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.schoolPagesPosts,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: _posts,
+                        builder: (context, postSnap) {
+                          if (postSnap.connectionState !=
+                              ConnectionState.done) {
+                            return const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: CircularProgressIndicator(),
+                            );
+                          }
+                          final posts = postSnap.data ?? const [];
+                          if (posts.isEmpty) {
+                            return const Text('No school posts yet.');
+                          }
+                          return Column(
+                            children: posts
+                                .map(
+                                  (post) => ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(
+                                      post['title']?.toString() ?? '',
+                                    ),
+                                    subtitle: Text(
+                                      '${post['author_name'] ?? 'School Staff'}\n${post['content'] ?? ''}',
+                                    ),
+                                    isThreeLine: true,
+                                  ),
+                                )
+                                .toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           );

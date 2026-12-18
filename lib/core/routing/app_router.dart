@@ -71,6 +71,7 @@ import '../../features/social/screens/parent_social_screen.dart';
 import '../../features/social/screens/parent_social_profile_screen.dart';
 import '../../features/social/screens/school_pages_screen.dart';
 import '../../features/schools/school_application_screen.dart';
+import '../../features/schools/school_page_create_screen.dart';
 import '../../features/admin/screens/school_verification_admin_screen.dart';
 import '../../features/social/screens/communities_hub_screen.dart';
 import '../../features/social/screens/saved_posts_screen.dart';
@@ -173,6 +174,7 @@ abstract final class AppRoutes {
   static const parentSocial = '/social/parent';
   static const parentSocialProfile = '/social/parent-profile';
   static const schoolPageDirectory = '/schools';
+  static const schoolPageCreate = '/schools/create';
   static const schoolApplications = '/schools/applications';
   static const schoolApplicationForm = '/schools/apply';
   static const notifications = '/social/notifications';
@@ -412,8 +414,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           (path.startsWith('${AppRoutes.admin}/') && !isAdminPublicRoute) ||
           (path == AppRoutes.learn && !isChildMode) ||
           (path.startsWith('${AppRoutes.learn}/') && !isChildMode) ||
+          path == AppRoutes.schoolPageCreate ||
           path == AppRoutes.schoolApplications ||
           path == AppRoutes.schoolApplicationForm ||
+          path.endsWith('/manage') && path.startsWith('${AppRoutes.schoolPageDirectory}/') ||
           (isSocialRoute && !isChildMode) ||
           path == AppRoutes.authorNewLesson ||
           path == AppRoutes.examUpload;
@@ -791,6 +795,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const SchoolPageDirectoryScreen(),
           ),
           GoRoute(
+            path: AppRoutes.schoolPageCreate,
+            builder: (context, state) => const SchoolPageCreateWizardScreen(),
+          ),
+          GoRoute(
             path: AppRoutes.schoolApplications,
             builder: (context, state) => const SchoolApplicationsScreen(),
           ),
@@ -798,6 +806,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.schoolApplicationForm,
             builder: (context, state) => SchoolApplicationFormScreen(
               initialApplicationId: state.uri.queryParameters['edit'],
+            ),
+          ),
+          GoRoute(
+            path: '${AppRoutes.schoolPageDirectory}/:schoolPageId/manage',
+            builder: (context, state) => SchoolPageManageScreen(
+              schoolPageId: state.pathParameters['schoolPageId']!,
             ),
           ),
           GoRoute(

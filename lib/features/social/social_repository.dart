@@ -681,6 +681,205 @@ class SocialRepository {
           .from('school-verification-evidence')
           .createSignedUrl(storagePath, 300);
 
+  Future<Map<String, dynamic>> getTeacherSchoolPageContext() async {
+    final result = await _supabase.rpc('get_teacher_school_page_context');
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> createAndPublishSchoolPage(
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _supabase.rpc(
+      'create_and_publish_school_page',
+      params: {'p_payload': payload},
+    );
+    if (result is Map) return Map<String, dynamic>.from(result);
+    throw StateError('Invalid school page creation response');
+  }
+
+  Future<Map<String, dynamic>> updateSchoolPageProfile(
+    String schoolPageId,
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _supabase.rpc(
+      'update_school_page_profile',
+      params: {'p_school_page_id': schoolPageId, 'p_payload': payload},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> setSchoolPagePublicationStatus(
+    String schoolPageId,
+    String publicationStatus, {
+    String? reason,
+  }) async {
+    final result = await _supabase.rpc(
+      'set_school_page_publication_status',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_publication_status': publicationStatus,
+        'p_reason': ?reason,
+      },
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> submitSchoolInstitutionalVerification(
+    String schoolPageId,
+    Map<String, dynamic> payload,
+  ) async {
+    final result = await _supabase.rpc(
+      'submit_school_institutional_verification',
+      params: {'p_school_page_id': schoolPageId, 'p_payload': payload},
+    );
+    if (result is Map) return Map<String, dynamic>.from(result);
+    throw StateError('Invalid institutional verification response');
+  }
+
+  Future<Map<String, dynamic>> withdrawSchoolVerificationApplication(
+    String applicationId,
+  ) async {
+    final result = await _supabase.rpc(
+      'withdraw_school_verification_application',
+      params: {'p_application_id': applicationId},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> createSchoolPagePost({
+    required String schoolPageId,
+    required String title,
+    required String content,
+    String postType = 'resource_share',
+  }) async {
+    final result = await _supabase.rpc(
+      'create_school_page_post',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_title': title,
+        'p_content': content,
+        'p_post_type': postType,
+      },
+    );
+    if (result is Map) return Map<String, dynamic>.from(result);
+    throw StateError('Invalid school page post response');
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolPagePosts(
+    String schoolPageId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final result = await _supabase.rpc(
+      'get_school_page_posts',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_limit': limit,
+        'p_offset': offset,
+      },
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> getAdminSchoolPagesOverview({
+    String? countryCode,
+  }) async {
+    final result = await _supabase.rpc(
+      'get_admin_school_pages_overview',
+      params: {'p_country_code': ?countryCode},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminSchoolPagesDirectory({
+    String? countryCode,
+    String? publicationStatus,
+    String? verificationStatus,
+    String? moderationStatus,
+    String? search,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final result = await _supabase.rpc(
+      'get_admin_school_pages_directory',
+      params: {
+        'p_country_code': ?countryCode,
+        'p_publication_status': ?publicationStatus,
+        'p_verification_status': ?verificationStatus,
+        'p_moderation_status': ?moderationStatus,
+        'p_search': ?search,
+        'p_limit': limit,
+        'p_offset': offset,
+      },
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> revokeSchoolVerification(
+    String schoolPageId,
+    String reason,
+  ) async {
+    final result = await _supabase.rpc(
+      'revoke_school_verification',
+      params: {'p_school_page_id': schoolPageId, 'p_reason': reason},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> setSchoolPageModerationStatus(
+    String schoolPageId,
+    String moderationStatus,
+    String reason,
+  ) async {
+    final result = await _supabase.rpc(
+      'set_school_page_moderation_status',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_moderation_status': moderationStatus,
+        'p_reason': reason,
+      },
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<Map<String, dynamic>> assignSchoolVerificationReviewer(
+    String applicationId,
+    String reviewerUserId, {
+    String? priority,
+    String? internalNote,
+  }) async {
+    final result = await _supabase.rpc(
+      'assign_school_verification_reviewer',
+      params: {
+        'p_application_id': applicationId,
+        'p_reviewer_user_id': reviewerUserId,
+        'p_priority': ?priority,
+        'p_internal_note': ?internalNote,
+      },
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminSchoolPageAuditLogs({
+    String? schoolPageId,
+    int limit = 50,
+  }) async {
+    final result = await _supabase.rpc(
+      'get_admin_school_page_audit_logs',
+      params: {'p_school_page_id': ?schoolPageId, 'p_limit': limit},
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
   Future<Map<String, dynamic>> toggleParentSocialFollow({
     required String targetKind,
     required String targetId,

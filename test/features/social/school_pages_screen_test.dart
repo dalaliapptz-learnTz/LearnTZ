@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:learntz/features/social/screens/school_pages_screen.dart';
 import 'package:learntz/features/social/social_providers.dart';
 import 'package:learntz/features/social/social_repository.dart';
+import 'package:learntz/features/admin/screens/school_verification_admin_screen.dart';
 import 'package:learntz/features/schools/school_application_screen.dart';
+import 'package:learntz/features/schools/school_page_create_screen.dart';
 import 'package:learntz/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +23,109 @@ class _SchoolRepository extends SocialRepository {
   Map<String, dynamic>? existingApplication;
   List<Map<String, dynamic>> existingDocuments = const [];
   bool submitted = false;
+  bool eligibleTeacher = true;
+  Map<String, dynamic>? createdPagePayload;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolPagePosts(
+    String schoolPageId, {
+    int limit = 20,
+    int offset = 0,
+  }) async => [
+    {
+      'id': 'post-1',
+      'title': 'Term 1 Opening',
+      'content': 'Welcome back to school!',
+      'author_name': 'Headteacher',
+    },
+  ];
+
+  @override
+  Future<Map<String, dynamic>> getTeacherSchoolPageContext() async =>
+      eligibleTeacher
+          ? {
+              'eligible': true,
+              'school': {
+                'id': 'school-1',
+                'name': 'Kibosho Secondary',
+                'country_code': 'TZ',
+              },
+              'existing_page': null,
+            }
+          : {'eligible': false, 'reason': 'teacher_account_required'};
+
+  @override
+  Future<Map<String, dynamic>> createAndPublishSchoolPage(
+    Map<String, dynamic> payload,
+  ) async {
+    createdPagePayload = payload;
+    return {
+      'id': 'page-new-1',
+      'publication_status': 'published',
+      'verification_status': 'unverified',
+      'is_verified': false,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> getAdminSchoolPagesOverview({
+    String? countryCode,
+  }) async => {
+    'total_schools': 12,
+    'total_school_pages': 8,
+    'published_pages': 7,
+    'verified_schools': 3,
+    'unverified_schools': 5,
+    'pending_applications': 2,
+    'under_review_applications': 1,
+    'rejected_applications': 1,
+    'revoked_verifications': 0,
+    'suspended_pages': 1,
+    'total_followers': 140,
+    'total_posts': 22,
+  };
+
+  @override
+  Future<List<Map<String, dynamic>>> getAdminSchoolPagesDirectory({
+    String? countryCode,
+    String? publicationStatus,
+    String? verificationStatus,
+    String? moderationStatus,
+    String? search,
+    int limit = 30,
+    int offset = 0,
+  }) async => [
+    {
+      'id': 'page-1',
+      'display_name': 'Mlimani Primary School',
+      'country_code': 'TZ',
+      'publication_status': 'published',
+      'verification_status': 'verified',
+      'moderation_status': 'normal',
+      'followers_count': 42,
+    },
+  ];
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolVerificationQueue({
+    String? status,
+    String? search,
+    String? countryCode,
+  }) async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getAdminSchoolPageAuditLogs({
+    String? schoolPageId,
+    int limit = 50,
+  }) async => [
+    {
+      'action': 'page_created_and_published',
+      'school_page_name': 'Mlimani Primary School',
+      'actor_name': 'Teacher One',
+      'previous_status': null,
+      'new_status': 'published',
+    },
+  ];
 
   @override
   Future<List<Map<String, dynamic>>> searchSchoolPages({
@@ -176,7 +281,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Live · Pending Verification'), findsOneWidget);
+    expect(find.text('Unverified School Page'), findsOneWidget);
     expect(find.byIcon(Icons.verified), findsNothing);
   });
 
@@ -352,5 +457,45 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  testWidgets('SchoolPageCreateWizardScreen blocks non-teacher accounts', (
+    tester,
+  ) async {
+    final repository = _SchoolRepository()..eligibleTeacher = false;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SchoolPageCreateWizardScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Teacher account required'), findsOneWidget);
+  });
+
+  testWidgets('SchoolVerificationAdminScreen renders 4 management tabs', (
+    tester,
+  ) async {
+    final repository = _SchoolRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SchoolVerificationAdminScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('All School Pages'), findsOneWidget);
+    expect(find.text('Verification Queue'), findsOneWidget);
+    expect(find.text('Audit History'), findsOneWidget);
+    expect(find.text('Total Schools'), findsOneWidget);
   });
 }

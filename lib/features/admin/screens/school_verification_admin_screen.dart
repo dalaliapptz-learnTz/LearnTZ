@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -6,6 +7,10 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../social/social_providers.dart';
 import '../../social/social_repository.dart';
 
+/// Super Admin Schools & Institutions Management Centre:
+/// Overview analytics, All School Pages directory (suspend/restore/revoke),
+/// Institutional Verification Queue (evidence viewer, approve/reject/info),
+/// and Audit History.
 class SchoolVerificationAdminScreen extends ConsumerStatefulWidget {
   const SchoolVerificationAdminScreen({super.key});
 
@@ -15,32 +20,147 @@ class SchoolVerificationAdminScreen extends ConsumerStatefulWidget {
 }
 
 class _SchoolVerificationAdminScreenState
-    extends ConsumerState<SchoolVerificationAdminScreen> {
+    extends ConsumerState<SchoolVerificationAdminScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  // Overview state
+  late Future<Map<String, dynamic>> _overview;
+  String? _countryFilter;
+
+  // Directory state
+  late Future<List<Map<String, dynamic>>> _directory;
+  final _dirSearch = TextEditingController();
+  String? _dirPubFilter;
+  String? _dirVerFilter;
+
+  // Queue state
   late Future<List<Map<String, dynamic>>> _queue;
   final _search = TextEditingController();
   String? _status;
+
+  // Audit logs state
+  late Future<List<Map<String, dynamic>>> _auditLogs;
 
   SocialRepository get _repository => ref.read(socialRepositoryProvider);
 
   @override
   void initState() {
     super.initState();
-    _refresh();
+    _tabController = TabController(length: 4, vsync: this);
+    _refreshAll();
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
+    _dirSearch.dispose();
     _search.dispose();
     super.dispose();
   }
 
-  void _refresh() {
+  void _refreshAll() {
     setState(() {
+      _overview = _repository.getAdminSchoolPagesOverview(
+        countryCode: _countryFilter,
+      );
+      _directory = _repository.getAdminSchoolPagesDirectory(
+        countryCode: _countryFilter,
+        publicationStatus: _dirPubFilter,
+        verificationStatus: _dirVerFilter,
+        search: _dirSearch.text.trim().isEmpty ? null : _dirSearch.text.trim(),
+      );
       _queue = _repository.getSchoolVerificationQueue(
         status: _status,
         search: _search.text.trim(),
       );
+      _auditLogs = _repository.getAdminSchoolPageAuditLogs();
     });
+  }
+
+  Future<String?> _promptReason({
+    required String title,
+    required String label,
+  }) async {
+    final controller = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    final text = controller.text.trim();
+    controller.dispose();
+    if (confirmed != true || text.length < 5) return null;
+    return text;
+  }
+
+  Future<void> _revokeVerification(Map<String, dynamic> page) async {
+    final reason = await _promptReason(
+      title: 'Revoke Verification · ${page['display_name']}',
+      label: 'Revocation reason (min 5 characters)',
+    );
+    if (reason == null) return;
+    try {
+      await _repository.revokeSchoolVerification(
+        page['id'].toString(),
+        reason,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification revoked. Page remains published.')),
+      );
+      _refreshAll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
+  Future<void> _moderatePage(
+    Map<String, dynamic> page,
+    String targetModerationStatus,
+  ) async {
+    final reason = await _promptReason(
+      title: '${targetModerationStatus == 'suspended' ? 'Suspend' : 'Restore'} Page · ${page['display_name']}',
+      label: 'Moderation reason (min 5 characters)',
+    );
+    if (reason == null) return;
+    try {
+      await _repository.setSchoolPageModerationStatus(
+        page['id'].toString(),
+        targetModerationStatus,
+        reason,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Page moderation updated to $targetModerationStatus.')),
+      );
+      _refreshAll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
   }
 
   Future<void> _review(
@@ -126,22 +246,24 @@ class _SchoolVerificationAdminScreenState
         educationSystemId: selectedSystem,
         initialOwnerUserId: application['applicant_user_id'].toString(),
       );
-      if (mounted) _refresh();
+      if (!mounted) return;
+      _refreshAll();
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
   Future<void> _showDetails(Map<String, dynamic> application) async {
     final l10n = AppLocalizations.of(context)!;
-    final publicDetails =
-        application['public_details'] as Map<String, dynamic>? ?? const {};
-    final applicantDetails =
-        application['applicant_details'] as Map<String, dynamic>? ?? const {};
+    final publicDetails = Map<String, dynamic>.from(
+      application['public_details'] as Map? ?? const {},
+    );
+    final applicantDetails = Map<String, dynamic>.from(
+      application['applicant_details'] as Map? ?? const {},
+    );
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -151,21 +273,16 @@ class _SchoolVerificationAdminScreenState
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
+                Text('${l10n.schoolPagesDisplayName}: ${application['display_name']}'),
+                Text('${l10n.schoolPagesCountryCode}: ${application['country_code']}'),
                 Text(
-                  '${application['country_code']} · ${application['status']}',
+                  '${l10n.schoolPagesLocationDetails}: ${publicDetails['region'] ?? ''}, ${publicDetails['district'] ?? ''}, ${publicDetails['locality'] ?? ''}',
                 ),
-                const SizedBox(height: 8),
-                Text(publicDetails['description']?.toString() ?? ''),
-                const Divider(),
-                Text(l10n.schoolPagesApplicantDetails),
-                Text(applicantDetails['full_name']?.toString() ?? ''),
-                Text(applicantDetails['designation']?.toString() ?? ''),
-                Text(applicantDetails['relationship']?.toString() ?? ''),
-                Text(applicantDetails['contact_email']?.toString() ?? ''),
-                Text(applicantDetails['contact_phone']?.toString() ?? ''),
-                const Divider(),
+                Text(
+                  '${l10n.schoolPagesApplicantDetails}: ${applicantDetails['full_name'] ?? ''} (${applicantDetails['designation'] ?? ''})',
+                ),
+                const SizedBox(height: 12),
                 FutureBuilder<List<Map<String, dynamic>>>(
                   future: _repository.getSchoolApplicationDocuments(
                     application['id'].toString(),
@@ -223,123 +340,397 @@ class _SchoolVerificationAdminScreenState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.schoolPagesVerificationCentre)),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _search,
-                    onSubmitted: (_) => _refresh(),
-                    decoration: InputDecoration(
-                      labelText: l10n.schoolPagesSearchName,
-                      prefixIcon: const Icon(Icons.search),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                DropdownButton<String?>(
-                  value: _status,
-                  hint: Text(l10n.schoolPagesAllStatuses),
-                  items: [
-                    DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text(l10n.schoolPagesAllStatuses),
-                    ),
-                    for (final status in [
-                      'submitted',
-                      'under_review',
-                      'information_requested',
-                    ])
-                      DropdownMenuItem<String?>(
-                        value: status,
-                        child: Text(status.replaceAll('_', ' ')),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    _status = value;
-                    _refresh();
-                  },
-                ),
+      appBar: AppBar(
+        title: Text(l10n.schoolPagesVerificationCentre),
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabs: const [
+            Tab(text: 'Overview'),
+            Tab(text: 'All School Pages'),
+            Tab(text: 'Verification Queue'),
+            Tab(text: 'Audit History'),
+          ],
+        ),
+        actions: [
+          DropdownButtonHideUnderline(
+            child: DropdownButton<String?>(
+              value: _countryFilter,
+              hint: const Text('All Countries'),
+              items: const [
+                DropdownMenuItem(value: null, child: Text('All Countries')),
+                DropdownMenuItem(value: 'TZ', child: Text('Tanzania (TZ)')),
+                DropdownMenuItem(value: 'KE', child: Text('Kenya (KE)')),
+                DropdownMenuItem(value: 'UG', child: Text('Uganda (UG)')),
+                DropdownMenuItem(value: 'RW', child: Text('Rwanda (RW)')),
               ],
-            ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _queue,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(child: Text(l10n.schoolPagesAdminLoadError));
-                }
-                final applications = snapshot.data ?? const [];
-                if (applications.isEmpty) {
-                  return Center(
-                    child: Text(l10n.schoolPagesNoPendingApplications),
-                  );
-                }
-                return ListView.builder(
-                  itemCount: applications.length,
-                  itemBuilder: (context, index) {
-                    final application = applications[index];
-                    return Card(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      child: ListTile(
-                        onTap: () => _showDetails(application),
-                        leading: const Icon(Icons.account_balance_outlined),
-                        title: Text(
-                          application['official_school_name'].toString(),
-                        ),
-                        subtitle: Text(
-                          '${application['country_code']} · ${application['status']}',
-                        ),
-                        trailing: Wrap(
-                          spacing: 4,
-                          children: [
-                            IconButton(
-                              tooltip: l10n.schoolPagesApprove,
-                              onPressed: () => _review(application, 'approved'),
-                              icon: const Icon(Icons.verified_outlined),
-                            ),
-                            PopupMenuButton<String>(
-                              onSelected: (value) =>
-                                  _review(application, value),
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'under_review',
-                                  child: Text(l10n.schoolPagesMarkUnderReview),
-                                ),
-                                PopupMenuItem(
-                                  value: 'information_requested',
-                                  child: Text(
-                                    l10n.schoolPagesRequestInformation,
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'rejected',
-                                  child: Text(l10n.schoolPagesReject),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
+              onChanged: (v) {
+                _countryFilter = v;
+                _refreshAll();
               },
             ),
           ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refreshAll,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildOverviewTab(),
+          _buildDirectoryTab(),
+          _buildQueueTab(l10n),
+          _buildAuditTab(),
         ],
       ),
     );
   }
+
+  Widget _buildOverviewTab() => FutureBuilder<Map<String, dynamic>>(
+    future: _overview,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return Center(child: Text('${snapshot.error}'));
+      }
+      final data = snapshot.data ?? const {};
+      final metrics = [
+        ('Total Schools', data['total_schools'] ?? 0, Icons.account_balance),
+        ('School Pages', data['total_school_pages'] ?? 0, Icons.pages),
+        ('Published Pages', data['published_pages'] ?? 0, Icons.public),
+        ('Verified Schools', data['verified_schools'] ?? 0, Icons.verified),
+        ('Unverified Schools', data['unverified_schools'] ?? 0, Icons.pending_outlined),
+        ('Pending Apps', data['pending_applications'] ?? 0, Icons.hourglass_top),
+        ('Under Review', data['under_review_applications'] ?? 0, Icons.rate_review),
+        ('Rejected Apps', data['rejected_applications'] ?? 0, Icons.cancel_outlined),
+        ('Revoked Badges', data['revoked_verifications'] ?? 0, Icons.gpp_bad_outlined),
+        ('Suspended Pages', data['suspended_pages'] ?? 0, Icons.block),
+        ('Total Followers', data['total_followers'] ?? 0, Icons.people),
+        ('School Posts', data['total_posts'] ?? 0, Icons.article_outlined),
+      ];
+      return GridView.builder(
+        padding: const EdgeInsets.all(16),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 240,
+          childAspectRatio: 1.55,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+        ),
+        itemCount: metrics.length,
+        itemBuilder: (context, index) {
+          final (label, val, icon) = metrics[index];
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 20, color: const Color(0xFF0F4C81)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '$val',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  Widget _buildDirectoryTab() => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 260,
+              child: TextField(
+                controller: _dirSearch,
+                onSubmitted: (_) => _refreshAll(),
+                decoration: const InputDecoration(
+                  labelText: 'Search school or reg #',
+                  prefixIcon: Icon(Icons.search),
+                ),
+              ),
+            ),
+            DropdownButton<String?>(
+              value: _dirPubFilter,
+              hint: const Text('Publication'),
+              items: const [
+                DropdownMenuItem(value: null, child: Text('All Publication')),
+                DropdownMenuItem(value: 'published', child: Text('Published')),
+                DropdownMenuItem(value: 'draft', child: Text('Draft')),
+                DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
+                DropdownMenuItem(value: 'archived', child: Text('Archived')),
+              ],
+              onChanged: (v) {
+                _dirPubFilter = v;
+                _refreshAll();
+              },
+            ),
+            DropdownButton<String?>(
+              value: _dirVerFilter,
+              hint: const Text('Verification'),
+              items: const [
+                DropdownMenuItem(value: null, child: Text('All Verification')),
+                DropdownMenuItem(value: 'verified', child: Text('Verified')),
+                DropdownMenuItem(value: 'unverified', child: Text('Unverified')),
+                DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
+                DropdownMenuItem(value: 'revoked', child: Text('Revoked')),
+              ],
+              onChanged: (v) {
+                _dirVerFilter = v;
+                _refreshAll();
+              },
+            ),
+            FilledButton.tonal(
+              onPressed: _refreshAll,
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _directory,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final rows = snapshot.data ?? const [];
+            if (rows.isEmpty) {
+              return const Center(child: Text('No school pages found.'));
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: rows.length,
+              itemBuilder: (context, i) {
+                final page = rows[i];
+                final isVerified = page['verification_status'] == 'verified';
+                final isSuspended = page['moderation_status'] == 'suspended';
+                return Card(
+                  child: ListTile(
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(page['display_name']?.toString() ?? ''),
+                        ),
+                        if (isVerified)
+                          const Icon(Icons.verified, color: Color(0xFF0F4C81), size: 18),
+                      ],
+                    ),
+                    subtitle: Text(
+                      '${page['country_code']} • Pub: ${page['publication_status']} • '
+                      'Ver: ${page['verification_status']} • Mod: ${page['moderation_status']} • '
+                      'Followers: ${page['followers_count'] ?? 0}',
+                    ),
+                    trailing: Wrap(
+                      spacing: 4,
+                      children: [
+                        IconButton(
+                          tooltip: 'View Public Page',
+                          icon: const Icon(Icons.open_in_new),
+                          onPressed: () => context.push('/schools/${page['id']}'),
+                        ),
+                        if (isVerified)
+                          TextButton(
+                            onPressed: () => _revokeVerification(page),
+                            child: const Text('Revoke'),
+                          ),
+                        if (!isSuspended)
+                          TextButton(
+                            onPressed: () => _moderatePage(page, 'suspended'),
+                            child: const Text('Suspend'),
+                          )
+                        else
+                          TextButton(
+                            onPressed: () => _moderatePage(page, 'normal'),
+                            child: const Text('Restore'),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildQueueTab(AppLocalizations l10n) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _search,
+                onSubmitted: (_) => _refreshAll(),
+                decoration: InputDecoration(
+                  labelText: l10n.schoolPagesSearchName,
+                  prefixIcon: const Icon(Icons.search),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            DropdownButton<String?>(
+              value: _status,
+              hint: Text(l10n.schoolPagesAllStatuses),
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(l10n.schoolPagesAllStatuses),
+                ),
+                for (final status in [
+                  'submitted',
+                  'under_review',
+                  'information_requested',
+                ])
+                  DropdownMenuItem<String?>(
+                    value: status,
+                    child: Text(status.replaceAll('_', ' ')),
+                  ),
+              ],
+              onChanged: (value) {
+                _status = value;
+                _refreshAll();
+              },
+            ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _queue,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(child: Text(l10n.schoolPagesApplicationLoadError));
+            }
+            final rows = snapshot.data ?? const [];
+            if (rows.isEmpty) {
+              return Center(child: Text(l10n.schoolPagesNoApplications));
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final application = rows[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            application['official_school_name']?.toString() ?? '',
+                          ),
+                          subtitle: Text(
+                            '${application['country_code']} · ${application['status']}',
+                          ),
+                          trailing: TextButton(
+                            onPressed: () => _showDetails(application),
+                            child: const Text('View details'),
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: () =>
+                                  _review(application, 'under_review'),
+                              child: Text(l10n.schoolPagesMarkUnderReview),
+                            ),
+                            OutlinedButton(
+                              onPressed: () =>
+                                  _review(application, 'information_requested'),
+                              child: Text(l10n.schoolPagesRequestInformation),
+                            ),
+                            FilledButton(
+                              onPressed: () => _review(application, 'approved'),
+                              child: Text(l10n.schoolPagesApprove),
+                            ),
+                            TextButton(
+                              onPressed: () => _review(application, 'rejected'),
+                              child: Text(l10n.schoolPagesReject),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildAuditTab() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _auditLogs,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final logs = snapshot.data ?? const [];
+      if (logs.isEmpty) {
+        return const Center(child: Text('No audit entries yet.'));
+      }
+      return ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: logs.length,
+        itemBuilder: (context, i) {
+          final log = logs[i];
+          return Card(
+            child: ListTile(
+              title: Text(
+                '${log['action']} · ${log['school_page_name'] ?? 'Application'}',
+              ),
+              subtitle: Text(
+                'By: ${log['actor_name']} • ${log['previous_status'] ?? '-'} → ${log['new_status'] ?? '-'}\n'
+                '${log['reason'] ?? ''}',
+              ),
+              isThreeLine: true,
+            ),
+          );
+        },
+      );
+    },
+  );
 }
