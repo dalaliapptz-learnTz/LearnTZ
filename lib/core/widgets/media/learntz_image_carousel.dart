@@ -53,6 +53,7 @@ class LearnTZImageCarousel extends StatefulWidget {
 class _LearnTZImageCarouselState extends State<LearnTZImageCarousel> {
   late final PageController _pageController;
   late int _currentIndex;
+  final Map<int, double> _resolvedRatios = {};
 
   @override
   void initState() {
@@ -101,6 +102,11 @@ class _LearnTZImageCarouselState extends State<LearnTZImageCarousel> {
       enableFullScreen: false,
       enableZoom: widget.enableZoom,
       semanticLabel: item.semanticLabel,
+      onAspectRatioResolved: (ratio) {
+        if (mounted && _resolvedRatios[index] != ratio) {
+          setState(() => _resolvedRatios[index] = ratio);
+        }
+      },
       onTap: widget.enableFullScreen
           ? () => LearnTZImageViewer.open(
               context,
@@ -123,13 +129,25 @@ class _LearnTZImageCarouselState extends State<LearnTZImageCarousel> {
         content = SizedBox(height: widget.height, child: content);
       }
     } else {
-      final carouselHeight = widget.height ?? 260;
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: carouselHeight,
-            child: Stack(
+      content = LayoutBuilder(
+        builder: (context, constraints) {
+          final activeItem = widget.items[_currentIndex];
+          final activeRatio =
+              activeItem.aspectRatio ??
+              widget.aspectRatio ??
+              _resolvedRatios[_currentIndex] ??
+              1.0;
+          final carouselHeight =
+              widget.height ??
+              (constraints.maxWidth / activeRatio).clamp(180.0, 560.0);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                height: carouselHeight,
+                child: Stack(
               fit: StackFit.expand,
               children: [
                 PageView.builder(
@@ -230,6 +248,8 @@ class _LearnTZImageCarouselState extends State<LearnTZImageCarousel> {
             ),
           ],
         ],
+      );
+        },
       );
     }
 

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/widgets/post_timestamp.dart';
 
 import '../social_models.dart';
 import '../social_repository.dart';
@@ -501,20 +502,46 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                                 ],
                                               ],
                                             ),
-                                            Text(
-                                              post.authorKind == 'learnea'
-                                                  ? 'LearnEA · Official'
-                                                  : post.authorKind == 'school'
-                                                  ? l10n.schoolPagesTitle
-                                                  : post.authorKind == 'teacher'
-                                                  ? l10n.parentSocialRoleTeacher
-                                                  : post.authorKind == 'parent'
-                                                  ? l10n.parentSocialRoleParent
-                                                  : l10n
-                                                        .parentSocialRoleLearner,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodySmall,
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    post.authorKind == 'learnea'
+                                                        ? 'LearnEA · Official'
+                                                        : post.authorKind ==
+                                                              'school'
+                                                        ? l10n.schoolPagesTitle
+                                                        : post.authorKind ==
+                                                              'teacher'
+                                                        ? l10n
+                                                              .parentSocialRoleTeacher
+                                                        : post.authorKind ==
+                                                              'parent'
+                                                        ? l10n
+                                                              .parentSocialRoleParent
+                                                        : l10n
+                                                              .parentSocialRoleLearner,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.bodySmall,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  ' · ',
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.bodySmall,
+                                                ),
+                                                PostTimestamp(
+                                                  createdAt: post.createdAt,
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.bodySmall,
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),

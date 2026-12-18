@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/routing/app_router.dart';
+import '../../core/widgets/post_timestamp.dart';
 import '../social/social_models.dart';
 import '../social/social_providers.dart';
 import '../social/social_repository.dart';
@@ -1144,12 +1145,20 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(
-                                  post.authorDisplayName,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      post.authorDisplayName,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                    PostTimestamp(createdAt: post.createdAt),
+                                  ],
                                 ),
                               ),
                               AuthorKindChip(

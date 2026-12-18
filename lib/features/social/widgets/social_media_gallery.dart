@@ -53,7 +53,8 @@ class SocialMediaGallery extends ConsumerStatefulWidget {
 
 class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
   final Map<String, Future<String?>> _signedFutures = {};
-  final PageController _pageController = PageController(viewportFraction: 0.92);
+  final Map<int, double> _resolvedRatios = {};
+  final PageController _pageController = PageController(viewportFraction: 1.0);
   int _page = 0;
 
   Future<String?> _signedUrl(String path) {
@@ -111,59 +112,72 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
         onOpenViewer: () => _openViewer(0),
       );
     }
-    return Column(
-      children: [
-        SizedBox(
-          height: 220,
-          child: PageView.builder(
-            controller: _pageController,
-            itemCount: items.length,
-            onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return Padding(
-                padding: EdgeInsets.only(
-                  right: index == items.length - 1 ? 0 : 8,
-                ),
-                child: _GalleryTile(
-                  key: ValueKey('media-${item.storagePath}'),
-                  media: item,
-                  viewerLearnerId: widget.viewerLearnerId,
-                  sessionToken: widget.sessionToken,
-                  signedUrl: _signedUrl(item.storagePath),
-                  thumbnailSignedUrl: item.thumbnailStoragePath == null
-                      ? null
-                      : _signedUrl(item.thumbnailStoragePath!),
-                  // Only the visible carousel page autoplays, so
-                  // off-screen videos don't stream or play silently.
-                  autoplay: index == _page,
-                  onRetry: () => _retry(item.storagePath),
-                  onOpenViewer: () => _openViewer(index),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final activeItem = items[_page];
+        final activeRatio =
+            activeItem.aspectRatio ?? _resolvedRatios[_page] ?? 1.0;
+        final targetHeight = (constraints.maxWidth / activeRatio).clamp(
+          180.0,
+          560.0,
+        );
+        return Column(
           children: [
-            for (var i = 0; i < items.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: i == _page ? 18 : 7,
-                height: 7,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                decoration: BoxDecoration(
-                  color: i == _page
-                      ? Theme.of(context).colorScheme.primary
-                      : Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              height: targetHeight,
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: items.length,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return _GalleryTile(
+                    key: ValueKey('media-${item.storagePath}'),
+                    media: item,
+                    viewerLearnerId: widget.viewerLearnerId,
+                    sessionToken: widget.sessionToken,
+                    signedUrl: _signedUrl(item.storagePath),
+                    thumbnailSignedUrl: item.thumbnailStoragePath == null
+                        ? null
+                        : _signedUrl(item.thumbnailStoragePath!),
+                    // Only the visible carousel page autoplays, so
+                    // off-screen videos don't stream or play silently.
+                    autoplay: index == _page,
+                    onRetry: () => _retry(item.storagePath),
+                    onOpenViewer: () => _openViewer(index),
+                    onAspectRatioResolved: (ratio) {
+                      if (mounted && _resolvedRatios[index] != ratio) {
+                        setState(() => _resolvedRatios[index] = ratio);
+                      }
+                    },
+                  );
+                },
               ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: i == _page ? 18 : 7,
+                    height: 7,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: i == _page
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.grey.shade400,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+              ],
+            ),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -203,6 +217,7 @@ class _GalleryTile extends ConsumerStatefulWidget {
   final bool fillCover;
   final VoidCallback onRetry;
   final VoidCallback onOpenViewer;
+  final ValueChanged<double>? onAspectRatioResolved;
 
   const _GalleryTile({
     super.key,
@@ -215,6 +230,7 @@ class _GalleryTile extends ConsumerStatefulWidget {
     this.fillCover = false,
     required this.onRetry,
     required this.onOpenViewer,
+    this.onAspectRatioResolved,
   });
 
   @override
@@ -303,6 +319,7 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
             borderRadius: BorderRadius.circular(12),
             enableFullScreen: false,
             onTap: widget.onOpenViewer,
+            onAspectRatioResolved: widget.onAspectRatioResolved,
           );
           if (ar != null && ar > 0) {
             return AspectRatio(aspectRatio: ar, child: img);

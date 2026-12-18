@@ -33,6 +33,7 @@ class LearnTZImage extends StatefulWidget {
   final BoxConstraints? constraints;
   final VoidCallback? onTap;
   final String? semanticLabel;
+  final ValueChanged<double>? onAspectRatioResolved;
 
   const LearnTZImage({
     super.key,
@@ -56,6 +57,7 @@ class LearnTZImage extends StatefulWidget {
     this.constraints,
     this.onTap,
     this.semanticLabel,
+    this.onAspectRatioResolved,
   });
 
   @override
@@ -65,6 +67,27 @@ class LearnTZImage extends StatefulWidget {
 class _LearnTZImageState extends State<LearnTZImage> {
   Future<String?>? _resolvedUrlFuture;
   int _retryCount = 0;
+  String? _lastNotifiedRatioUrl;
+
+  void _notifyIntrinsicRatio(ImageProvider provider, String key) {
+    final cb = widget.onAspectRatioResolved;
+    if (cb == null || _lastNotifiedRatioUrl == key) return;
+    _lastNotifiedRatioUrl = key;
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        stream.removeListener(listener);
+        final w = info.image.width.toDouble();
+        final h = info.image.height.toDouble();
+        if (mounted && w > 0 && h > 0) {
+          cb(w / h);
+        }
+      },
+      onError: (_, _) => stream.removeListener(listener),
+    );
+    stream.addListener(listener);
+  }
 
   @override
   void initState() {
@@ -126,11 +149,7 @@ class _LearnTZImageState extends State<LearnTZImage> {
   }
 
   Widget _wrapContainer(Widget child) {
-    final bg =
-        widget.backgroundColor ??
-        Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35);
+    final bg = widget.backgroundColor ?? Colors.transparent;
 
     final resolvedWidth =
         widget.width ?? (widget.height == null ? double.infinity : null);
@@ -203,6 +222,7 @@ class _LearnTZImageState extends State<LearnTZImage> {
 
     final resolvedWidth =
         widget.width ?? (widget.height == null ? double.infinity : null);
+    _notifyIntrinsicRatio(NetworkImage(trimmed), trimmed);
     final img = Image.network(
       trimmed,
       key: ValueKey('ltz_img_${trimmed}_$_retryCount'),

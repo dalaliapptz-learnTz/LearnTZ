@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/app_environment.dart';
 import '../../../core/design_system/components/app_avatar.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/widgets/post_timestamp.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../learning/learning_models.dart';
 import '../../learning/learning_providers.dart';
@@ -627,14 +628,30 @@ class _PostCard extends ConsumerWidget {
                           isDemo: post.authorIsDemo,
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          post.authorFollowersCount > 0
-                              ? '${post.authorFollowersCount} followers'
-                              : avatar.name,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.grey.shade600,
-                            fontSize: 11,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                post.authorFollowersCount > 0
+                                    ? '${post.authorFollowersCount} followers'
+                                    : avatar.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              ' · ',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.grey.shade600,
+                                fontSize: 11,
+                              ),
+                            ),
+                            PostTimestamp(createdAt: post.createdAt),
+                          ],
                         ),
                       ],
                     ),
