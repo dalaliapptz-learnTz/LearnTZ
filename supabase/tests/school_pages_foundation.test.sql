@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(41);
 
 select has_table('public','school_verification_applications','private verification applications exist');
 select has_table('public','school_pages','public institutional page records exist');
@@ -39,6 +39,9 @@ select ok((select prosecdef and coalesce(proconfig,array[]::text[]) @> array['se
 select matches(pg_get_functiondef('public.review_school_verification_application(uuid,text,text,uuid,uuid)'::regprocedure),'v_actor=v_app\.applicant_user_id','applicant cannot review their own application');
 select matches(pg_get_functiondef('public.review_school_verification_application(uuid,text,text,uuid,uuid)'::regprocedure),'can_admin_education_country\(v_app\.country_code\)','review is scoped to an authorized country administrator');
 select matches(pg_get_functiondef('public.search_school_pages(text,text,text,text,text,uuid,text,integer,integer)'::regprocedure),'p\.status=''active''','directory excludes pending and suspended pages');
+select has_column('public','school_pages','is_verified','school_pages has is_verified column');
+select matches(pg_get_functiondef('public.submit_school_verification_application(uuid)'::regprocedure),'insert into public\.school_pages','submit_school_verification_application creates a live school_pages row on submit');
+select matches(pg_get_functiondef('public.review_school_verification_application(uuid,text,text,uuid,uuid)'::regprocedure),'is_verified\s*=\s*true','review_school_verification_application marks school_pages verified on approval');
 
 select * from finish();
 rollback;

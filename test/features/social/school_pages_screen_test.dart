@@ -40,6 +40,7 @@ class _SchoolRepository extends SocialRepository {
         'display_name': 'Mlimani Primary School',
         'country_name': 'Tanzania',
         'district': 'Ilala',
+        'is_verified': true,
       },
     ];
   }
@@ -54,6 +55,7 @@ class _SchoolRepository extends SocialRepository {
     'district': 'Ilala',
     'description': 'A public school profile.',
     'education_levels': ['Primary'],
+    'is_verified': schoolPageId == 'page-1',
     'followers_count': following ? 1 : 0,
     'viewer_is_following': following,
   };
@@ -155,6 +157,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('A public school profile.'), findsOneWidget);
     expect(find.text('Academics'), findsOneWidget);
+    expect(find.text('Verified Official School'), findsOneWidget);
+    expect(find.byIcon(Icons.verified), findsOneWidget);
+  });
+
+  testWidgets('unverified live School Page shows pending verification badge', (
+    tester,
+  ) async {
+    final repository = _SchoolRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SchoolPublicPageScreen(schoolPageId: 'page-pending'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Live · Pending Verification'), findsOneWidget);
+    expect(find.byIcon(Icons.verified), findsNothing);
   });
 
   testWidgets('school application form saves an initial draft', (tester) async {

@@ -137,6 +137,11 @@ class _SuperAdminControlCentreScreenState
             label: 'Teacher Verification',
             icon: Icons.verified_outlined,
           ),
+          AdminNavItem(
+            route: 'school-verification',
+            label: 'School Verification',
+            icon: Icons.account_balance_outlined,
+          ),
         ],
       ),
       const AdminNavGroup(
@@ -225,6 +230,10 @@ class _SuperAdminControlCentreScreenState
     }
     if (route == 'teacher-access') {
       context.push(AppRoutes.adminTeacherAccess);
+      return;
+    }
+    if (route == 'school-verification') {
+      context.push(AppRoutes.adminSchoolVerification);
       return;
     }
 

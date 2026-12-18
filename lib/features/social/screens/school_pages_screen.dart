@@ -188,6 +188,7 @@ class _SchoolPageDirectoryScreenState
                               .whereType<String>()
                               .where((part) => part.isNotEmpty)
                               .join(', ');
+                      final isVerified = page['is_verified'] == true;
                       return Card(
                         child: ListTile(
                           leading: const CircleAvatar(
@@ -195,10 +196,21 @@ class _SchoolPageDirectoryScreenState
                           ),
                           title: Text(page['display_name']?.toString() ?? ''),
                           subtitle: Text(location),
-                          trailing: const Icon(
-                            Icons.verified,
-                            color: Color(0xff0f4c81),
-                          ),
+                          trailing: isVerified
+                              ? const Tooltip(
+                                  message: 'Verified school',
+                                  child: Icon(
+                                    Icons.verified,
+                                    color: Color(0xff0f4c81),
+                                  ),
+                                )
+                              : const Chip(
+                                  label: Text(
+                                    'Pending verification',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
                           onTap: () => context.push('/schools/${page['id']}'),
                         ),
                       );
@@ -260,11 +272,64 @@ class _SchoolPublicPageScreenState
                 child: const Icon(Icons.account_balance, size: 42),
               ),
               const SizedBox(height: 12),
-              Text(
-                school['display_name']?.toString() ?? '',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      school['display_name']?.toString() ?? '',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  if (school['is_verified'] == true) ...[
+                    const SizedBox(width: 8),
+                    const Tooltip(
+                      message: 'Verified school',
+                      child: Icon(
+                        Icons.verified,
+                        color: Color(0xff0f4c81),
+                        size: 24,
+                      ),
+                    ),
+                  ],
+                ],
               ),
+              const SizedBox(height: 6),
+              Center(
+                child: Chip(
+                  avatar: Icon(
+                    school['is_verified'] == true
+                        ? Icons.verified_outlined
+                        : Icons.hourglass_top_rounded,
+                    size: 16,
+                    color: school['is_verified'] == true
+                        ? const Color(0xff0f4c81)
+                        : const Color(0xffb45309),
+                  ),
+                  label: Text(
+                    school['is_verified'] == true
+                        ? 'Verified Official School'
+                        : 'Live · Pending Verification',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: school['is_verified'] == true
+                          ? const Color(0xff0f4c81)
+                          : const Color(0xffb45309),
+                    ),
+                  ),
+                  backgroundColor: school['is_verified'] == true
+                      ? const Color(0xffeff6ff)
+                      : const Color(0xfffffbeb),
+                  side: BorderSide(
+                    color: school['is_verified'] == true
+                        ? const Color(0xffbfdbfe)
+                        : const Color(0xfffde68a),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 [
                       school['locality'],

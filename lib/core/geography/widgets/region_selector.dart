@@ -129,7 +129,7 @@ class AdministrativeLevelSelector extends StatelessWidget {
               : null,
           borderRadius: BorderRadius.circular(10),
           child: InputDecorator(
-            isEmpty: displayValue.isEmpty,
+            isEmpty: false,
             decoration: InputDecoration(
               labelText: requiredField ? '$label *' : label,
               errorText: state.errorText,

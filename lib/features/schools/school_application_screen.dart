@@ -146,11 +146,9 @@ class _SchoolApplicationFormScreenState
     'officialPhone',
     'website',
     'educationLevels',
-    'grades',
     'languages',
     'applicantName',
     'designation',
-    'relationship',
     'contactEmail',
     'contactPhone',
   ];
@@ -344,7 +342,6 @@ class _SchoolApplicationFormScreenState
         publicDetails,
         'education_levels',
       );
-      _fields['grades']!.text = listVal(publicDetails, 'grades');
       _fields['languages']!.text = listVal(
         publicDetails,
         'instruction_languages',
@@ -362,10 +359,6 @@ class _SchoolApplicationFormScreenState
     if (applicantDetails.isNotEmpty) {
       _fields['applicantName']!.text = stringVal(applicantDetails, 'full_name');
       _fields['designation']!.text = stringVal(applicantDetails, 'designation');
-      _fields['relationship']!.text = stringVal(
-        applicantDetails,
-        'relationship',
-      );
       _fields['contactEmail']!.text = stringVal(
         applicantDetails,
         'contact_email',
@@ -409,14 +402,12 @@ class _SchoolApplicationFormScreenState
     'school_category': _schoolCategory ?? 'other',
     'ownership_category': _ownershipCategory ?? 'other',
     'education_levels': _list('educationLevels'),
-    'grades': _list('grades'),
     'instruction_languages': _list('languages'),
   };
 
   Map<String, dynamic> get _applicantDetails => {
     'full_name': _text('applicantName'),
     'designation': _text('designation'),
-    'relationship': _text('relationship'),
     'contact_email': _text('contactEmail'),
     'contact_phone': _text('contactPhone'),
     'authority_confirmed': _authorityConfirmed,
@@ -576,6 +567,16 @@ class _SchoolApplicationFormScreenState
     ).showSnackBar(SnackBar(content: Text(error.toString())));
   }
 
+  Widget _sectionHeader(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+
   Widget _field(
     String key,
     String label, {
@@ -584,7 +585,7 @@ class _SchoolApplicationFormScreenState
     int lines = 1,
     ValueChanged<String>? onChanged,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: _fields[key],
       maxLines: lines,
@@ -631,7 +632,7 @@ class _SchoolApplicationFormScreenState
           ? value
           : null;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.only(bottom: 12),
         child: DropdownButtonFormField<String>(
           key: ValueKey<String?>('$label:$effectiveValue'),
           initialValue: effectiveValue,
@@ -669,11 +670,11 @@ class _SchoolApplicationFormScreenState
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           children: [
             if (_applicationId != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 16),
                 child: Card(
                   child: ListTile(
                     leading: const Icon(Icons.info_outline),
@@ -685,10 +686,7 @@ class _SchoolApplicationFormScreenState
                   ),
                 ),
               ),
-            Text(
-              l10n.schoolPagesInstitutionalDetails,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            _sectionHeader(l10n.schoolPagesInstitutionalDetails),
             _field(
               'officialName',
               l10n.schoolPagesOfficialName,
@@ -718,10 +716,8 @@ class _SchoolApplicationFormScreenState
             _field('description', l10n.schoolPagesDescription, lines: 3),
             _field('motto', l10n.schoolPagesMotto),
             _field('establishedYear', l10n.schoolPagesEstablishedYear),
-            Text(
-              l10n.schoolPagesLocationDetails,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            const Divider(height: 32),
+            _sectionHeader(l10n.schoolPagesLocationDetails),
             if (_isEditable) ...[
               const SizedBox(height: 8),
               GeographySelector(
@@ -758,15 +754,15 @@ class _SchoolApplicationFormScreenState
                   }
                 },
               ),
+              const SizedBox(height: 10),
+            ] else ...[
+              _field('region', l10n.schoolPagesRegion),
+              _field('district', l10n.schoolPagesDistrict),
+              _field('locality', l10n.schoolPagesLocality),
             ],
-            _field('region', l10n.schoolPagesRegion),
-            _field('district', l10n.schoolPagesDistrict),
-            _field('locality', l10n.schoolPagesLocality),
             _field('address', l10n.schoolPagesAddress),
-            Text(
-              l10n.schoolPagesAcademicDetails,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            const Divider(height: 32),
+            _sectionHeader(l10n.schoolPagesAcademicDetails),
             _classificationDropdown(
               options: _categories,
               label: l10n.schoolPagesCategory,
@@ -780,30 +776,20 @@ class _SchoolApplicationFormScreenState
               onChanged: (value) => setState(() => _ownershipCategory = value),
             ),
             _field('educationLevels', l10n.schoolPagesEducationLevels),
-            _field('grades', l10n.schoolPagesGrades),
             _field('languages', l10n.schoolPagesLanguages),
-            Text(
-              l10n.schoolPagesContactDetails,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            const Divider(height: 32),
+            _sectionHeader(l10n.schoolPagesContactDetails),
             _field('officialEmail', l10n.schoolPagesOfficialEmail),
             _field('officialPhone', l10n.schoolPagesOfficialPhone),
             _field('website', l10n.schoolPagesWebsite),
-            Text(
-              l10n.schoolPagesApplicantDetails,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            const Divider(height: 32),
+            _sectionHeader(l10n.schoolPagesApplicantDetails),
             _field(
               'applicantName',
               l10n.schoolPagesApplicantName,
               required: true,
             ),
             _field('designation', l10n.schoolPagesDesignation, required: true),
-            _field(
-              'relationship',
-              l10n.schoolPagesRelationship,
-              required: true,
-            ),
             _field(
               'contactEmail',
               l10n.schoolPagesApplicantEmail,
@@ -814,6 +800,7 @@ class _SchoolApplicationFormScreenState
               l10n.schoolPagesApplicantPhone,
               required: true,
             ),
+            const SizedBox(height: 4),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _authorityConfirmed,
@@ -823,6 +810,7 @@ class _SchoolApplicationFormScreenState
                   : null,
               title: Text(l10n.schoolPagesAuthorityConfirmation),
             ),
+            const SizedBox(height: 8),
             if (_isEditable)
               OutlinedButton.icon(
                 onPressed: _busy ? null : _pickEvidence,
