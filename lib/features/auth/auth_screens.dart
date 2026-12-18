@@ -568,7 +568,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           onTap: () => setState(() => _selectedRole = role),
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
             decoration: BoxDecoration(
               color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -586,37 +586,44 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   children: [
                     Icon(
                       icon,
-                      size: 20,
-                      color: isSelected
-                          ? const Color(0xFF0F4C81)
-                          : const Color(0xFF64748B),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      isSelected
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_outlined,
                       size: 18,
                       color: isSelected
                           ? const Color(0xFF0F4C81)
                           : const Color(0xFF64748B),
                     ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected
+                              ? const Color(0xFF0F4C81)
+                              : const Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      isSelected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_outlined,
+                      size: 16,
+                      color: isSelected
+                          ? const Color(0xFF0F4C81)
+                          : const Color(0xFF94A3B8),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 6),
                 Text(
                   subtitle,
                   style: const TextStyle(
                     fontSize: 12,
+                    height: 1.3,
                     color: Color(0xFF64748B),
                   ),
                 ),

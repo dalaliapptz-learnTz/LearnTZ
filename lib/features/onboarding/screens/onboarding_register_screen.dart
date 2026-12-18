@@ -670,7 +670,7 @@ class _OnboardingRegisterScreenState
         onTap: () => setState(() => _selectedRole = role),
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           decoration: BoxDecoration(
             color: isSelected
                 ? LearnTzColors.primary.withValues(alpha: 0.08)
@@ -690,35 +690,43 @@ class _OnboardingRegisterScreenState
                 children: [
                   Icon(
                     icon,
-                    size: 22,
+                    size: 20,
                     color: isSelected
                         ? LearnTzColors.primary
                         : LearnTzColors.textSecondary,
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? LearnTzColors.primary
+                            : LearnTzColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   Icon(
                     isSelected
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_off_outlined,
-                    size: 20,
+                    size: 18,
                     color: isSelected
                         ? LearnTzColors.primary
                         : LearnTzColors.textSecondary,
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                style: LearnTzTypography.bodyRegular.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: LearnTzColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 6),
               Text(
                 subtitle,
                 style: LearnTzTypography.bodySmall.copyWith(
+                  height: 1.3,
                   color: LearnTzColors.textSecondary,
                 ),
               ),

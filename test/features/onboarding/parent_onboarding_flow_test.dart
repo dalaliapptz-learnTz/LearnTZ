@@ -543,7 +543,11 @@ void main() {
           isDefault: true,
         );
 
-        for (final size in const [Size(1024, 900), Size(360, 800)]) {
+        for (final size in const [
+          Size(1024, 900),
+          Size(500, 900),
+          Size(360, 800),
+        ]) {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
 
