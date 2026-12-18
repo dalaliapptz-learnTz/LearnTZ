@@ -64,6 +64,27 @@ class AuthorLessonLaunchContext {
   }
 }
 
+/// Authoring mode resolved server-side by
+/// `get_lesson_authoring_capabilities`. The backend response is
+/// authoritative: the client never infers permission from profile
+/// completeness, a teacher badge, or country access.
+enum LessonAuthoringMode {
+  staffAuthor('staff_author'),
+  teacherAuthor('teacher_author'),
+  none('none');
+
+  const LessonAuthoringMode(this.dbValue);
+
+  final String dbValue;
+
+  static LessonAuthoringMode fromString(String? value) {
+    return LessonAuthoringMode.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => LessonAuthoringMode.none,
+    );
+  }
+}
+
 @immutable
 class LessonAuthoringCapabilities {
   const LessonAuthoringCapabilities({
@@ -74,6 +95,12 @@ class LessonAuthoringCapabilities {
     this.canPublish = false,
     this.isSuperAdmin = false,
     this.roles = const [],
+    this.isTeacher = false,
+    this.teacherVerified = false,
+    this.teacherVerificationStatus,
+    this.canTeacherAuthor = false,
+    this.authoringMode = LessonAuthoringMode.none,
+    this.teacherAuthoringScopes = const [],
   });
 
   final bool authenticated;
@@ -84,18 +111,76 @@ class LessonAuthoringCapabilities {
   final bool isSuperAdmin;
   final List<String> roles;
 
-  bool get hasAnyAccess => canAuthor || canReview || canApprove || canPublish;
+  /// Backend teacher fields. `canTeacherAuthor` is true only for a
+  /// verified teacher with at least one active in-scope specialisation.
+  final bool isTeacher;
+  final bool teacherVerified;
+  final String? teacherVerificationStatus;
+  final bool canTeacherAuthor;
+  final LessonAuthoringMode authoringMode;
+
+  /// Raw active specialisation scopes returned by the backend
+  /// (`teacher_authoring_scopes`); kept for display/diagnostics only and
+  /// never used to grant permission on the client.
+  final List<Map<String, dynamic>> teacherAuthoringScopes;
+
+  bool get hasAnyAccess =>
+      canAuthor ||
+      canReview ||
+      canApprove ||
+      canPublish ||
+      (isTeacherAuthor && canTeacherAuthor);
+
+  bool get isStaffAuthor => authoringMode == LessonAuthoringMode.staffAuthor;
+
+  bool get isTeacherAuthor =>
+      authoringMode == LessonAuthoringMode.teacherAuthor;
+
+  /// Authoring operations (create/save/submit own draft) permitted for the
+  /// resolved mode. Staff behaviour is preserved exactly (gated on the
+  /// explicit `can_author` flag, as before); teachers additionally require
+  /// the backend-resolved `teacher_author` mode plus `can_teacher_author`.
+  bool get canAuthorContent =>
+      canAuthor || (isTeacherAuthor && canTeacherAuthor);
 
   factory LessonAuthoringCapabilities.fromJson(Map<String, dynamic> json) {
+    final canAuthor = json['can_author'] as bool? ?? false;
+    final canTeacherAuthor = json['can_teacher_author'] as bool? ?? false;
+    final mode = LessonAuthoringMode.fromString(
+      json['authoring_mode'] as String?,
+    );
     return LessonAuthoringCapabilities(
       authenticated: json['authenticated'] as bool? ?? false,
-      canAuthor: json['can_author'] as bool? ?? false,
+      canAuthor: canAuthor,
       canReview: json['can_review'] as bool? ?? false,
       canApprove: json['can_approve'] as bool? ?? false,
       canPublish: json['can_publish'] as bool? ?? false,
       isSuperAdmin: json['is_super_admin'] as bool? ?? false,
       roles: (json['roles'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
+          .toList(),
+      isTeacher: json['is_teacher'] as bool? ?? false,
+      teacherVerified: json['is_verified_teacher'] as bool? ?? false,
+      teacherVerificationStatus:
+          json['teacher_verification_status'] as String?,
+      canTeacherAuthor: canTeacherAuthor,
+      // Fail-closed mode resolution (Increment 2C, D1):
+      //  * An explicit `authoring_mode` from the backend is authoritative.
+      //    `none` stays `none` even if `can_teacher_author` is true.
+      //  * A legacy payload that omits `authoring_mode` entirely may only
+      //    imply STAFF authoring from the explicit `can_author` flag (the
+      //    pre-2A staff contract emitted no mode). Teacher authoring is
+      //    NEVER inferred: it requires the explicit `teacher_author` mode.
+      authoringMode: mode != LessonAuthoringMode.none
+          ? mode
+          : (json['authoring_mode'] == null && canAuthor
+              ? LessonAuthoringMode.staffAuthor
+              : LessonAuthoringMode.none),
+      teacherAuthoringScopes: (json['teacher_authoring_scopes']
+                  as List<dynamic>? ??
+              const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
           .toList(),
     );
   }

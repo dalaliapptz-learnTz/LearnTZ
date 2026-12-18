@@ -52,8 +52,10 @@ class _CurriculumExplorerScreenState
     final currentCountry = _selectedCountryCode ?? defaultCountry;
 
     final catalogAsync = ref.watch(educationCatalogProvider);
-    final authoringCaps =
-        ref.watch(lessonAuthoringCapabilitiesProvider(currentCountry)).asData?.value;
+    final authoringCaps = ref
+        .watch(lessonAuthoringCapabilitiesProvider(currentCountry))
+        .asData
+        ?.value;
     final canAuthorLessons = authoringCaps?.canAuthor ?? false;
 
     return SingleChildScrollView(
@@ -99,19 +101,24 @@ class _CurriculumExplorerScreenState
                             .where((g) => g.id == _selectedGradeId)
                             .firstOrNull;
                         final matchingCurriculum = catalog?.curricula
-                            .where((c) =>
-                                c.countryCode == currentCountry && c.isEnabled)
+                            .where(
+                              (c) =>
+                                  c.countryCode == currentCountry &&
+                                  c.isEnabled,
+                            )
                             .firstOrNull;
                         context.push(
                           AppRoutes.authorNewLesson,
                           extra: AuthorLessonLaunchContext(
                             countryCode: currentCountry,
                             countryName: matchingCountry?.name,
-                            curriculumId: matchingGrade?.curriculumId ??
+                            curriculumId:
+                                matchingGrade?.curriculumId ??
                                 matchingLevel?.curriculumId ??
                                 matchingCurriculum?.id,
                             curriculumName: matchingCurriculum?.name,
-                            educationLevelId: _selectedLevelId ??
+                            educationLevelId:
+                                _selectedLevelId ??
                                 matchingGrade?.educationLevelId,
                             educationLevelName: matchingLevel?.name,
                             gradeId: _selectedGradeId,
@@ -134,7 +141,8 @@ class _CurriculumExplorerScreenState
               // Official Curriculum Authority Showcase (for Tanzania)
               if (currentCountry == 'TZ') ...[
                 _TieCurriculumAuthorityBanner(
-                  onViewDetails: () => _showTieSyllabusCatalogDialog(context, l10n),
+                  onViewDetails: () =>
+                      _showTieSyllabusCatalogDialog(context, l10n),
                 ),
                 const SizedBox(height: 20),
               ],
@@ -147,7 +155,9 @@ class _CurriculumExplorerScreenState
                   ),
                 ),
                 error: (error, stack) {
-                  debugPrint('CurriculumExplorer catalogAsync error: $error\n$stack');
+                  debugPrint(
+                    'CurriculumExplorer catalogAsync error: $error\n$stack',
+                  );
                   return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -160,7 +170,8 @@ class _CurriculumExplorerScreenState
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
-                          onPressed: () => ref.invalidate(educationCatalogProvider),
+                          onPressed: () =>
+                              ref.invalidate(educationCatalogProvider),
                           icon: const Icon(Icons.refresh, size: 16),
                           label: Text(l10n.tryAgainAction),
                         ),
@@ -170,9 +181,12 @@ class _CurriculumExplorerScreenState
                 },
                 data: (catalog) {
                   final systems = catalog.systems
-                      .where((s) => s.countryCode == currentCountry && s.isEnabled)
+                      .where(
+                        (s) => s.countryCode == currentCountry && s.isEnabled,
+                      )
                       .toList();
-                  final selectedSystemId = _selectedSystemId ??
+                  final selectedSystemId =
+                      _selectedSystemId ??
                       (systems.isNotEmpty ? systems.first.id : null);
 
                   final levels = catalog.levels
@@ -231,10 +245,11 @@ class _CurriculumExplorerScreenState
                                     decoration: InputDecoration(
                                       labelText: l10n.countryLabel,
                                       border: const OutlineInputBorder(),
-                                      contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
                                     ),
                                     items: catalog.countries.map((c) {
                                       return DropdownMenuItem(
@@ -376,12 +391,14 @@ class _CurriculumExplorerScreenState
                                               onPressed: _clearSearch,
                                             )
                                           : null,
-                                      hintText: l10n.searchCurriculumPlaceholder,
+                                      hintText:
+                                          l10n.searchCurriculumPlaceholder,
                                       border: const OutlineInputBorder(),
-                                      contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 10,
-                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 10,
+                                          ),
                                     ),
                                     onChanged: (val) {
                                       setState(() {
@@ -410,7 +427,8 @@ class _CurriculumExplorerScreenState
                                 ),
                                 ChoiceChip(
                                   label: Text(l10n.compulsoryFilter),
-                                  selected: _filterClassification == 'compulsory',
+                                  selected:
+                                      _filterClassification == 'compulsory',
                                   onSelected: (selected) {
                                     if (selected) {
                                       setState(() {
@@ -517,9 +535,9 @@ class _TieCurriculumAuthorityBanner extends StatelessWidget {
                       child: Text(
                         l10n.officialCurriculumBadge,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F4C81),
-                            ),
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF0F4C81),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -547,8 +565,8 @@ class _TieCurriculumAuthorityBanner extends StatelessWidget {
                 Text(
                   'Taasisi ya Elimu Tanzania (TIE) Primary Education Curriculum (Standards I–VI). Authoritative 2023 edition with specific competences, period allocations, and assessment criteria.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
@@ -594,7 +612,8 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
     },
     {
       'code': 'TZ-TIE-PRI-KIS',
-      'title': 'Muhtasari wa Somo la Kiswahili Elimu ya Msingi Darasa la III – VI',
+      'title':
+          'Muhtasari wa Somo la Kiswahili Elimu ya Msingi Darasa la III – VI',
       'scope': 'Kiswahili (Standards III–VI)',
       'isbn': '978-9987-09-866-8',
       'pages': '55 pages',
@@ -602,7 +621,8 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
     },
     {
       'code': 'TZ-TIE-PRI-ENG',
-      'title': 'English Language Syllabus for Primary Education Standard III–VI',
+      'title':
+          'English Language Syllabus for Primary Education Standard III–VI',
       'scope': 'English Language (Standards III–VI)',
       'isbn': '978-9987-09-857-6',
       'pages': '51 pages',
@@ -610,7 +630,8 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
     },
     {
       'code': 'TZ-TIE-PRI-MATH',
-      'title': 'Mathematics Syllabus for Primary School Education Standard III-VI',
+      'title':
+          'Mathematics Syllabus for Primary School Education Standard III-VI',
       'scope': 'Mathematics (Standards III–VI)',
       'isbn': '978-9987-09-858-3',
       'pages': '40 pages',
@@ -634,7 +655,8 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
     },
     {
       'code': 'TZ-TIE-PRI-HIS',
-      'title': 'Muhtasari wa Somo la Historia ya Tanzania na Maadili Darasa la III-VI',
+      'title':
+          'Muhtasari wa Somo la Historia ya Tanzania na Maadili Darasa la III-VI',
       'scope': 'History of Tanzania & Ethics (Standards III–VI)',
       'isbn': '978-9987-09-861-3',
       'pages': '56 pages',
@@ -650,7 +672,8 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
     },
     {
       'code': 'TZ-TIE-PRI-CHI',
-      'title': 'Muhtasari wa Somo la Lugha ya Kichina Elimu ya Msingi Darasa la III-VI',
+      'title':
+          'Muhtasari wa Somo la Lugha ya Kichina Elimu ya Msingi Darasa la III-VI',
       'scope': 'Chinese Language (Elective, Standards III–VI)',
       'isbn': '978-9987-23-010-5',
       'pages': '60 pages',
@@ -686,8 +709,8 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
                 'Storage Bucket: curriculum-documents\n'
                 'Integrity: SHA-256 Checksums Verified',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 16),
               const Divider(),
@@ -704,10 +727,9 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
                           .withValues(alpha: 0.3),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .outlineVariant
-                            .withValues(alpha: 0.5),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: 0.5),
                       ),
                     ),
                     child: Column(
@@ -752,18 +774,15 @@ class _TieSyllabusCatalogDialog extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           doc['title']!,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontStyle: FontStyle.italic,
-                              ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontStyle: FontStyle.italic),
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
                             Text(
                               'ISBN: ${doc['isbn']}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(fontWeight: FontWeight.w500),
                             ),
                             const Spacer(),
@@ -845,10 +864,7 @@ class _SubjectTreeList extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AuthInlineMessage(
-                message: l10n.requestFailed,
-                isError: true,
-              ),
+              AuthInlineMessage(message: l10n.requestFailed, isError: true),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => ref.invalidate(curriculumExplorerTreeProvider),
@@ -885,7 +901,8 @@ class _SubjectTreeList extends ConsumerWidget {
           // Search query filter
           if (searchQuery.isNotEmpty) {
             final q = searchQuery.toLowerCase();
-            final matchesSubject = subject.subjectName.toLowerCase().contains(q) ||
+            final matchesSubject =
+                subject.subjectName.toLowerCase().contains(q) ||
                 subject.effectiveDisplayName.toLowerCase().contains(q) ||
                 subject.subjectCode.toLowerCase().contains(q) ||
                 subject.description.toLowerCase().contains(q);
@@ -896,9 +913,11 @@ class _SubjectTreeList extends ConsumerWidget {
               return t.title.toLowerCase().contains(q) ||
                   t.summary.toLowerCase().contains(q) ||
                   (t.competencyCode?.toLowerCase().contains(q) ?? false) ||
-                  t.subtopics.any((st) =>
-                      st.title.toLowerCase().contains(q) ||
-                      st.learningOutcome.toLowerCase().contains(q));
+                  t.subtopics.any(
+                    (st) =>
+                        st.title.toLowerCase().contains(q) ||
+                        st.learningOutcome.toLowerCase().contains(q),
+                  );
             });
 
             return matchesTopic;
@@ -923,9 +942,18 @@ class _SubjectTreeList extends ConsumerWidget {
           );
         }
 
-        final totalTopics = filteredSubjects.fold(0, (sum, s) => sum + s.topics.length);
-        final totalSubtopics = filteredSubjects.fold(0, (sum, s) => sum + s.totalSubtopics);
-        final totalPeriods = filteredSubjects.fold(0, (sum, s) => sum + s.totalPeriods);
+        final totalTopics = filteredSubjects.fold(
+          0,
+          (sum, s) => sum + s.topics.length,
+        );
+        final totalSubtopics = filteredSubjects.fold(
+          0,
+          (sum, s) => sum + s.totalSubtopics,
+        );
+        final totalPeriods = filteredSubjects.fold(
+          0,
+          (sum, s) => sum + s.totalPeriods,
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -936,9 +964,9 @@ class _SubjectTreeList extends ConsumerWidget {
                 'Showing ${filteredSubjects.length} subjects • $totalTopics topics • $totalSubtopics specific competences'
                 '${totalPeriods > 0 ? " • $totalPeriods total periods" : ""}',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             ListView.separated(
@@ -988,9 +1016,9 @@ class _SubjectTreeCard extends StatelessWidget {
             Expanded(
               child: Text(
                 subject.subjectName,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
             // Classification badge
@@ -1036,7 +1064,10 @@ class _SubjectTreeCard extends StatelessWidget {
               ),
               if (subject.totalPeriods > 0)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0F4C81).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(4),
@@ -1064,7 +1095,9 @@ class _SubjectTreeCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.3,
+                  ),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -1085,9 +1118,9 @@ class _SubjectTreeCard extends StatelessWidget {
                     Text(
                       subject.officialName!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontStyle: FontStyle.italic,
-                            fontWeight: FontWeight.w500,
-                          ),
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
@@ -1136,7 +1169,9 @@ class _SubjectTreeCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Card(
                 elevation: 0,
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                   side: BorderSide(
@@ -1177,9 +1212,7 @@ class _SubjectTreeCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               topic.title,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
+                              style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -1191,7 +1224,9 @@ class _SubjectTreeCard extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF15803D).withValues(alpha: 0.12),
+                                color: const Color(
+                                  0xFF15803D,
+                                ).withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -1208,7 +1243,8 @@ class _SubjectTreeCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               l10n.sourcePageLabel(topic.sourcePage!),
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
                                     fontSize: 11,
                                     color: colorScheme.onSurfaceVariant,
                                   ),
@@ -1286,7 +1322,8 @@ class _SubjectTreeCard extends StatelessWidget {
                                 ),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         subtopic.title,
@@ -1310,7 +1347,9 @@ class _SubjectTreeCard extends StatelessWidget {
                                   Padding(
                                     padding: const EdgeInsets.only(left: 6),
                                     child: Text(
-                                      l10n.periodCountLabel(subtopic.periodAllocation!),
+                                      l10n.periodCountLabel(
+                                        subtopic.periodAllocation!,
+                                      ),
                                       style: TextStyle(
                                         fontSize: 10,
                                         color: colorScheme.onSurfaceVariant,
@@ -1333,7 +1372,7 @@ class _SubjectTreeCard extends StatelessWidget {
                             title: Text(lesson.title),
                             subtitle: Text('${lesson.estimatedMinutes} mins'),
                             trailing: FilledButton.tonal(
-                              onPressed: () => context.go(
+                              onPressed: () => context.push(
                                 AppRoutes.lessonReader(lesson.lessonId),
                               ),
                               child: Text(l10n.studyLessonAction),

@@ -447,6 +447,11 @@ class ParentSubjectOverview {
     required this.completedLessons,
     required this.averageQuizScore,
     required this.status,
+    this.masteryPercent = 0,
+    this.totalTopics = 0,
+    this.masteredTopics = 0,
+    this.proficientTopics = 0,
+    this.inProgressTopics = 0,
   });
 
   final String subjectId;
@@ -455,15 +460,92 @@ class ParentSubjectOverview {
   final int completedLessons;
   final int averageQuizScore;
   final String status; // 'excelling', 'needs_practice', 'on_track'
+  final int masteryPercent;
+  final int totalTopics;
+  final int masteredTopics;
+  final int proficientTopics;
+  final int inProgressTopics;
 
   factory ParentSubjectOverview.fromJson(Map<String, dynamic> json) {
     return ParentSubjectOverview(
-      subjectId: json['subject_id'] as String,
-      subjectName: json['subject_name'] as String,
+      subjectId: json['subject_id'] as String? ?? '',
+      subjectName: json['subject_name'] as String? ?? '',
       totalLessons: (json['total_lessons'] as num?)?.toInt() ?? 0,
       completedLessons: (json['completed_lessons'] as num?)?.toInt() ?? 0,
       averageQuizScore: (json['average_quiz_score'] as num?)?.toInt() ?? 0,
       status: json['status'] as String? ?? 'on_track',
+      masteryPercent: (json['mastery_percent'] as num?)?.toInt() ?? 0,
+      totalTopics: (json['total_topics'] as num?)?.toInt() ?? 0,
+      masteredTopics: (json['mastered_topics'] as num?)?.toInt() ?? 0,
+      proficientTopics: (json['proficient_topics'] as num?)?.toInt() ?? 0,
+      inProgressTopics: (json['in_progress_topics'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class ParentRecentActivityItem {
+  const ParentRecentActivityItem({
+    required this.lessonId,
+    required this.lessonTitle,
+    required this.subjectName,
+    required this.status,
+    this.readingProgressPercent = 0,
+    this.bestQuizScorePercent,
+    this.activityAt,
+  });
+
+  final String lessonId;
+  final String lessonTitle;
+  final String subjectName;
+  final String status;
+  final int readingProgressPercent;
+  final int? bestQuizScorePercent;
+  final DateTime? activityAt;
+
+  factory ParentRecentActivityItem.fromJson(Map<String, dynamic> json) {
+    return ParentRecentActivityItem(
+      lessonId: json['lesson_id'] as String? ?? '',
+      lessonTitle: json['lesson_title'] as String? ?? '',
+      subjectName: json['subject_name'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      readingProgressPercent:
+          (json['reading_progress_percent'] as num?)?.toInt() ?? 0,
+      bestQuizScorePercent: (json['best_quiz_score_percent'] as num?)?.toInt(),
+      activityAt: json['activity_at'] == null
+          ? null
+          : DateTime.tryParse(json['activity_at'] as String),
+    );
+  }
+}
+
+class ParentImprovementArea {
+  const ParentImprovementArea({
+    required this.topicId,
+    required this.topicTitle,
+    required this.subjectId,
+    required this.subjectName,
+    this.accuracyRate = 0,
+    this.masteryStatus = 'not_started',
+    this.quizzesAttempted = 0,
+  });
+
+  final String topicId;
+  final String topicTitle;
+  final String subjectId;
+  final String subjectName;
+  final double accuracyRate;
+  final String masteryStatus;
+  final int quizzesAttempted;
+
+  factory ParentImprovementArea.fromJson(Map<String, dynamic> json) {
+    return ParentImprovementArea(
+      topicId: json['topic_id'] as String? ?? '',
+      topicTitle: json['topic_title'] as String? ?? '',
+      subjectId: json['subject_id'] as String? ?? '',
+      subjectName: json['subject_name'] as String? ?? '',
+      accuracyRate: (json['accuracy_rate'] as num?)?.toDouble() ?? 0,
+      masteryStatus: json['mastery_status'] as String? ?? 'not_started',
+      quizzesAttempted: (json['quizzes_attempted'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -543,6 +625,14 @@ class ParentLearnerOverview {
     this.currencyCode,
     this.xp,
     this.badgeCount,
+    this.readinessIndex,
+    this.overallAccuracyRate,
+    this.totalTopics,
+    this.masteredTopics,
+    this.proficientTopics,
+    this.inProgressTopics,
+    this.recentActivity = const [],
+    this.improvementAreas = const [],
   });
 
   final String learnerId;
@@ -582,6 +672,14 @@ class ParentLearnerOverview {
   final String? currencyCode;
   final int? xp;
   final int? badgeCount;
+  final int? readinessIndex;
+  final double? overallAccuracyRate;
+  final int? totalTopics;
+  final int? masteredTopics;
+  final int? proficientTopics;
+  final int? inProgressTopics;
+  final List<ParentRecentActivityItem> recentActivity;
+  final List<ParentImprovementArea> improvementAreas;
 
   /// Progress ratio used by the cross-country learner switcher.
   double get progressRatio =>
@@ -607,7 +705,7 @@ class ParentLearnerOverview {
       averageQuizScorePercent:
           (json['average_quiz_score_percent'] as num?)?.toInt() ?? 0,
       masteryPercent: (json['mastery_percent'] as num?)?.toInt() ?? 0,
-      streakDays: (json['streak_days'] as num?)?.toInt() ?? 1,
+      streakDays: (json['streak_days'] as num?)?.toInt() ?? 0,
       lastAccessedAt: json['last_accessed_at'] == null
           ? null
           : DateTime.parse(json['last_accessed_at'] as String),
@@ -635,6 +733,29 @@ class ParentLearnerOverview {
       currencyCode: json['currency_code'] as String?,
       xp: (json['xp'] as num?)?.toInt(),
       badgeCount: (json['badge_count'] as num?)?.toInt(),
+      readinessIndex: (json['readiness_index'] as num?)?.toInt(),
+      overallAccuracyRate: (json['overall_accuracy_rate'] as num?)?.toDouble(),
+      totalTopics: (json['total_topics'] as num?)?.toInt(),
+      masteredTopics: (json['mastered_topics'] as num?)?.toInt(),
+      proficientTopics: (json['proficient_topics'] as num?)?.toInt(),
+      inProgressTopics: (json['in_progress_topics'] as num?)?.toInt(),
+      recentActivity: ((json['recent_activity'] as List<dynamic>?) ?? const [])
+          .whereType<Map>()
+          .map(
+            (m) => ParentRecentActivityItem.fromJson(
+              Map<String, dynamic>.from(m),
+            ),
+          )
+          .toList(growable: false),
+      improvementAreas:
+          ((json['improvement_areas'] as List<dynamic>?) ?? const [])
+              .whereType<Map>()
+              .map(
+                (m) => ParentImprovementArea.fromJson(
+                  Map<String, dynamic>.from(m),
+                ),
+              )
+              .toList(growable: false),
     );
   }
 }
@@ -676,6 +797,17 @@ class LearnerDashboardData {
     required this.dailyTargetMinutes,
     this.academicCalendarName,
     this.activeTermName,
+    this.xp,
+    this.badgeCount,
+    this.avatarPreset,
+    this.learnerCode,
+    this.systemCode,
+    this.curriculumCode,
+    this.levelCode,
+    this.gradeCode,
+    this.productName,
+    this.currencyCode,
+    this.subjectsOverview = const [],
   });
 
   final String learnerId;
@@ -696,6 +828,17 @@ class LearnerDashboardData {
   final int dailyTargetMinutes;
   final String? academicCalendarName;
   final String? activeTermName;
+  final int? xp;
+  final int? badgeCount;
+  final String? avatarPreset;
+  final String? learnerCode;
+  final String? systemCode;
+  final String? curriculumCode;
+  final String? levelCode;
+  final String? gradeCode;
+  final String? productName;
+  final String? currencyCode;
+  final List<ParentSubjectOverview> subjectsOverview;
 
   factory LearnerDashboardData.fromJson(Map<String, dynamic> json) {
     final rawCal = json['academic_calendar'] as Map<String, dynamic>?;
@@ -710,32 +853,62 @@ class LearnerDashboardData {
       termName = currentTerm?['name'] as String?;
     }
 
+    final rawSummary =
+        json['summary'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final rawSubjects =
+        json['subjects_overview'] as List<dynamic>? ?? const [];
     return LearnerDashboardData(
-      learnerId: json['learner_id'] as String,
-      firstName: json['first_name'] as String,
-      lastName: json['last_name'] as String,
-      fullName: json['full_name'] as String,
-      countryCode: json['country_code'] as String,
-      status: json['status'] as String,
-      gradeName: json['grade_name'] as String? ?? 'Grade',
-      systemName: json['system_name'] as String? ?? 'National System',
-      curriculumName: json['curriculum_name'] as String? ?? 'Curriculum',
+      learnerId: json['learner_id'] as String? ?? '',
+      firstName: json['first_name'] as String? ?? '',
+      lastName: json['last_name'] as String? ?? '',
+      fullName:
+          json['full_name'] as String? ??
+          '${json['first_name'] ?? ''} ${json['last_name'] ?? ''}'.trim(),
+      countryCode: json['country_code'] as String? ?? '',
+      status: json['status'] as String? ?? 'active',
+      gradeName:
+          (json['grade_name'] ?? json['grade_code']) as String? ?? 'Grade',
+      systemName:
+          (json['system_name'] ?? json['system_code']) as String? ??
+          'National System',
+      curriculumName:
+          (json['curriculum_name'] ?? json['curriculum_code']) as String? ??
+          'Curriculum',
       schoolName: json['school_name'] as String? ?? 'Independent Learner',
-      summary: LearnerLearningSummary.fromJson(
-        json['summary'] as Map<String, dynamic>,
-      ),
+      summary: LearnerLearningSummary.fromJson({
+        'learner_id': rawSummary['learner_id'] ?? json['learner_id'] ?? '',
+        ...rawSummary,
+      }),
       resumeLesson: json['resume_lesson'] == null
           ? null
           : LearnerLastAccessedLesson.fromJson(
-              json['resume_lesson'] as Map<String, dynamic>,
+              Map<String, dynamic>.from(json['resume_lesson'] as Map),
             ),
-      streakDays: (json['streak_days'] as num?)?.toInt() ?? 1,
+      streakDays: (json['streak_days'] as num?)?.toInt() ?? 0,
       dailyTargetLessons: (json['daily_target_lessons'] as num?)?.toInt() ?? 1,
       todayCompletedLessons:
           (json['today_completed_lessons'] as num?)?.toInt() ?? 0,
       dailyTargetMinutes: (json['daily_target_minutes'] as num?)?.toInt() ?? 20,
       academicCalendarName: rawCal?['name'] as String?,
       activeTermName: termName,
+      xp: (json['xp'] as num?)?.toInt(),
+      badgeCount: (json['badge_count'] as num?)?.toInt(),
+      avatarPreset: json['avatar_preset'] as String?,
+      learnerCode: json['learner_code'] as String?,
+      systemCode: json['system_code'] as String?,
+      curriculumCode: json['curriculum_code'] as String?,
+      levelCode: json['level_code'] as String?,
+      gradeCode: json['grade_code'] as String?,
+      productName: json['product_name'] as String?,
+      currencyCode: json['currency_code'] as String?,
+      subjectsOverview: rawSubjects
+          .whereType<Map>()
+          .map(
+            (m) => ParentSubjectOverview.fromJson(
+              Map<String, dynamic>.from(m),
+            ),
+          )
+          .toList(growable: false),
     );
   }
 }

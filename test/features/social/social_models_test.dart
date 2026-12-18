@@ -2,6 +2,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:learntz/features/social/social_models.dart';
 
 void main() {
+  test('SocialPost preserves explicit parent public/private visibility', () {
+    final post = SocialPost.fromJson({
+      'id': 'parent-post',
+      'author_parent_user_id': 'parent-user',
+      'author_display_name': 'Parent',
+      'author_avatar_preset': 'owl_scholar',
+      'author_kind': 'parent',
+      'visibility': 'private',
+      'post_type': 'discovery',
+      'title': 'Question',
+      'content': 'How do you support reading?',
+      'created_at': '2026-12-16T10:00:00Z',
+    });
+    expect(post.authorKind, 'parent');
+    expect(post.authorParentUserId, 'parent-user');
+    expect(post.visibility, 'private');
+    expect(post.toJson()['visibility'], 'private');
+  });
+
   group('AvatarPreset tests', () {
     test('kAvatarPresets contains 8 unique child-safe animal personas', () {
       expect(kAvatarPresets.length, 8);
@@ -301,6 +320,94 @@ void main() {
       expect(notif.id, 'notif-1');
       expect(notif.notificationType, 'reaction_received');
       expect(notif.isRead, isFalse);
+    });
+  });
+
+  group('Phase 4 model tests', () {
+    test('notification preferences default safety ON, social OFF', () {
+      final prefs = SocialNotificationPreferences.fromJson({
+        'learner_id': 'l-1',
+      });
+      expect(prefs.reactionReceived, isFalse);
+      expect(prefs.commentReceived, isFalse);
+      expect(prefs.moderationAlert, isTrue);
+      expect(prefs.communityGovernanceAlert, isTrue);
+      expect(
+        SocialNotificationPreferences.defaults('l-2').badgeAwarded,
+        isFalse,
+      );
+    });
+
+    test('challenge attempts-used gates scored attempts', () {
+      final chal = AcademicChallenge.fromJson({
+        'id': 'c1',
+        'title': 'T',
+        'description': 'D',
+        'challenge_type': 'daily_quiz',
+        'max_attempts': 1,
+        'attempts_used': 1,
+        'starts_at': DateTime.now().toIso8601String(),
+        'ends_at': DateTime.now().toIso8601String(),
+      });
+      expect(chal.canAttemptScored, isFalse);
+      expect(chal.toJson()['max_attempts'], 1);
+    });
+
+    test('leaderboard is_self and verified_score parse', () {
+      final entry = LeaderboardEntry.fromJson({
+        'rank': 2,
+        'learner_id': null,
+        'display_name': 'Anon Scholar',
+        'avatar_preset': 'owl_scholar',
+        'points': 90,
+        'badges_count': 1,
+        'country_code': 'TZ',
+        'is_self': false,
+        'verified_score': 75,
+        'school_name': null,
+      });
+      expect(entry.isSelf, isFalse);
+      expect(entry.verifiedScore, 75);
+      expect(entry.learnerId, '');
+    });
+
+    test('shared resource payload parses on SocialPost', () {
+      final post = SocialPost.fromJson({
+        'id': 'p1',
+        'author_learner_id': 'l1',
+        'author_display_name': 'A',
+        'author_avatar_preset': 'owl_scholar',
+        'post_type': 'resource_share',
+        'title': 'Read this',
+        'content': 'Great lesson',
+        'created_at': DateTime.now().toIso8601String(),
+        'resource_lesson': {
+          'lesson_id': 'lesson-9',
+          'title': 'Fractions',
+          'subject_name': 'Mathematics',
+          'route': '/learn/lessons/lesson-9',
+        },
+      });
+      expect(post.resourceLesson?.lessonId, 'lesson-9');
+      expect(post.resourceLesson?.title, 'Fractions');
+      expect(
+        (post.toJson()['resource_lesson'] as Map)['lesson_id'],
+        'lesson-9',
+      );
+    });
+
+    test('my membership request parses status fields', () {
+      final req = MyMembershipRequest.fromJson({
+        'id': 'mr1',
+        'community_id': 'c1',
+        'community_name': 'Math Club',
+        'community_tier': 'subject',
+        'status': 'approved',
+        'requested_at': DateTime.now().toIso8601String(),
+        'reviewed_at': null,
+      });
+      expect(req.status, 'approved');
+      expect(req.reviewedAt, isNull);
     });
   });
 }

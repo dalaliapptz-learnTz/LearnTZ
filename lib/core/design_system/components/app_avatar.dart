@@ -15,6 +15,7 @@ class AppAvatar extends StatelessWidget {
     this.backgroundColor,
     this.foregroundColor,
     this.isOnline,
+    this.semanticLabel,
   });
 
   final String? imageUrl;
@@ -24,6 +25,11 @@ class AppAvatar extends StatelessWidget {
   final Color? backgroundColor;
   final Color? foregroundColor;
   final bool? isOnline;
+
+  /// Accessibility label for the avatar (e.g. the person's full name).
+  /// When set, the avatar is announced as a single labelled image;
+  /// initials/preset icon are excluded from semantics (3C.5).
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -74,9 +80,10 @@ class AppAvatar extends StatelessWidget {
       child: Center(child: inner),
     );
 
+    Widget result;
     if (isOnline != null) {
       final dotSize = dimension * 0.28;
-      return Stack(
+      result = Stack(
         clipBehavior: Clip.none,
         children: [
           avatarCircle,
@@ -95,9 +102,21 @@ class AppAvatar extends StatelessWidget {
           ),
         ],
       );
+    } else {
+      result = avatarCircle;
     }
 
-    return avatarCircle;
+    if (semanticLabel != null && semanticLabel!.isNotEmpty) {
+      return MergeSemantics(
+        child: Semantics(
+          image: true,
+          label: semanticLabel!,
+          excludeSemantics: true,
+          child: result,
+        ),
+      );
+    }
+    return result;
   }
 
   Widget _buildFallback(double dimension, Color color) {

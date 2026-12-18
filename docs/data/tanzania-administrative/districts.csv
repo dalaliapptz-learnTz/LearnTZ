@@ -1,0 +1,171 @@
+id,name_local,name_en,slug,lat,lon,parent_id,parent_name_local,parent_name_en,level_code,country_code,source_id,source_record_id,valid_from,valid_to,is_active
+TZ0101,Kondoa,Kondoa,kondoa,-4.78,35.887,TZ01,Dodoma,Dodoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0101,2026-12-18,,True
+TZ0102,Mpwapwa,Mpwapwa,mpwapwa,-6.763,36.262,TZ01,Dodoma,Dodoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0102,2026-12-18,,True
+TZ0103,Kongwa,Kongwa,kongwa,-5.974,36.607,TZ01,Dodoma,Dodoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0103,2026-12-18,,True
+TZ0104,Chamwino,Chamwino,chamwino,-6.232,35.678,TZ01,Dodoma,Dodoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0104,2026-12-18,,True
+TZ0105,Dodoma Urban,Dodoma Urban,dodoma-urban,-6.146,35.807,TZ01,Dodoma,Dodoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0105,2026-12-18,,True
+TZ0106,Bahi,Bahi,bahi,-6.167,35.567,TZ01,Dodoma,Dodoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0106,2026-12-18,,True
+TZ0107,Chemba,Chemba,chemba,-5.27,35.695,TZ01,Dodoma,Dodoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0107,2026-12-18,,True
+TZ0201,Monduli,Monduli,monduli,-3.452,36.235,TZ02,Arusha,Arusha,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0201,2026-12-18,,True
+TZ0202,Meru,Meru,meru,-3.323,36.906,TZ02,Arusha,Arusha,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0202,2026-12-18,,True
+TZ0203,Arusha Urban,Arusha Urban,arusha-urban,-3.448,36.675,TZ02,Arusha,Arusha,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0203,2026-12-18,,True
+TZ0204,Karatu,Karatu,karatu,-3.487,35.362,TZ02,Arusha,Arusha,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0204,2026-12-18,,True
+TZ0205,Ngorongoro,Ngorongoro,ngorongoro,-2.654,35.505,TZ02,Arusha,Arusha,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0205,2026-12-18,,True
+TZ0206,Arusha,Arusha,arusha,-3.359,36.679,TZ02,Arusha,Arusha,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0206,2026-12-18,,True
+TZ0207,Longido,Longido,longido,-2.642,36.658,TZ02,Arusha,Arusha,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0207,2026-12-18,,True
+TZ0301,Rombo,Rombo,rombo,-3.126,37.48,TZ03,Kilimanjaro,Kilimanjaro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0301,2026-12-18,,True
+TZ0302,Mwanga,Mwanga,mwanga,-3.684,37.681,TZ03,Kilimanjaro,Kilimanjaro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0302,2026-12-18,,True
+TZ0303,Same,Same,same,-4.203,37.932,TZ03,Kilimanjaro,Kilimanjaro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0303,2026-12-18,,True
+TZ0304,Moshi,Moshi,moshi,-3.37,37.432,TZ03,Kilimanjaro,Kilimanjaro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0304,2026-12-18,,True
+TZ0305,Hai,Hai,hai,-3.24,37.187,TZ03,Kilimanjaro,Kilimanjaro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0305,2026-12-18,,True
+TZ0306,Moshi Urban,Moshi Urban,moshi-urban,-3.346,37.343,TZ03,Kilimanjaro,Kilimanjaro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0306,2026-12-18,,True
+TZ0307,Siha,Siha,siha,-3.108,37.077,TZ03,Kilimanjaro,Kilimanjaro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0307,2026-12-18,,True
+TZ0401,Lushoto,Lushoto,lushoto,-4.546,38.438,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0401,2026-12-18,,True
+TZ0402,Korogwe,Korogwe,korogwe,-4.931,38.335,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0402,2026-12-18,,True
+TZ0403,Muheza,Muheza,muheza,-5.179,38.824,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0403,2026-12-18,,True
+TZ0404,Tanga Urban,Tanga Urban,tanga-urban,-5.126,39.017,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0404,2026-12-18,,True
+TZ0405,Pangani,Pangani,pangani,-5.615,38.843,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0405,2026-12-18,,True
+TZ0406,Handeni,Handeni,handeni,-5.494,38.213,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0406,2026-12-18,,True
+TZ0407,Kilindi,Kilindi,kilindi,-5.503,37.498,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0407,2026-12-18,,True
+TZ0408,Mkinga,Mkinga,mkinga,-4.697,38.941,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0408,2026-12-18,,True
+TZ0409,Korogwe Township Authority,Korogwe Township Authority,korogwe-township-authority,-5.145,38.476,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0409,2026-12-18,,True
+TZ0410,Handeni Mji,Handeni Mji,handeni-mji,-5.441,37.924,TZ04,Tanga,Tanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0410,2026-12-18,,True
+TZ0501,Kilosa,Kilosa,kilosa,-6.957,36.988,TZ05,Morogoro,Morogoro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0501,2026-12-18,,True
+TZ0502,Morogoro,Morogoro,morogoro,-7.052,37.826,TZ05,Morogoro,Morogoro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0502,2026-12-18,,True
+TZ0503,Kilombero,Kilombero,kilombero,-8.562,36.562,TZ05,Morogoro,Morogoro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0503,2026-12-18,,True
+TZ0504,Ulanga,Ulanga,ulanga,-9.043,36.555,TZ05,Morogoro,Morogoro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0504,2026-12-18,,True
+TZ0505,Morogoro Urban,Morogoro Urban,morogoro-urban,-6.786,37.667,TZ05,Morogoro,Morogoro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0505,2026-12-18,,True
+TZ0506,Mvomero,Mvomero,mvomero,-6.599,37.634,TZ05,Morogoro,Morogoro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0506,2026-12-18,,True
+TZ0507,Gairo,Gairo,gairo,-6.228,37.055,TZ05,Morogoro,Morogoro,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0507,2026-12-18,,True
+TZ0601,Bagamoyo,Bagamoyo,bagamoyo,-6.309,38.46,TZ06,Pwani,Pwani,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0601,2026-12-18,,True
+TZ0602,Kibaha,Kibaha,kibaha,-6.806,38.61,TZ06,Pwani,Pwani,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0602,2026-12-18,,True
+TZ0603,Kisarawe,Kisarawe,kisarawe,-7.182,38.692,TZ06,Pwani,Pwani,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0603,2026-12-18,,True
+TZ0604,Mkuranga,Mkuranga,mkuranga,-7.246,39.136,TZ06,Pwani,Pwani,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0604,2026-12-18,,True
+TZ0605,Rufiji,Rufiji,rufiji,-7.991,38.62,TZ06,Pwani,Pwani,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0605,2026-12-18,,True
+TZ0606,Mafia,Mafia,mafia,-7.86,39.706,TZ06,Pwani,Pwani,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0606,2026-12-18,,True
+TZ0607,Kibaha Urban,Kibaha Urban,kibaha-urban,-6.691,38.913,TZ06,Pwani,Pwani,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0607,2026-12-18,,True
+TZ0701,Kinondoni,Kinondoni,kinondoni,-6.719,39.148,TZ07,Dar-es-salaam,Dar-es-salaam,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0701,2026-12-18,,True
+TZ0702,Ilala,Ilala,ilala,-6.941,39.161,TZ07,Dar-es-salaam,Dar-es-salaam,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0702,2026-12-18,,True
+TZ0703,Temeke,Temeke,temeke,-6.996,39.372,TZ07,Dar-es-salaam,Dar-es-salaam,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0703,2026-12-18,,True
+TZ0801,Kilwa,Kilwa,kilwa,-9.089,39.05,TZ08,Lindi,Lindi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0801,2026-12-18,,True
+TZ0802,Lindi,Lindi,lindi,-10.037,39.499,TZ08,Lindi,Lindi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0802,2026-12-18,,True
+TZ0803,Nachingwea,Nachingwea,nachingwea,-10.327,38.219,TZ08,Lindi,Lindi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0803,2026-12-18,,True
+TZ0804,Liwale,Liwale,liwale,-9.186,37.793,TZ08,Lindi,Lindi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0804,2026-12-18,,True
+TZ0805,Ruangwa,Ruangwa,ruangwa,-10.09,38.954,TZ08,Lindi,Lindi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0805,2026-12-18,,True
+TZ0806,Lindi Urban,Lindi Urban,lindi-urban,-9.961,39.598,TZ08,Lindi,Lindi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0806,2026-12-18,,True
+TZ0901,Mtwara,Mtwara,mtwara,-10.477,40.045,TZ09,Mtwara,Mtwara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0901,2026-12-18,,True
+TZ0902,Newala,Newala,newala,-10.7,39.261,TZ09,Mtwara,Mtwara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0902,2026-12-18,,True
+TZ0903,Masasi,Masasi,masasi,-10.762,38.821,TZ09,Mtwara,Mtwara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0903,2026-12-18,,True
+TZ0904,Tandahimba,Tandahimba,tandahimba,-10.663,39.619,TZ09,Mtwara,Mtwara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0904,2026-12-18,,True
+TZ0905,Mtwara Urban,Mtwara Urban,mtwara-urban,-10.316,40.148,TZ09,Mtwara,Mtwara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0905,2026-12-18,,True
+TZ0906,Nanyumbu,Nanyumbu,nanyumbu,-11.051,38.443,TZ09,Mtwara,Mtwara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0906,2026-12-18,,True
+TZ0907,Masasi  Township Authority,Masasi  Township Authority,masasi-township-authority,-10.751,38.879,TZ09,Mtwara,Mtwara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ0907,2026-12-18,,True
+TZ1001,Tunduru,Tunduru,tunduru,-10.895,37.322,TZ10,Ruvuma,Ruvuma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1001,2026-12-18,,True
+TZ1002,Songea,Songea,songea,-10.415,35.526,TZ10,Ruvuma,Ruvuma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1002,2026-12-18,,True
+TZ1003,Mbinga,Mbinga,mbinga,-10.703,35.018,TZ10,Ruvuma,Ruvuma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1003,2026-12-18,,True
+TZ1004,Songea Urban,Songea Urban,songea-urban,-10.637,35.583,TZ10,Ruvuma,Ruvuma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1004,2026-12-18,,True
+TZ1005,Namtumbo,Namtumbo,namtumbo,-10.673,36.393,TZ10,Ruvuma,Ruvuma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1005,2026-12-18,,True
+TZ1006,Nyasa,Nyasa,nyasa,-11.007,35,TZ10,Ruvuma,Ruvuma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1006,2026-12-18,,True
+TZ1101,Iringa,Iringa,iringa,-7.564,35.197,TZ11,Iringa,Iringa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1101,2026-12-18,,True
+TZ1102,Mufindi,Mufindi,mufindi,-8.57,35.333,TZ11,Iringa,Iringa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1102,2026-12-18,,True
+TZ1103,Iringa Urban,Iringa Urban,iringa-urban,-7.748,35.702,TZ11,Iringa,Iringa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1103,2026-12-18,,True
+TZ1104,Kilolo,Kilolo,kilolo,-7.785,36.216,TZ11,Iringa,Iringa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1104,2026-12-18,,True
+TZ1105,Mafinga Township Authority,Mafinga Township Authority,mafinga-township-authority,-8.362,35.273,TZ11,Iringa,Iringa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1105,2026-12-18,,True
+TZ1201,Chunya,Chunya,chunya,-7.806,33.582,TZ12,Mbeya,Mbeya,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1201,2026-12-18,,True
+TZ2601,Songwe,Songwe,songwe,-7.825,32.637,TZ26,Songwe,Songwe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2601,2026-12-18,,True
+TZ1202,Mbeya,Mbeya,mbeya,-8.971,33.419,TZ12,Mbeya,Mbeya,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1202,2026-12-18,,True
+TZ1203,Kyela,Kyela,kyela,-9.544,33.879,TZ12,Mbeya,Mbeya,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1203,2026-12-18,,True
+TZ1204,Rungwe,Rungwe,rungwe,-9.236,33.706,TZ12,Mbeya,Mbeya,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1204,2026-12-18,,True
+TZ2605,Ileje,Ileje,ileje,-9.39,33.282,TZ26,Songwe,Songwe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2605,2026-12-18,,True
+TZ2606,Mbozi,Mbozi,mbozi,-8.972,32.884,TZ26,Songwe,Songwe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2606,2026-12-18,,True
+TZ1207,Mbarali,Mbarali,mbarali,-8.278,34.259,TZ12,Mbeya,Mbeya,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1207,2026-12-18,,True
+TZ1208,Mbeya Urban,Mbeya Urban,mbeya-urban,-8.905,33.475,TZ12,Mbeya,Mbeya,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1208,2026-12-18,,True
+TZ2609,Momba,Momba,momba,-8.789,32.466,TZ26,Songwe,Songwe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2609,2026-12-18,,True
+TZ2610,Tunduma,Tunduma,tunduma,-9.303,32.802,TZ26,Songwe,Songwe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2610,2026-12-18,,True
+TZ1301,Iramba,Iramba,iramba,-4.386,34.243,TZ13,Singida,Singida,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1301,2026-12-18,,True
+TZ1302,Singida,Singida,singida,-4.722,34.97,TZ13,Singida,Singida,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1302,2026-12-18,,True
+TZ1303,Manyoni,Manyoni,manyoni,-6.406,34.421,TZ13,Singida,Singida,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1303,2026-12-18,,True
+TZ1304,Singida Urban,Singida Urban,singida-urban,-4.814,34.718,TZ13,Singida,Singida,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1304,2026-12-18,,True
+TZ1305,Ikungi,Ikungi,ikungi,-5.124,34.55,TZ13,Singida,Singida,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1305,2026-12-18,,True
+TZ1306,Mkalama,Mkalama,mkalama,-4.212,34.747,TZ13,Singida,Singida,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1306,2026-12-18,,True
+TZ1401,Nzega,Nzega,nzega,-4.4,32.977,TZ14,Tabora,Tabora,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1401,2026-12-18,,True
+TZ1402,Igunga,Igunga,igunga,-4.378,33.758,TZ14,Tabora,Tabora,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1402,2026-12-18,,True
+TZ1403,Uyui,Uyui,uyui,-4.94,33.219,TZ14,Tabora,Tabora,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1403,2026-12-18,,True
+TZ1404,Urambo,Urambo,urambo,-5.233,32.167,TZ14,Tabora,Tabora,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1404,2026-12-18,,True
+TZ1405,Sikonge,Sikonge,sikonge,-6.086,33.069,TZ14,Tabora,Tabora,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1405,2026-12-18,,True
+TZ1406,Tabora Urban,Tabora Urban,tabora-urban,-4.941,32.813,TZ14,Tabora,Tabora,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1406,2026-12-18,,True
+TZ1407,Kaliua,Kaliua,kaliua,-4.945,31.766,TZ14,Tabora,Tabora,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1407,2026-12-18,,True
+TZ1501,Kalambo,Kalambo,kalambo,-8.538,31.581,TZ15,Rukwa,Rukwa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1501,2026-12-18,,True
+TZ1502,Sumbawanga,Sumbawanga,sumbawanga,-8.085,31.915,TZ15,Rukwa,Rukwa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1502,2026-12-18,,True
+TZ1503,Nkasi,Nkasi,nkasi,-7.587,31.011,TZ15,Rukwa,Rukwa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1503,2026-12-18,,True
+TZ1504,Sumbawanga Urban,Sumbawanga Urban,sumbawanga-urban,-7.975,31.629,TZ15,Rukwa,Rukwa,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1504,2026-12-18,,True
+TZ1601,Kibondo,Kibondo,kibondo,-4.184,30.94,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1601,2026-12-18,,True
+TZ1602,Kasulu,Kasulu,kasulu,-4.434,30.41,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1602,2026-12-18,,True
+TZ1603,Kigoma,Kigoma,kigoma,-4.701,29.794,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1603,2026-12-18,,True
+TZ1604,Kigoma  Urban,Kigoma  Urban,kigoma-urban,-4.894,29.66,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1604,2026-12-18,,True
+TZ1605,Uvinza,Uvinza,uvinza,-5.704,30.48,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1605,2026-12-18,,True
+TZ1606,Buhigwe,Buhigwe,buhigwe,-4.477,29.986,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1606,2026-12-18,,True
+TZ1607,Kakonko,Kakonko,kakonko,-3.21,30.849,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1607,2026-12-18,,True
+TZ1608,Kasulu Township Authority,Kasulu Township Authority,kasulu-township-authority,-4.582,30.09,TZ16,Kigoma,Kigoma,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1608,2026-12-18,,True
+TZ1701,Shinyanga Urban,Shinyanga Urban,shinyanga-urban,-3.624,33.449,TZ17,Shinyanga,Shinyanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1701,2026-12-18,,True
+TZ1702,Kishapu,Kishapu,kishapu,-3.68,33.693,TZ17,Shinyanga,Shinyanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1702,2026-12-18,,True
+TZ1703,Shinyanga,Shinyanga,shinyanga,-3.598,33.107,TZ17,Shinyanga,Shinyanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1703,2026-12-18,,True
+TZ1704,Kahama,Kahama,kahama,-3.76,32.341,TZ17,Shinyanga,Shinyanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1704,2026-12-18,,True
+TZ1705,Kahama Township Authority,Kahama Township Authority,kahama-township-authority,-3.838,32.609,TZ17,Shinyanga,Shinyanga,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1705,2026-12-18,,True
+TZ1801,Karagwe,Karagwe,karagwe,-1.721,31.084,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1801,2026-12-18,,True
+TZ1802,Bukoba,Bukoba,bukoba,-1.353,31.604,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1802,2026-12-18,,True
+TZ1803,Muleba,Muleba,muleba,-1.923,31.903,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1803,2026-12-18,,True
+TZ1804,Biharamulo,Biharamulo,biharamulo,-2.772,31.26,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1804,2026-12-18,,True
+TZ1805,Ngara,Ngara,ngara,-2.626,30.738,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1805,2026-12-18,,True
+TZ1806,Bukoba Urban,Bukoba Urban,bukoba-urban,-1.321,31.817,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1806,2026-12-18,,True
+TZ1807,Missenyi,Missenyi,missenyi,-1.204,31.305,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1807,2026-12-18,,True
+TZ1808,Kyerwa,Kyerwa,kyerwa,-1.299,30.78,TZ18,Kagera,Kagera,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1808,2026-12-18,,True
+TZ1901,Ukerewe,Ukerewe,ukerewe,-1.921,33.104,TZ19,Mwanza,Mwanza,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1901,2026-12-18,,True
+TZ1902,Magu,Magu,magu,-2.609,33.401,TZ19,Mwanza,Mwanza,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1902,2026-12-18,,True
+TZ1903,Nyamagana,Nyamagana,nyamagana,-2.576,32.944,TZ19,Mwanza,Mwanza,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1903,2026-12-18,,True
+TZ1904,Kwimba,Kwimba,kwimba,-3.038,33.267,TZ19,Mwanza,Mwanza,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1904,2026-12-18,,True
+TZ1905,Sengerema,Sengerema,sengerema,-2.582,32.405,TZ19,Mwanza,Mwanza,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1905,2026-12-18,,True
+TZ1906,Ilemela,Ilemela,ilemela,-2.41,33.015,TZ19,Mwanza,Mwanza,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1906,2026-12-18,,True
+TZ1907,Misungwi,Misungwi,misungwi,-2.954,33.029,TZ19,Mwanza,Mwanza,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ1907,2026-12-18,,True
+TZ2001,Tarime,Tarime,tarime,-1.396,34.474,TZ20,Mara,Mara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2001,2026-12-18,,True
+TZ2002,Serengeti,Serengeti,serengeti,-1.957,34.741,TZ20,Mara,Mara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2002,2026-12-18,,True
+TZ2003,Musoma,Musoma,musoma,-1.825,33.532,TZ20,Mara,Mara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2003,2026-12-18,,True
+TZ2004,Bunda,Bunda,bunda,-2.036,33.763,TZ20,Mara,Mara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2004,2026-12-18,,True
+TZ2006,Rorya,Rorya,rorya,-1.299,34.07,TZ20,Mara,Mara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2006,2026-12-18,,True
+TZ2007,Butiam,Butiam,butiam,-1.67,33.96,TZ20,Mara,Mara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2007,2026-12-18,,True
+TZ2101,Babati,Babati,babati,-4.024,35.75,TZ21,Manyara,Manyara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2101,2026-12-18,,True
+TZ2102,Hanang,Hanang,hanang,-4.56,35.265,TZ21,Manyara,Manyara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2102,2026-12-18,,True
+TZ2103,Mbulu,Mbulu,mbulu,-3.94,35.295,TZ21,Manyara,Manyara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2103,2026-12-18,,True
+TZ2104,Simanjiro,Simanjiro,simanjiro,-4.321,37.145,TZ21,Manyara,Manyara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2104,2026-12-18,,True
+TZ2105,Kiteto,Kiteto,kiteto,-5.194,36.817,TZ21,Manyara,Manyara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2105,2026-12-18,,True
+TZ2106,Babati Urban,Babati Urban,babati-urban,-4.214,35.727,TZ21,Manyara,Manyara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2106,2026-12-18,,True
+TZ2201,Njombe Urban,Njombe Urban,njombe-urban,-9.468,34.849,TZ22,Njombe,Njombe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2201,2026-12-18,,True
+TZ2202,Wanging'ombe,Wanging'ombe,wangingombe,-9.053,34.584,TZ22,Njombe,Njombe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2202,2026-12-18,,True
+TZ2203,Makete,Makete,makete,-9.274,34.147,TZ22,Njombe,Njombe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2203,2026-12-18,,True
+TZ2204,Njombe,Njombe,njombe,-9.284,35.138,TZ22,Njombe,Njombe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2204,2026-12-18,,True
+TZ2205,Ludewa,Ludewa,ludewa,-10.023,34.646,TZ22,Njombe,Njombe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2205,2026-12-18,,True
+TZ2206,Makambako Township Authority,Makambako Township Authority,makambako-township-authority,-8.902,34.916,TZ22,Njombe,Njombe,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2206,2026-12-18,,True
+TZ2301,Mpanda Urban,Mpanda Urban,mpanda-urban,-6.409,30.989,TZ23,Katavi,Katavi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2301,2026-12-18,,True
+TZ2302,Mpanda,Mpanda,mpanda,-6.035,30.545,TZ23,Katavi,Katavi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2302,2026-12-18,,True
+TZ2303,Mlele,Mlele,mlele,-6.61,31.843,TZ23,Katavi,Katavi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2303,2026-12-18,,True
+TZ2401,Bariadi,Bariadi,bariadi,-2.601,34.423,TZ24,Simiyu,Simiyu,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2401,2026-12-18,,True
+TZ2402,Itilima,Itilima,itilima,-2.888,34.423,TZ24,Simiyu,Simiyu,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2402,2026-12-18,,True
+TZ2403,Meatu,Meatu,meatu,-3.507,34.468,TZ24,Simiyu,Simiyu,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2403,2026-12-18,,True
+TZ2404,Maswa,Maswa,maswa,-3.202,33.786,TZ24,Simiyu,Simiyu,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2404,2026-12-18,,True
+TZ2405,Busega,Busega,busega,-2.377,33.761,TZ24,Simiyu,Simiyu,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2405,2026-12-18,,True
+TZ2501,Geita,Geita,geita,-2.782,32.179,TZ25,Geita,Geita,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2501,2026-12-18,,True
+TZ2502,Nyang'hwale,Nyang'hwale,nyanghwale,-3.178,32.588,TZ25,Geita,Geita,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2502,2026-12-18,,True
+TZ2503,Mbogwe,Mbogwe,mbogwe,-3.47,32.127,TZ25,Geita,Geita,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2503,2026-12-18,,True
+TZ2504,Bukombe,Bukombe,bukombe,-3.788,31.654,TZ25,Geita,Geita,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2504,2026-12-18,,True
+TZ2505,Chato,Chato,chato,-2.845,31.667,TZ25,Geita,Geita,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2505,2026-12-18,,True
+TZ5101,Kaskazini A,Kaskazini A,kaskazini-a,-5.856,39.299,TZ51,Kaskazini Unguja,Kaskazini Unguja,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5101,2026-12-18,,True
+TZ5102,Kaskazini B,Kaskazini B,kaskazini-b,-5.966,39.291,TZ51,Kaskazini Unguja,Kaskazini Unguja,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5102,2026-12-18,,True
+TZ5201,Kati,Kati,kati,-6.207,39.399,TZ52,Kusini Unguja,Kusini Unguja,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5201,2026-12-18,,True
+TZ5202,Kusini,Kusini,kusini,-6.327,39.484,TZ52,Kusini Unguja,Kusini Unguja,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5202,2026-12-18,,True
+TZ5301,Magharibi,Magharibi,magharibi,-6.174,39.255,TZ53,Mjini Magharibi,Mjini Magharibi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5301,2026-12-18,,True
+TZ5302,Mjini,Mjini,mjini,-6.167,39.206,TZ53,Mjini Magharibi,Mjini Magharibi,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5302,2026-12-18,,True
+TZ5401,Wete,Wete,wete,-5.092,39.752,TZ54,Kaskazini Pemba,Kaskazini Pemba,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5401,2026-12-18,,True
+TZ5402,Micheweni,Micheweni,micheweni,-4.957,39.775,TZ54,Kaskazini Pemba,Kaskazini Pemba,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5402,2026-12-18,,True
+TZ5501,Chake Chake,Chake Chake,chake-chake,-5.247,39.752,TZ55,Kusini Pemba,Kusini Pemba,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5501,2026-12-18,,True
+TZ5502,Mkoani,Mkoani,mkoani,-5.384,39.686,TZ55,Kusini Pemba,Kusini Pemba,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ5502,2026-12-18,,True
+TZ2005,Musoma Urban,Musoma Urban,musoma-urban,-1.521,33.796,TZ20,Mara,Mara,DISTRICT,TZ,openadmin-tz-2026-12-18,TZ2005,2026-12-18,,True

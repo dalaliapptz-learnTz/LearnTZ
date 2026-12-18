@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/auth_repository.dart';
 import 'admin_models.dart';
+import 'admin_progression_models.dart';
 
 class AdminRepository {
   const AdminRepository(this._client);
@@ -62,6 +63,21 @@ class AdminRepository {
         recentAudits: const [],
       );
     }
+  }
+
+  Future<AdminProgressionAnalytics> getProgressionAnalytics({
+    String? countryCode,
+  }) async {
+    _requireUser();
+    final trimmed = countryCode?.trim();
+    final data = await _client.rpc<Map<String, dynamic>>(
+      'get_admin_progression_analytics',
+      params: {
+        'p_country_code':
+            (trimmed == null || trimmed.isEmpty) ? null : trimmed.toUpperCase(),
+      },
+    );
+    return AdminProgressionAnalytics.fromJson(data);
   }
 
   Future<Map<String, dynamic>> bootstrapSuperAdmin({

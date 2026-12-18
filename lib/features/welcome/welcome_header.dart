@@ -7,6 +7,7 @@ import '../../core/config/country_configuration.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/state/app_providers.dart';
+import '../learners/services/parent_community_activation.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Public landing header: brand, country/language selectors and auth CTAs.
@@ -194,6 +195,8 @@ class WelcomeHeader extends ConsumerWidget {
                     ),
                     SizedBox(width: isNarrow ? 3 : 6),
                     PopupMenuButton<Locale>(
+                      // Stable test/debug handle; tooltips are localized and
+                      // must not be used as finders when two headers mount.
                       key: const Key('header-language-menu-btn'),
                       tooltip: l10n.language,
                       icon: Icon(
@@ -235,7 +238,14 @@ class WelcomeHeader extends ConsumerWidget {
                           minWidth: 24,
                           minHeight: 24,
                         ),
-                        onPressed: () => context.go(AppRoutes.notifications),
+                        // Learner-scoped surface: activate a learner first
+                        // when a signed-in parent has none selected yet.
+                        onPressed: () => openCommunityForParent(
+                          context,
+                          ref,
+                          route: AppRoutes.notifications,
+                          useGo: true,
+                        ),
                       ),
                     ],
                   ],

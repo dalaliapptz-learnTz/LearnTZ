@@ -70,10 +70,15 @@ class AppDialog extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 480),
         child: Padding(
           padding: LearnTzSpacing.dialogPadding,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          // Scrollable content (3C.5): at large text scales the stacked
+          // actions + long descriptions exceeded the dialog height and
+          // overflowed vertically. The column now scrolls within the
+          // dialog's max height instead.
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               if (icon != null) ...[
                 Container(
                   width: 44,
@@ -111,18 +116,22 @@ class AppDialog extends StatelessWidget {
                 content!,
               ],
               const SizedBox(height: LearnTzSpacing.xl),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              // Wrap (3C.5): long localized action labels at large text
+              // scale overflowed a fixed Row on narrow screens; wrapping
+              // falls back to a stacked, right-aligned action layout.
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: LearnTzSpacing.sm,
+                runSpacing: LearnTzSpacing.sm,
                 children: [
-                  if (cancelLabel != null) ...[
+                  if (cancelLabel != null)
                     AppButton(
                       label: cancelLabel!,
                       onPressed: isLoading ? null : onCancel,
                       variant: AppButtonVariant.outlined,
                       size: AppButtonSize.md,
                     ),
-                    const SizedBox(width: LearnTzSpacing.sm),
-                  ],
                   AppButton(
                     label: confirmLabel,
                     onPressed: onConfirm,
@@ -135,6 +144,7 @@ class AppDialog extends StatelessWidget {
                 ],
               ),
             ],
+          ),
           ),
         ),
       ),

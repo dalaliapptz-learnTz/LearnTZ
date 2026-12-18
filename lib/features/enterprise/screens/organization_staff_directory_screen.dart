@@ -1,17 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_models.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class OrganizationStaffDirectoryScreen extends ConsumerStatefulWidget {
-  const OrganizationStaffDirectoryScreen({
-    required this.orgId,
-    super.key,
-  });
+  const OrganizationStaffDirectoryScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -40,7 +37,10 @@ class _OrganizationStaffDirectoryScreenState
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -99,14 +99,18 @@ class _OrganizationStaffDirectoryScreenState
               data: (members) {
                 final total = members.length;
                 final admins = members
-                    .where((m) =>
-                        m.role == InstitutionalRole.institutionalAdmin ||
-                        m.role == InstitutionalRole.schoolPrincipal)
+                    .where(
+                      (m) =>
+                          m.role == InstitutionalRole.institutionalAdmin ||
+                          m.role == InstitutionalRole.schoolPrincipal,
+                    )
                     .length;
                 final educators = members
-                    .where((m) =>
-                        m.role == InstitutionalRole.teacher ||
-                        m.role == InstitutionalRole.headOfDepartment)
+                    .where(
+                      (m) =>
+                          m.role == InstitutionalRole.teacher ||
+                          m.role == InstitutionalRole.headOfDepartment,
+                    )
                     .length;
 
                 return Wrap(
@@ -232,7 +236,9 @@ class _OrganizationStaffDirectoryScreenState
             radius: 22,
             backgroundColor: LearnTzColors.primary.withValues(alpha: 0.1),
             child: Text(
-              member.fullName.isNotEmpty ? member.fullName[0].toUpperCase() : 'S',
+              member.fullName.isNotEmpty
+                  ? member.fullName[0].toUpperCase()
+                  : 'S',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 color: LearnTzColors.primary,
@@ -300,11 +306,16 @@ class _OrganizationStaffDirectoryScreenState
                 value: 'remove',
                 child: Row(
                   children: [
-                    Icon(Icons.person_remove_outlined,
-                        size: 18, color: LearnTzColors.error),
+                    Icon(
+                      Icons.person_remove_outlined,
+                      size: 18,
+                      color: LearnTzColors.error,
+                    ),
                     SizedBox(width: 8),
-                    Text('Remove Member',
-                        style: TextStyle(color: LearnTzColors.error)),
+                    Text(
+                      'Remove Member',
+                      style: TextStyle(color: LearnTzColors.error),
+                    ),
                   ],
                 ),
               ),
@@ -496,9 +507,9 @@ class _OrganizationStaffDirectoryScreenState
                   }
                 } catch (err) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $err')),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text('Error: $err')));
                   }
                 }
               },
@@ -536,9 +547,9 @@ class _OrganizationStaffDirectoryScreenState
                 }
               } catch (err) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $err')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Error: $err')));
                 }
               }
             },

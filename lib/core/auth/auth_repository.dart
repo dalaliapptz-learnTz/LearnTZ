@@ -18,6 +18,7 @@ class AuthRepository {
     required String password,
     required String countryCode,
     String? phoneNumber,
+    String? accountRole,
   }) {
     return _client.auth.signUp(
       email: email.trim(),
@@ -28,6 +29,7 @@ class AuthRepository {
         'country_code': countryCode,
         if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
           'phone_number': phoneNumber.trim(),
+        'account_role': ?accountRole,
       },
     );
   }

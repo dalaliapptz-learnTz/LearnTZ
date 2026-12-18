@@ -10,6 +10,7 @@ import '../lesson_authoring_models.dart';
 import '../widgets/content_studio_overview_pane.dart';
 import '../widgets/curriculum_explorer_tree.dart';
 import '../widgets/subject_workspace_view.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class ContentStudioDashboardScreen extends ConsumerWidget {
   const ContentStudioDashboardScreen({super.key});
@@ -44,7 +45,10 @@ class ContentStudioDashboardScreen extends ConsumerWidget {
                             children: [
                               IconButton(
                                 icon: const Icon(Icons.arrow_back),
-                                onPressed: () => context.go('/home'),
+                                onPressed: () => AppNavigator.goBack(
+                                  context,
+                                  fallback: AppRoutes.home,
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -105,8 +109,9 @@ class ContentStudioDashboardScreen extends ConsumerWidget {
                                   context.push(
                                     AppRoutes.authorNewLesson,
                                     extra: AuthorLessonLaunchContext(
-                                      countryCode:
-                                          country == 'ALL' ? null : country,
+                                      countryCode: country == 'ALL'
+                                          ? null
+                                          : country,
                                       sourceEntry: 'content_studio_dashboard',
                                     ),
                                   );
@@ -121,7 +126,10 @@ class ContentStudioDashboardScreen extends ConsumerWidget {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.arrow_back),
-                          onPressed: () => context.go('/home'),
+                          onPressed: () => AppNavigator.goBack(
+                            context,
+                            fallback: AppRoutes.home,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -196,8 +204,9 @@ class ContentStudioDashboardScreen extends ConsumerWidget {
                                 context.push(
                                   AppRoutes.authorNewLesson,
                                   extra: AuthorLessonLaunchContext(
-                                    countryCode:
-                                        country == 'ALL' ? null : country,
+                                    countryCode: country == 'ALL'
+                                        ? null
+                                        : country,
                                     sourceEntry: 'content_studio_dashboard',
                                   ),
                                 );
@@ -263,16 +272,10 @@ class ContentStudioDashboardScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Left Sidebar: Curriculum Explorer Tree
-                          SizedBox(
-                            width: 320,
-                            height: 820,
-                            child: treeWidget,
-                          ),
+                          SizedBox(width: 320, height: 820, child: treeWidget),
                           const SizedBox(width: 24),
                           // Right Main Workspace Pane
-                          Expanded(
-                            child: rightPaneWidget,
-                          ),
+                          Expanded(child: rightPaneWidget),
                         ],
                       );
                     }
@@ -284,8 +287,11 @@ class ContentStudioDashboardScreen extends ConsumerWidget {
                         ExpansionTile(
                           title: Row(
                             children: [
-                              const Icon(Icons.account_tree,
-                                  color: LearnTzColors.primary, size: 20),
+                              const Icon(
+                                Icons.account_tree,
+                                color: LearnTzColors.primary,
+                                size: 20,
+                              ),
                               const SizedBox(width: 8),
                               Text(
                                 'Curriculum Explorer Hierarchy',
@@ -296,12 +302,7 @@ class ContentStudioDashboardScreen extends ConsumerWidget {
                             ],
                           ),
                           initiallyExpanded: false,
-                          children: [
-                            SizedBox(
-                              height: 480,
-                              child: treeWidget,
-                            ),
-                          ],
+                          children: [SizedBox(height: 480, child: treeWidget)],
                         ),
                         const SizedBox(height: 16),
                         rightPaneWidget,

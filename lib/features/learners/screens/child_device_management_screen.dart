@@ -3,13 +3,13 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
 import '../models/learner_access_models.dart';
 import '../providers/learner_auth_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class ChildDeviceManagementScreen extends ConsumerStatefulWidget {
   const ChildDeviceManagementScreen({required this.learnerId, super.key});
@@ -106,7 +106,10 @@ class _ChildDeviceManagementScreenState
 
     final service = ref.read(learnerAuthServiceProvider);
     try {
-      await service.revokeDevice(learnerId: widget.learnerId, deviceId: deviceId);
+      await service.revokeDevice(
+        learnerId: widget.learnerId,
+        deviceId: deviceId,
+      );
       ref.invalidate(learnerDeviceManagementProvider(widget.learnerId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -119,7 +122,10 @@ class _ChildDeviceManagementScreenState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: LearnTzColors.error),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: LearnTzColors.error,
+          ),
         );
       }
     }
@@ -133,7 +139,9 @@ class _ChildDeviceManagementScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Text('Reset Learner PIN'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -141,7 +149,10 @@ class _ChildDeviceManagementScreenState
             children: [
               const Text(
                 'Enter a new 4 to 6-digit PIN for your child. Do not use their date of birth.',
-                style: TextStyle(fontSize: 13, color: LearnTzColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: LearnTzColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -154,10 +165,14 @@ class _ChildDeviceManagementScreenState
                   counterText: '',
                   prefixIcon: const Icon(Icons.pin_outlined),
                   suffixIcon: IconButton(
-                    icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
+                    icon: Icon(
+                      obscure ? Icons.visibility_off : Icons.visibility,
+                    ),
                     onPressed: () => setState(() => obscure = !obscure),
                   ),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
@@ -199,7 +214,10 @@ class _ChildDeviceManagementScreenState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: LearnTzColors.error),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: LearnTzColors.error,
+          ),
         );
       }
     }
@@ -217,17 +235,24 @@ class _ChildDeviceManagementScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(targetSuspend
-                ? 'Learner account suspended.'
-                : 'Learner account reactivated.'),
-            backgroundColor: targetSuspend ? LearnTzColors.warning : LearnTzColors.success,
+            content: Text(
+              targetSuspend
+                  ? 'Learner account suspended.'
+                  : 'Learner account reactivated.',
+            ),
+            backgroundColor: targetSuspend
+                ? LearnTzColors.warning
+                : LearnTzColors.success,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: LearnTzColors.error),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: LearnTzColors.error,
+          ),
         );
       }
     }
@@ -235,7 +260,9 @@ class _ChildDeviceManagementScreenState
 
   @override
   Widget build(BuildContext context) {
-    final dataAsync = ref.watch(learnerDeviceManagementProvider(widget.learnerId));
+    final dataAsync = ref.watch(
+      learnerDeviceManagementProvider(widget.learnerId),
+    );
     final isWide = MediaQuery.sizeOf(context).width >= 720;
 
     return Scaffold(
@@ -244,7 +271,8 @@ class _ChildDeviceManagementScreenState
         title: const Text('Child Device Management'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go(AppRoutes.parentDashboard),
+          onPressed: () =>
+              AppNavigator.goBack(context, fallback: AppRoutes.parentDashboard),
         ),
       ),
       body: dataAsync.when(
@@ -256,8 +284,9 @@ class _ChildDeviceManagementScreenState
               Text('Error loading device management: $err'),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: () =>
-                    ref.refresh(learnerDeviceManagementProvider(widget.learnerId)),
+                onPressed: () => ref.refresh(
+                  learnerDeviceManagementProvider(widget.learnerId),
+                ),
                 child: const Text('Retry'),
               ),
             ],
@@ -302,8 +331,11 @@ class _ChildDeviceManagementScreenState
                           CircleAvatar(
                             radius: 28,
                             backgroundColor: LearnTzColors.primary50,
-                            child: const Icon(Icons.school_rounded,
-                                color: LearnTzColors.primary, size: 30),
+                            child: const Icon(
+                              Icons.school_rounded,
+                              color: LearnTzColors.primary,
+                              size: 30,
+                            ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -323,7 +355,9 @@ class _ChildDeviceManagementScreenState
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: LearnTzColors.neutral100,
                                         borderRadius: BorderRadius.circular(6),
@@ -340,7 +374,9 @@ class _ChildDeviceManagementScreenState
                                     const SizedBox(width: 8),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: mgmt.isSuspended
                                             ? LearnTzColors.errorBg
@@ -353,7 +389,9 @@ class _ChildDeviceManagementScreenState
                                         ),
                                       ),
                                       child: Text(
-                                        mgmt.isSuspended ? 'Suspended' : 'Active',
+                                        mgmt.isSuspended
+                                            ? 'Suspended'
+                                            : 'Active',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 11,
@@ -395,7 +433,9 @@ class _ChildDeviceManagementScreenState
                               decoration: BoxDecoration(
                                 color: LearnTzColors.primary50,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: LearnTzColors.primary200),
+                                border: Border.all(
+                                  color: LearnTzColors.primary200,
+                                ),
                               ),
                               child: Column(
                                 children: [
@@ -405,9 +445,11 @@ class _ChildDeviceManagementScreenState
                                     children: [
                                       const Row(
                                         children: [
-                                          Icon(Icons.timer_outlined,
-                                              color: LearnTzColors.primary,
-                                              size: 18),
+                                          Icon(
+                                            Icons.timer_outlined,
+                                            color: LearnTzColors.primary,
+                                            size: 18,
+                                          ),
                                           SizedBox(width: 6),
                                           Text(
                                             'Active Single-Use Code',
@@ -432,13 +474,16 @@ class _ChildDeviceManagementScreenState
                                   const SizedBox(height: 14),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 24, vertical: 12),
+                                      horizontal: 24,
+                                      vertical: 12,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
-                                          color: LearnTzColors.primary300,
-                                          width: 1.5),
+                                        color: LearnTzColors.primary300,
+                                        width: 1.5,
+                                      ),
                                     ),
                                     child: Text(
                                       token.tokenCode,
@@ -466,17 +511,24 @@ class _ChildDeviceManagementScreenState
                             const SizedBox(height: 16),
                           ],
                           FilledButton.icon(
-                            onPressed: _isGenerating ? null : _handleGenerateCode,
+                            onPressed: _isGenerating
+                                ? null
+                                : _handleGenerateCode,
                             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-                            label: Text(_secondsRemaining > 0
-                                ? 'Generate New Code'
-                                : 'Generate Device Activation Code'),
+                            label: Text(
+                              _secondsRemaining > 0
+                                  ? 'Generate New Code'
+                                  : 'Generate Device Activation Code',
+                            ),
                             style: FilledButton.styleFrom(
                               backgroundColor: LearnTzColors.primary,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 14),
+                                horizontal: 20,
+                                vertical: 14,
+                              ),
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                           ),
                         ],
@@ -527,7 +579,8 @@ class _ChildDeviceManagementScreenState
                                 onPressed: _handleResetPin,
                                 icon: const Icon(Icons.pin_outlined, size: 18),
                                 label: Text(
-                                    mgmt.hasCredentials ? 'Reset PIN' : 'Set PIN'),
+                                  mgmt.hasCredentials ? 'Reset PIN' : 'Set PIN',
+                                ),
                               ),
                             ],
                           ),
@@ -584,8 +637,11 @@ class _ChildDeviceManagementScreenState
                         child: const Center(
                           child: Column(
                             children: [
-                              Icon(Icons.devices_other,
-                                  size: 40, color: LearnTzColors.neutral400),
+                              Icon(
+                                Icons.devices_other,
+                                size: 40,
+                                color: LearnTzColors.neutral400,
+                              ),
                               SizedBox(height: 10),
                               Text(
                                 'No independent devices registered yet.',
@@ -705,7 +761,9 @@ class _ChildDeviceManagementScreenState
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: dev.isActive
                             ? LearnTzColors.successBg
@@ -738,8 +796,11 @@ class _ChildDeviceManagementScreenState
           ),
           if (dev.isActive)
             IconButton(
-              icon: const Icon(Icons.link_off_rounded,
-                  color: LearnTzColors.error, size: 22),
+              icon: const Icon(
+                Icons.link_off_rounded,
+                color: LearnTzColors.error,
+                size: 22,
+              ),
               tooltip: 'Revoke device',
               onPressed: () => _handleRevokeDevice(dev.id, dev.deviceName),
             ),

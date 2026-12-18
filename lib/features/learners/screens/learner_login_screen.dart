@@ -53,7 +53,9 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
     final secret = _secretController.text.trim();
 
     if (identifier.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your Learner ID or Username');
+      setState(
+        () => _errorMessage = 'Please enter your Learner ID or Username',
+      );
       return;
     }
     if (secret.isEmpty) {
@@ -67,7 +69,9 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
     });
 
     try {
-      await ref.read(activeLearnerSessionProvider.notifier).signInWithCredential(
+      await ref
+          .read(activeLearnerSessionProvider.notifier)
+          .signInWithCredential(
             identifier: identifier,
             secret: secret,
             deviceName: 'Child Device',
@@ -93,7 +97,10 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
         : 'Student Device';
 
     if (code.isEmpty) {
-      setState(() => _linkErrorMessage = 'Please enter the 6-character code from your parent');
+      setState(
+        () => _linkErrorMessage =
+            'Please enter the 6-character code from your parent',
+      );
       return;
     }
 
@@ -103,7 +110,9 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
     });
 
     try {
-      await ref.read(activeLearnerSessionProvider.notifier).linkDevice(
+      await ref
+          .read(activeLearnerSessionProvider.notifier)
+          .linkDevice(
             tokenCode: code,
             deviceName: devName,
             deviceType: 'tablet',
@@ -134,8 +143,11 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                 color: LearnTzColors.primary50,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.help_outline_rounded,
-                  color: LearnTzColors.primary, size: 24),
+              child: const Icon(
+                Icons.help_outline_rounded,
+                color: LearnTzColors.primary,
+                size: 24,
+              ),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -179,13 +191,19 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.shield_outlined,
-                      color: LearnTzColors.secondary, size: 20),
+                  Icon(
+                    Icons.shield_outlined,
+                    color: LearnTzColors.secondary,
+                    size: 20,
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'For child safety, learners never require an email address or mobile phone number.',
-                      style: TextStyle(fontSize: 12, color: LearnTzColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: LearnTzColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -198,7 +216,9 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
             onPressed: () => Navigator.of(ctx).pop(),
             style: FilledButton.styleFrom(
               backgroundColor: LearnTzColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: const Text('Got it!'),
           ),
@@ -217,15 +237,15 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
           child: Text(
             num,
             style: const TextStyle(
-                color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 13, height: 1.4),
-          ),
+          child: Text(text, style: const TextStyle(fontSize: 13, height: 1.4)),
         ),
       ],
     );
@@ -242,8 +262,9 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon:
-          icon != null ? Icon(icon, size: 20, color: const Color(0xFF64748B)) : null,
+      prefixIcon: icon != null
+          ? Icon(icon, size: 20, color: const Color(0xFF64748B))
+          : null,
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: const Color(0xFFF8FAFC),
@@ -298,10 +319,10 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                         Icons.arrow_back_rounded,
                         color: Color(0xFF0F172A),
                       ),
-                      onPressed: () => context.go(AppRoutes.welcome),
+                      onPressed: () => context.push(AppRoutes.welcome),
                     ),
                     OutlinedButton.icon(
-                      onPressed: () => context.go(AppRoutes.signIn),
+                      onPressed: () => context.push(AppRoutes.signIn),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF0F4C81),
                         backgroundColor: Colors.white,
@@ -342,11 +363,14 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF0F172A)
-                                      .withValues(alpha: 0.06),
+                                  color: const Color(
+                                    0xFF0F172A,
+                                  ).withValues(alpha: 0.06),
                                   blurRadius: 24,
                                   offset: const Offset(0, 10),
                                 ),
@@ -389,11 +413,14 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
                                           ),
-                                          borderRadius: BorderRadius.circular(18),
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF0F4C81)
-                                                  .withValues(alpha: 0.22),
+                                              color: const Color(
+                                                0xFF0F4C81,
+                                              ).withValues(alpha: 0.22),
                                               blurRadius: 14,
                                               offset: const Offset(0, 6),
                                             ),
@@ -413,7 +440,9 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                                         ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFDCFCE7),
-                                          borderRadius: BorderRadius.circular(20),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
                                         ),
                                         child: const Text(
                                           'STUDENT PORTAL',
@@ -454,33 +483,40 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                                         padding: const EdgeInsets.all(4),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF1F5F9),
-                                          borderRadius: BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           border: Border.all(
                                             color: const Color(0xFFE2E8F0),
                                           ),
                                         ),
                                         child: TabBar(
                                           controller: _tabController,
-                                          onTap: (index) =>
-                                              setState(() => _activeTab = index),
+                                          onTap: (index) => setState(
+                                            () => _activeTab = index,
+                                          ),
                                           dividerColor: Colors.transparent,
-                                          indicatorSize: TabBarIndicatorSize.tab,
+                                          indicatorSize:
+                                              TabBarIndicatorSize.tab,
                                           indicator: BoxDecoration(
                                             color: Colors.white,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                             boxShadow: [
                                               BoxShadow(
-                                                color: Colors.black
-                                                    .withValues(alpha: 0.06),
+                                                color: Colors.black.withValues(
+                                                  alpha: 0.06,
+                                                ),
                                                 blurRadius: 6,
                                                 offset: const Offset(0, 2),
                                               ),
                                             ],
                                           ),
                                           labelColor: const Color(0xFF0F4C81),
-                                          unselectedLabelColor:
-                                              const Color(0xFF64748B),
+                                          unselectedLabelColor: const Color(
+                                            0xFF64748B,
+                                          ),
                                           labelStyle: const TextStyle(
                                             fontWeight: FontWeight.w700,
                                             fontSize: 13,
@@ -492,7 +528,10 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                                                 mainAxisAlignment:
                                                     MainAxisAlignment.center,
                                                 children: [
-                                                  Icon(Icons.key_rounded, size: 16),
+                                                  Icon(
+                                                    Icons.key_rounded,
+                                                    size: 16,
+                                                  ),
                                                   SizedBox(width: 6),
                                                   Flexible(
                                                     child: Text(
@@ -510,8 +549,10 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
                                                 mainAxisAlignment:
                                                     MainAxisAlignment.center,
                                                 children: [
-                                                  Icon(Icons.qr_code_rounded,
-                                                      size: 16),
+                                                  Icon(
+                                                    Icons.qr_code_rounded,
+                                                    size: 16,
+                                                  ),
                                                   SizedBox(width: 6),
                                                   Flexible(
                                                     child: Text(

@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
-  const ExamAuthorityWorkspaceScreen({
-    required this.orgId,
-    super.key,
-  });
+  const ExamAuthorityWorkspaceScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -31,7 +29,10 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -137,7 +138,8 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
                           ),
                           _buildKpiCard(
                             label: 'Predictive Validity',
-                            value: '${(kpis.averagePredictiveValidityIndex * 100).toStringAsFixed(1)}%',
+                            value:
+                                '${(kpis.averagePredictiveValidityIndex * 100).toStringAsFixed(1)}%',
                             subtitle: 'Mock-to-real correlation score',
                             icon: Icons.trending_up,
                             color: const Color(0xFF0284C7),
@@ -169,7 +171,8 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
                               variant: AppButtonVariant.ghost,
                               size: AppButtonSize.sm,
                               icon: Icons.arrow_forward,
-                              onPressed: () => context.push('/exams/repository'),
+                              onPressed: () =>
+                                  context.push('/exams/repository'),
                             ),
                           ],
                         ),
@@ -196,7 +199,9 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
                               final paper = kpis.recentPapers[index];
                               return ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.1),
+                                  backgroundColor: const Color(
+                                    0xFF0284C7,
+                                  ).withValues(alpha: 0.1),
                                   child: const Icon(
                                     Icons.description_outlined,
                                     color: Color(0xFF0284C7),
@@ -204,7 +209,8 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
                                   ),
                                 ),
                                 title: Text(
-                                  paper['title'] as String? ?? 'Examination Paper',
+                                  paper['title'] as String? ??
+                                      'Examination Paper',
                                   style: LearnTzTypography.bodyLarge.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -218,7 +224,8 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
                                 trailing: IconButton(
                                   icon: const Icon(Icons.arrow_forward),
                                   tooltip: 'Inspect',
-                                  onPressed: () => context.push('/exams/repository'),
+                                  onPressed: () =>
+                                      context.push('/exams/repository'),
                                 ),
                               );
                             },
@@ -239,8 +246,11 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: LearnTzColors.error, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: LearnTzColors.error,
+                        size: 48,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Failed to load Examination Authority workspace: $err',
@@ -253,7 +263,9 @@ class ExamAuthorityWorkspaceScreen extends ConsumerWidget {
                         label: 'Retry',
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.md,
-                        onPressed: () => ref.invalidate(examAuthorityWorkspaceKpisProvider(orgId)),
+                        onPressed: () => ref.invalidate(
+                          examAuthorityWorkspaceKpisProvider(orgId),
+                        ),
                       ),
                     ],
                   ),

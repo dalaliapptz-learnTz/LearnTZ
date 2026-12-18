@@ -9,6 +9,10 @@ import '../../features/about/about_screen.dart';
 import '../../features/account/account_screens.dart';
 import '../../features/admin/admin_providers.dart';
 import '../../features/admin/admin_screens.dart';
+import '../../features/admin/screens/teacher_access_admin_screen.dart';
+import '../../features/admin/screens/teacher_access_review_screen.dart';
+import '../../features/admin/screens/teacher_verification_admin_screen.dart';
+import '../../features/admin/screens/teacher_verification_review_screen.dart';
 import '../../features/auth/auth_screens.dart';
 import '../../features/billing/plan_selection_screen.dart';
 import '../../features/billing/subscription_screen.dart';
@@ -43,6 +47,7 @@ import '../../features/exams/screens/national_examination_centre_screen.dart';
 import '../../features/exams/screens/timed_examination_runner_screen.dart';
 import '../../features/help/help_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/learners/learner_providers.dart';
 import '../../features/learners/learner_screens.dart';
 import '../../features/learners/providers/learner_auth_providers.dart';
 import '../../features/learners/screens/child_device_management_screen.dart';
@@ -60,11 +65,30 @@ import '../../features/onboarding/screens/onboarding_confirm_screen.dart';
 import '../../features/onboarding/screens/onboarding_country_screen.dart';
 import '../../features/onboarding/screens/onboarding_otp_screen.dart';
 import '../../features/onboarding/screens/onboarding_register_screen.dart';
+import '../../features/progression/screens/parent_progression_notifications_screen.dart';
 import '../../features/social/screens/community_feed_screen.dart';
+import '../../features/social/screens/parent_social_screen.dart';
+import '../../features/social/screens/parent_social_profile_screen.dart';
+import '../../features/social/screens/school_pages_screen.dart';
+import '../../features/schools/school_application_screen.dart';
+import '../../features/schools/school_page_create_screen.dart';
+import '../../features/admin/screens/school_verification_admin_screen.dart';
 import '../../features/social/screens/communities_hub_screen.dart';
+import '../../features/social/screens/saved_posts_screen.dart';
 import '../../features/social/screens/challenges_and_leaderboard_screen.dart';
+import '../../features/social/screens/contact_matching_screen.dart';
 import '../../features/social/screens/learner_social_profile_screen.dart';
+import '../../features/social/screens/people_you_may_know_screen.dart';
+import '../../features/social/screens/followers_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
+import '../../features/social/screens/blocked_muted_learners_screen.dart';
+import '../../features/teachers/screens/become_teacher_screen.dart';
+import '../../features/teachers/screens/teacher_community_feed_screen.dart';
+import '../../features/teachers/screens/teacher_home_screen.dart';
+import '../../features/teachers/screens/teacher_lessons_screen.dart';
+import '../../features/teachers/screens/teacher_onboarding_screen.dart';
+import '../../features/teachers/screens/teacher_profile_screen.dart';
+import '../../features/teachers/teacher_providers.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
 
@@ -92,6 +116,9 @@ abstract final class AppRoutes {
   static const subscriptions = '/account/subscriptions';
   static const planSelection = '/account/plans';
   static const parentDashboard = '/account/parent-dashboard';
+  static const becomeTeacher = '/account/become-teacher';
+  static const parentProgressionNotifications =
+      '/account/progression-notifications';
   static const curriculumExplorer = '/curriculum/explorer';
   static const learn = '/learn';
   static const revisionCentre = '/learn/revision';
@@ -119,7 +146,15 @@ abstract final class AppRoutes {
   static const adminSupport = '/admin/support';
   static const adminSecurity = '/admin/security';
   static const adminAuditLogs = '/admin/audit-logs';
+  static const adminProgression = '/admin/progression';
   static const adminSettings = '/admin/settings';
+  static const adminTeacherVerification = '/admin/verification';
+  static String adminTeacherVerificationDetail(String applicationId) =>
+      '/admin/verification/$applicationId';
+  static const adminTeacherAccess = '/admin/teacher-access';
+  static const adminSchoolVerification = '/admin/school-pages';
+  static String adminTeacherAccessDetail(String applicationId) =>
+      '/admin/teacher-access/$applicationId';
   static const curriculumAdmin = '/admin/curriculum';
   static const examCentre = '/exams/centre';
   static const examCentreV2 = '/exams/v2';
@@ -136,8 +171,19 @@ abstract final class AppRoutes {
   static const challenges = '/social/challenges';
   static const communities = '/social/communities';
   static const communityFeed = '/social/feed';
+  static const parentSocial = '/social/parent';
+  static const parentSocialProfile = '/social/parent-profile';
+  static const schoolPageDirectory = '/schools';
+  static const schoolPageCreate = '/schools/create';
+  static const schoolApplications = '/schools/applications';
+  static const schoolApplicationForm = '/schools/apply';
   static const notifications = '/social/notifications';
+  static const peopleYouMayKnow = '/social/people';
+  static const contactMatching = '/social/contact-matching';
+  static const blockedMuted = '/social/blocked-muted';
   static const socialProfile = '/social/profile';
+  static const socialFollowers = '/social/followers';
+  static const socialSaved = '/social/saved';
   static String socialProfileFor(String learnerId) =>
       '/social/profile?learnerId=$learnerId';
   static String learnerProfile(String learnerId) =>
@@ -148,6 +194,13 @@ abstract final class AppRoutes {
       '/account/learners/$learnerId/devices';
   static const learnerLogin = '/learner-login';
   static const learnerDashboard = '/learner/dashboard';
+  static const teacher = '/teacher';
+  static const teacherOnboarding = '/teacher/onboarding';
+  static const teacherOnboardingVerification =
+      '/teacher/onboarding?step=verification';
+  static const teacherProfile = '/teacher/profile';
+  static const teacherLessons = '/teacher/lessons';
+  static const teacherSocial = '/teacher/social';
   static const contentStudio = '/content/studio';
   static const contentStudioEditor = '/content/studio/editor';
   static const authorNewLesson = '/content/studio/author-lesson';
@@ -172,6 +225,12 @@ final _routerAuthListenerProvider = Provider<_RouterAuthListener>((ref) {
   ref.listen(activeLearnerSessionProvider, (previous, next) {
     listener.refresh();
   });
+  ref.listen(activeLearnerProvider, (previous, next) {
+    listener.refresh();
+  });
+  ref.listen(myTeacherProfileProvider, (previous, next) {
+    listener.refresh();
+  });
   ref.listen(adminSessionMfaVerifiedProvider, (previous, next) {
     listener.refresh();
   });
@@ -191,6 +250,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final learnerSession = ref.read(activeLearnerSessionProvider);
       final isChildMode = learnerSession.asData?.value != null;
       final isSocialRoute = path.startsWith('/social/');
+      final isParentSocialRoute =
+          path == AppRoutes.parentSocial ||
+          path == AppRoutes.parentSocialProfile ||
+          path == AppRoutes.schoolPageDirectory ||
+          path.startsWith('${AppRoutes.schoolPageDirectory}/');
 
       if (isSocialRoute && !isSignedIn && learnerSession.isLoading) {
         return null;
@@ -213,9 +277,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (isChildMode && !isSignedIn) {
+        // Phase 4: session learners may use own-data social surfaces
+        // (feed, communities, discovery, challenges, own notifications) —
+        // the RPCs authorize the session server-side; parent-only surfaces
+        // stay blocked below.
         if (isSocialRoute &&
+            !isParentSocialRoute &&
             path != AppRoutes.socialProfile &&
-            path != AppRoutes.communityFeed) {
+            path != AppRoutes.communityFeed &&
+            path != AppRoutes.socialSaved &&
+            path != AppRoutes.communities &&
+            path != AppRoutes.challenges &&
+            path != AppRoutes.peopleYouMayKnow &&
+            path != AppRoutes.notifications &&
+            path != AppRoutes.blockedMuted) {
           return AppRoutes.learnerDashboard;
         }
         final isParentAdminRoute =
@@ -235,6 +310,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (path == AppRoutes.learnerDashboard && !isChildMode && !isSignedIn) {
         return AppRoutes.learnerLogin;
+      }
+
+      // Teacher workspace (`/teacher/*`): same auth identity, provisioned
+      // `teacher_profiles` row only. Loading waits; child-mode belongs to
+      // the learner dashboard; signed-out goes to sign-in; a loaded
+      // non-teacher returns to the account hub. Parent access is untouched.
+      final isTeacherRoute =
+          path == AppRoutes.teacher || path.startsWith('${AppRoutes.teacher}/');
+      if (isTeacherRoute) {
+        if (isChildMode) return AppRoutes.learnerDashboard;
+        if (!isSignedIn) {
+          return Uri(
+            path: AppRoutes.signIn,
+            queryParameters: {'next': path},
+          ).toString();
+        }
+        final isProvisioned = ref.read(isProvisionedTeacherProvider);
+        if (isProvisioned == false) return AppRoutes.account;
+        if (isProvisioned == null) return null;
       }
 
       if (isPasswordRecovery && path != AppRoutes.passwordRecovery) {
@@ -320,6 +414,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           (path.startsWith('${AppRoutes.admin}/') && !isAdminPublicRoute) ||
           (path == AppRoutes.learn && !isChildMode) ||
           (path.startsWith('${AppRoutes.learn}/') && !isChildMode) ||
+          path == AppRoutes.schoolPageCreate ||
+          path == AppRoutes.schoolApplications ||
+          path == AppRoutes.schoolApplicationForm ||
+          path.endsWith('/manage') && path.startsWith('${AppRoutes.schoolPageDirectory}/') ||
           (isSocialRoute && !isChildMode) ||
           path == AppRoutes.authorNewLesson ||
           path == AppRoutes.examUpload;
@@ -328,6 +426,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: AppRoutes.signIn,
           queryParameters: {'next': path},
         ).toString();
+      }
+
+      // Learner-scoped social surfaces authorize against a learner
+      // identity, not the parent auth session. A signed-in parent with no
+      // active learner landing here (e.g. a deep link or refresh) would see
+      // the dead-end "select an active learner" gate; send them to the
+      // parent dashboard, where the per-learner Community buttons activate
+      // a learner first. Contact matching is parent-scoped, and a profile
+      // deep link naming a learner is viewable as a public profile.
+      final hasActiveLearner =
+          ref.read(activeLearnerProvider) != null ||
+          learnerSession.asData?.value != null;
+      final isProfileDeepLink =
+          path == AppRoutes.socialProfile &&
+          (state.uri.queryParameters['learnerId']?.isNotEmpty ?? false);
+      if (isSocialRoute &&
+          isSignedIn &&
+          !isChildMode &&
+          !learnerSession.isLoading &&
+          !hasActiveLearner &&
+          path != AppRoutes.contactMatching &&
+          !isParentSocialRoute &&
+          !isProfileDeepLink) {
+        return AppRoutes.parentDashboard;
       }
 
       final isAuthenticationRoute = {
@@ -465,6 +587,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.parentDashboard,
             builder: (context, state) => const ParentDashboardScreen(),
           ),
+          // Self-service teacher access application (Increment A1). Lives
+          // under /account (signed-in protected, child-mode blocked by the
+          // parent-admin-route rule) — NOT under /teacher/*, whose guard
+          // requires an already-provisioned teacher_profiles row.
+          GoRoute(
+            path: AppRoutes.becomeTeacher,
+            builder: (context, state) => const BecomeTeacherScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.parentProgressionNotifications,
+            builder: (context, state) =>
+                const ParentProgressionNotificationsScreen(),
+          ),
           GoRoute(
             path: AppRoutes.curriculumExplorer,
             builder: (context, state) => const CurriculumExplorerScreen(),
@@ -590,6 +725,36 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: AppRoutes.adminProgression,
+            builder: (context, state) => const SuperAdminControlCentreScreen(
+              initialModule: 'progression',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminTeacherVerification,
+            builder: (context, state) => const TeacherVerificationAdminScreen(),
+          ),
+          GoRoute(
+            path: '/admin/verification/:applicationId',
+            builder: (context, state) => TeacherVerificationReviewScreen(
+              applicationId: state.pathParameters['applicationId']!,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminTeacherAccess,
+            builder: (context, state) => const TeacherAccessAdminScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.adminSchoolVerification,
+            builder: (context, state) => const SchoolVerificationAdminScreen(),
+          ),
+          GoRoute(
+            path: '/admin/teacher-access/:applicationId',
+            builder: (context, state) => TeacherAccessReviewScreen(
+              applicationId: state.pathParameters['applicationId']!,
+            ),
+          ),
+          GoRoute(
             path: AppRoutes.adminSettings,
             builder: (context, state) =>
                 const SuperAdminControlCentreScreen(initialModule: 'security'),
@@ -610,7 +775,54 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.communityFeed,
-            builder: (context, state) => const CommunityFeedScreen(),
+            builder: (context, state) => CommunityFeedScreen(
+              communityId: state.uri.queryParameters['communityId'],
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.parentSocial,
+            builder: (context, state) => const ParentSocialScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.parentSocialProfile,
+            builder: (context, state) => ParentSocialProfileScreen(
+              userId: state.uri.queryParameters['userId'] ?? '',
+              kind: state.uri.queryParameters['kind'] ?? 'parent',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.schoolPageDirectory,
+            builder: (context, state) => const SchoolPageDirectoryScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.schoolPageCreate,
+            builder: (context, state) => const SchoolPageCreateWizardScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.schoolApplications,
+            builder: (context, state) => const SchoolApplicationsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.schoolApplicationForm,
+            builder: (context, state) => SchoolApplicationFormScreen(
+              initialApplicationId: state.uri.queryParameters['edit'],
+            ),
+          ),
+          GoRoute(
+            path: '${AppRoutes.schoolPageDirectory}/:schoolPageId/manage',
+            builder: (context, state) => SchoolPageManageScreen(
+              schoolPageId: state.pathParameters['schoolPageId']!,
+            ),
+          ),
+          GoRoute(
+            path: '${AppRoutes.schoolPageDirectory}/:schoolPageId',
+            builder: (context, state) => SchoolPublicPageScreen(
+              schoolPageId: state.pathParameters['schoolPageId']!,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.socialSaved,
+            builder: (context, state) => const SavedPostsScreen(),
           ),
           GoRoute(
             path: AppRoutes.communities,
@@ -621,8 +833,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ChallengesAndLeaderboardScreen(),
           ),
           GoRoute(
+            path: AppRoutes.peopleYouMayKnow,
+            builder: (context, state) => const PeopleYouMayKnowScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.socialFollowers,
+            builder: (context, state) => FollowersScreen(
+              learnerId: state.uri.queryParameters['learnerId'],
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.contactMatching,
+            builder: (context, state) => const ContactMatchingScreen(),
+          ),
+          GoRoute(
             path: AppRoutes.notifications,
             builder: (context, state) => const NotificationsCenterScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.blockedMuted,
+            builder: (context, state) => const BlockedMutedLearnersScreen(),
           ),
           GoRoute(
             path: '/account/learners/:learnerId',
@@ -783,6 +1013,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.contentStudioMedia,
             builder: (context, state) => const ContentMediaLibraryScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacher,
+            builder: (context, state) => const TeacherHomeScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherOnboarding,
+            builder: (context, state) => TeacherOnboardingScreen(
+              startAtVerificationStep:
+                  state.uri.queryParameters['step'] == 'verification',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherProfile,
+            builder: (context, state) => const TeacherProfileScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherLessons,
+            builder: (context, state) => const TeacherLessonsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherSocial,
+            builder: (context, state) => const TeacherCommunityFeedScreen(),
           ),
         ],
       ),

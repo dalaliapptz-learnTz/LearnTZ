@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class RegionalDistrictWorkspaceScreen extends ConsumerWidget {
-  const RegionalDistrictWorkspaceScreen({
-    required this.orgId,
-    super.key,
-  });
+  const RegionalDistrictWorkspaceScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -31,7 +29,10 @@ class RegionalDistrictWorkspaceScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -130,7 +131,8 @@ class RegionalDistrictWorkspaceScreen extends ConsumerWidget {
                           ),
                           _buildKpiCard(
                             label: 'Avg Mock Score',
-                            value: '${kpis.averageMockPerformancePct.toStringAsFixed(1)}%',
+                            value:
+                                '${kpis.averageMockPerformancePct.toStringAsFixed(1)}%',
                             subtitle: 'Latest regional assessments',
                             icon: Icons.analytics_outlined,
                             color: LearnTzColors.accent,
@@ -171,7 +173,8 @@ class RegionalDistrictWorkspaceScreen extends ConsumerWidget {
                               variant: AppButtonVariant.ghost,
                               size: AppButtonSize.sm,
                               icon: Icons.add,
-                              onPressed: () => context.push('/enterprise/register'),
+                              onPressed: () =>
+                                  context.push('/enterprise/register'),
                             ),
                           ],
                         ),
@@ -198,7 +201,8 @@ class RegionalDistrictWorkspaceScreen extends ConsumerWidget {
                               final school = kpis.schoolsInJurisdiction[index];
                               return ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: LearnTzColors.primary.withValues(alpha: 0.1),
+                                  backgroundColor: LearnTzColors.primary
+                                      .withValues(alpha: 0.1),
                                   child: const Icon(
                                     Icons.school,
                                     color: LearnTzColors.primary,
@@ -243,8 +247,11 @@ class RegionalDistrictWorkspaceScreen extends ConsumerWidget {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: LearnTzColors.error, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: LearnTzColors.error,
+                        size: 48,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Failed to load Governance Office workspace: $err',
@@ -257,7 +264,9 @@ class RegionalDistrictWorkspaceScreen extends ConsumerWidget {
                         label: 'Retry',
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.md,
-                        onPressed: () => ref.invalidate(governanceOfficeWorkspaceKpisProvider(orgId)),
+                        onPressed: () => ref.invalidate(
+                          governanceOfficeWorkspaceKpisProvider(orgId),
+                        ),
                       ),
                     ],
                   ),

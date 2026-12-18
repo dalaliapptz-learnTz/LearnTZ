@@ -51,6 +51,20 @@ class OnboardingSessionNotifier extends Notifier<OnboardingSession> {
     _persist();
   }
 
+  /// Records the mandatory account role chosen by the user during
+  /// onboarding ('parent' or 'teacher'). Once set, later calls with a
+  /// different value are ignored — role selection is a one-time,
+  /// first-time choice and cannot silently change.
+  void setAccountRole(String role) {
+    if (role != 'parent' && role != 'teacher') return;
+    if (state.accountRole != null && state.accountRole != role) {
+      // A role was already chosen; silently switching is forbidden.
+      return;
+    }
+    state = state.copyWith(accountRole: role, lastUpdated: DateTime.now());
+    _persist();
+  }
+
   void setParentRegistration({
     required String fullName,
     required String phoneNumber,
