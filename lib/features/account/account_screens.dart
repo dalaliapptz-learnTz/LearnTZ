@@ -23,6 +23,7 @@ import '../gamification/gamification_models.dart';
 import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
 import '../learning/learning_models.dart';
+import '../social/social_providers.dart';
 import '../learning/learning_providers.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
@@ -821,24 +822,58 @@ class AccountScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           _WorkspaceShortcutTile(
-            icon: Icons.add_business_outlined,
-            title: l10n.schoolPagesApply,
-            subtitle: l10n.schoolPagesInstitutionalDetails,
-            onTap: () => context.push(AppRoutes.schoolApplicationForm),
-          ),
-          const SizedBox(height: 8),
-          _WorkspaceShortcutTile(
-            icon: Icons.assignment_outlined,
-            title: l10n.schoolPagesApplications,
-            subtitle: l10n.schoolPagesVerificationCentre,
-            onTap: () => context.push(AppRoutes.schoolApplications),
-          ),
-          const SizedBox(height: 8),
-          _WorkspaceShortcutTile(
             icon: Icons.public_outlined,
             title: l10n.schoolPagesDiscoverAction,
             subtitle: l10n.schoolPagesTitle,
             onTap: () => context.push(AppRoutes.schoolPageDirectory),
+          ),
+          const SizedBox(height: 8),
+          Consumer(
+            builder: (context, ref, _) => FutureBuilder<List<Map<String, dynamic>>>(
+              future: ref.read(supabaseClientProvider)?.auth.currentSession == null
+                  ? Future.value(const <Map<String, dynamic>>[])
+                  : ref
+                      .read(socialRepositoryProvider)
+                      .getMyManagedSchoolPages()
+                      .catchError((_) => <Map<String, dynamic>>[]),
+              builder: (context, snapshot) {
+                final pages = snapshot.data ?? const <Map<String, dynamic>>[];
+                if (pages.isNotEmpty) {
+                  return Column(
+                    children: pages.map((page) {
+                      final pageId = page['id']?.toString() ?? '';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _WorkspaceShortcutTile(
+                          icon: Icons.school_outlined,
+                          title: page['display_name']?.toString() ?? l10n.schoolPagesTitle,
+                          subtitle:
+                              '${page['publication_status'] ?? 'published'} · ${page['verification_status'] ?? 'unverified'}',
+                          onTap: () => context.push('${AppRoutes.schoolPageDirectory}/$pageId'),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                }
+                return Column(
+                  children: [
+                    _WorkspaceShortcutTile(
+                      icon: Icons.add_business_outlined,
+                      title: l10n.schoolPagesApply,
+                      subtitle: l10n.schoolPagesInstitutionalDetails,
+                      onTap: () => context.push(AppRoutes.schoolApplicationForm),
+                    ),
+                    const SizedBox(height: 8),
+                    _WorkspaceShortcutTile(
+                      icon: Icons.assignment_outlined,
+                      title: l10n.schoolPagesApplications,
+                      subtitle: l10n.schoolPagesVerificationCentre,
+                      onTap: () => context.push(AppRoutes.schoolApplications),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
