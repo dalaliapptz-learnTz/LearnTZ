@@ -243,6 +243,7 @@ class _SchoolPublicPageScreenState
     extends ConsumerState<SchoolPublicPageScreen> {
   late Future<Map<String, dynamic>?> _page;
   late Future<List<Map<String, dynamic>>> _posts;
+  late Future<List<Map<String, dynamic>>> _media;
 
   @override
   void initState() {
@@ -250,6 +251,7 @@ class _SchoolPublicPageScreenState
     final repo = ref.read(socialRepositoryProvider);
     _page = repo.getSchoolPagePublicProfile(widget.schoolPageId);
     _posts = repo.getSchoolPagePosts(widget.schoolPageId);
+    _media = repo.getSchoolPageMedia(widget.schoolPageId).catchError((_) => <Map<String, dynamic>>[]);
   }
 
   @override
@@ -446,15 +448,62 @@ class _SchoolPublicPageScreenState
                           return Column(
                             children: posts
                                 .map(
-                                  (post) => ListTile(
+                                  (post) {
+                                    final media = (post['media'] as List?) ?? const [];
+                                    return ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(
+                                        post['title']?.toString() ?? '',
+                                      ),
+                                      subtitle: Text(
+                                        '${post['author_name'] ?? 'School Staff'}\n${post['content'] ?? ''}\n'
+                                        '👍 ${post['likes_count'] ?? 0} · 💬 ${post['comments_count'] ?? 0} · ↗ ${post['shares_count'] ?? 0}'
+                                        '${media.isNotEmpty ? ' · 📎 ${media.length} media' : ''}',
+                                      ),
+                                      isThreeLine: true,
+                                    );
+                                  },
+                                )
+                                .toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Photos, Videos & Documents',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: _media,
+                        builder: (context, mediaSnap) {
+                          final items = mediaSnap.data ?? const [];
+                          if (items.isEmpty) {
+                            return const Text('No public media uploaded yet.');
+                          }
+                          return Column(
+                            children: items
+                                .map(
+                                  (m) => ListTile(
                                     contentPadding: EdgeInsets.zero,
+                                    leading: Icon(switch (m['media_kind']) {
+                                      'video' => Icons.videocam_outlined,
+                                      'document' => Icons.picture_as_pdf_outlined,
+                                      _ => Icons.image_outlined,
+                                    }),
                                     title: Text(
-                                      post['title']?.toString() ?? '',
+                                      m['title']?.toString() ?? m['media_kind'].toString(),
                                     ),
-                                    subtitle: Text(
-                                      '${post['author_name'] ?? 'School Staff'}\n${post['content'] ?? ''}',
-                                    ),
-                                    isThreeLine: true,
+                                    subtitle: Text('${m['media_kind']} • ${m['mime_type']}'),
                                   ),
                                 )
                                 .toList(),

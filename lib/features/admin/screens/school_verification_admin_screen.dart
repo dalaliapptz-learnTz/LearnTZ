@@ -39,15 +39,16 @@ class _SchoolVerificationAdminScreenState
   final _search = TextEditingController();
   String? _status;
 
-  // Audit logs state
+  // Audit logs & Reports state
   late Future<List<Map<String, dynamic>>> _auditLogs;
+  late Future<List<Map<String, dynamic>>> _reports;
 
   SocialRepository get _repository => ref.read(socialRepositoryProvider);
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _refreshAll();
   }
 
@@ -75,6 +76,9 @@ class _SchoolVerificationAdminScreenState
         search: _search.text.trim(),
       );
       _auditLogs = _repository.getAdminSchoolPageAuditLogs();
+      _reports = _repository.getAdminSchoolPageReports(
+        countryCode: _countryFilter,
+      );
     });
   }
 
@@ -349,6 +353,7 @@ class _SchoolVerificationAdminScreenState
             Tab(text: 'Overview'),
             Tab(text: 'All School Pages'),
             Tab(text: 'Verification Queue'),
+            Tab(text: 'Reports & Moderation'),
             Tab(text: 'Audit History'),
           ],
         ),
@@ -383,6 +388,7 @@ class _SchoolVerificationAdminScreenState
           _buildOverviewTab(),
           _buildDirectoryTab(),
           _buildQueueTab(l10n),
+          _buildReportsTab(),
           _buildAuditTab(),
         ],
       ),
@@ -700,6 +706,61 @@ class _SchoolVerificationAdminScreenState
         ),
       ),
     ],
+  );
+
+  Widget _buildReportsTab() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _reports,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final rows = snapshot.data ?? const [];
+      if (rows.isEmpty) {
+        return const Center(child: Text('No reported school pages or posts.'));
+      }
+      return ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: rows.length,
+        itemBuilder: (context, i) {
+          final report = rows[i];
+          final isPost = report['target_type'] == 'post';
+          return Card(
+            child: ListTile(
+              title: Text(
+                '${report['school_page_name'] ?? 'School Page'} · ${report['reason'] ?? ''}',
+              ),
+              subtitle: Text(
+                '${report['country_code'] ?? ''} • Status: ${report['status']}'
+                '${isPost ? '\nPost: ${report['post_title'] ?? ''}' : ''}',
+              ),
+              isThreeLine: isPost,
+              trailing: isPost
+                  ? TextButton(
+                      onPressed: () async {
+                        final reason = await _promptReason(
+                          title: 'Hide Reported Post',
+                          label: 'Moderation reason (min 5 chars)',
+                        );
+                        if (reason == null) return;
+                        await _repository.moderateSchoolPagePostAdmin(
+                          postId: report['target_id'].toString(),
+                          status: 'hidden',
+                          reason: reason,
+                        );
+                        _refreshAll();
+                      },
+                      child: const Text('Hide Post'),
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.open_in_new),
+                      onPressed: () =>
+                          context.push('/schools/${report['school_page_id']}'),
+                    ),
+            ),
+          );
+        },
+      );
+    },
   );
 
   Widget _buildAuditTab() => FutureBuilder<List<Map<String, dynamic>>>(

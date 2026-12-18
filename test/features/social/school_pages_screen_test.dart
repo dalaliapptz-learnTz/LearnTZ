@@ -164,6 +164,16 @@ class _SchoolRepository extends SocialRepository {
   };
 
   @override
+  Future<List<Map<String, dynamic>>> getAdminSchoolPageReports({
+    String? countryCode,
+  }) async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolPageManagePosts(
+    String schoolPageId,
+  ) async => getSchoolPagePosts(schoolPageId);
+
+  @override
   Future<List<Map<String, dynamic>>> getAdminSchoolPageAuditLogs({
     String? schoolPageId,
     int limit = 50,
@@ -545,6 +555,7 @@ void main() {
     expect(find.text('Overview'), findsOneWidget);
     expect(find.text('All School Pages'), findsOneWidget);
     expect(find.text('Verification Queue'), findsOneWidget);
+    expect(find.text('Reports & Moderation'), findsOneWidget);
     expect(find.text('Audit History'), findsOneWidget);
     expect(find.text('Total Schools'), findsOneWidget);
   });

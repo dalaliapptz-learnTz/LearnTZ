@@ -193,7 +193,7 @@ end $$;
 select ok(true, 'Full independent lifecycle (parent block, cross-school block, immediate publish, duplicate block, reject preserves publish, resubmit+approve badge, revoke preserves publish, independent moderation) passed');
 select matches(pg_get_functiondef('public.get_admin_school_pages_overview(text)'::regprocedure), 'verified_schools', 'Super Admin overview RPC exists');
 select matches(pg_get_functiondef('public.get_admin_school_pages_directory(text,text,text,text,text,integer,integer)'::regprocedure), 'publication_status', 'Super Admin directory RPC exists');
-select matches(pg_get_functiondef('public.create_school_page_post(uuid,text,text,text)'::regprocedure), 'school_page_id', 'School page posts RPC reuses social_posts');
+select matches(pg_get_functiondef('public.create_school_page_post(uuid,text,text,text,text,timestamp with time zone,jsonb)'::regprocedure), 'school_page_id', 'School page posts RPC reuses social_posts');
 select matches(pg_get_functiondef('public.get_school_page_posts(uuid,integer,integer)'::regprocedure), 'publication_status', 'School page posts reader enforces publication_status');
 select matches(pg_get_functiondef('public.assign_school_verification_reviewer(uuid,uuid,text,text)'::regprocedure), 'can_admin_education_country', 'Reviewer assignment is country-admin scoped');
 select matches(pg_get_functiondef('public.withdraw_school_verification_application(uuid)'::regprocedure), 'withdrawn', 'Applicant can withdraw active verification application');

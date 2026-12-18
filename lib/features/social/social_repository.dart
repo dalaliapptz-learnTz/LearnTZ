@@ -751,6 +751,9 @@ class SocialRepository {
     required String title,
     required String content,
     String postType = 'resource_share',
+    String status = 'published',
+    DateTime? scheduledFor,
+    List<Map<String, dynamic>> media = const [],
   }) async {
     final result = await _supabase.rpc(
       'create_school_page_post',
@@ -759,10 +762,83 @@ class SocialRepository {
         'p_title': title,
         'p_content': content,
         'p_post_type': postType,
+        'p_status': status,
+        if (scheduledFor != null)
+          'p_scheduled_for': scheduledFor.toUtc().toIso8601String(),
+        'p_media': media,
       },
     );
     if (result is Map) return Map<String, dynamic>.from(result);
     throw StateError('Invalid school page post response');
+  }
+
+  Future<Map<String, dynamic>> publishSchoolPageDraft(String postId) async {
+    final result = await _supabase.rpc(
+      'publish_school_page_draft',
+      params: {'p_post_id': postId},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolPageManagePosts(
+    String schoolPageId,
+  ) async {
+    final result = await _supabase.rpc(
+      'get_school_page_manage_posts',
+      params: {'p_school_page_id': schoolPageId},
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> uploadSchoolPagePostMedia({
+    required String schoolPageId,
+    required Uint8List bytes,
+    required String filename,
+    required String mimeType,
+    required String mediaKind,
+  }) async {
+    final safeName = filename.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path =
+        'school-pages/$schoolPageId/posts/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+    await _supabase.storage.from('social-media').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: mimeType, upsert: true),
+        );
+    return {
+      'storage_path': path,
+      'media_kind': mediaKind,
+      'mime_type': mimeType,
+      'file_size_bytes': bytes.length,
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminSchoolPageReports({
+    String? countryCode,
+  }) async {
+    final result = await _supabase.rpc(
+      'get_admin_school_page_reports',
+      params: {'p_country_code': ?countryCode},
+    );
+    if (result is List) {
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> moderateSchoolPagePostAdmin({
+    required String postId,
+    required String status,
+    required String reason,
+  }) async {
+    final result = await _supabase.rpc(
+      'moderate_school_page_post_admin',
+      params: {'p_post_id': postId, 'p_status': status, 'p_reason': reason},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
   }
 
   Future<List<Map<String, dynamic>>> getSchoolPagePosts(

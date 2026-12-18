@@ -52,6 +52,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
 
   Map<String, dynamic>? _profile;
   List<Map<String, dynamic>> _posts = const [];
+  List<Map<String, dynamic>> _pendingPostMedia = const [];
   List<Map<String, dynamic>> _media = const [];
   List<Map<String, dynamic>> _comments = const [];
   List<Map<String, dynamic>> _staff = const [];
@@ -107,7 +108,9 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
         return;
       }
       final results = await Future.wait([
-        _repo.getSchoolPagePosts(widget.schoolPageId),
+        _repo.getSchoolPageManagePosts(widget.schoolPageId).catchError(
+              (_) => _repo.getSchoolPagePosts(widget.schoolPageId),
+            ),
         _repo.getSchoolPageMedia(widget.schoolPageId),
         _repo.getSchoolPageStaff(widget.schoolPageId).catchError((_) => <Map<String, dynamic>>[]),
         _repo.getSchoolPageComments(widget.schoolPageId).catchError((_) => <Map<String, dynamic>>[]),
@@ -149,7 +152,48 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  Future<void> _publishPost() async {
+  Future<void> _attachPostMedia(String mediaKind) async {
+    final allowed = mediaKind == 'video'
+        ? ['mp4', 'mov', 'webm']
+        : ['jpg', 'jpeg', 'png', 'webp'];
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: allowed,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    final bytes = file.bytes;
+    if (bytes == null) {
+      _snack('Unable to read selected file.');
+      return;
+    }
+    final mime = _inferMime(file.extension ?? allowed.first, mediaKind);
+    setState(() => _busy = true);
+    try {
+      final uploaded = await _repo.uploadSchoolPagePostMedia(
+        schoolPageId: widget.schoolPageId,
+        bytes: bytes,
+        filename: file.name,
+        mimeType: mime,
+        mediaKind: mediaKind,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pendingPostMedia = [
+          ..._pendingPostMedia,
+          {...uploaded, 'title': file.name},
+        ];
+      });
+      _snack('${mediaKind == 'video' ? 'Video' : 'Image'} attached.');
+    } catch (e) {
+      _snack('$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _publishPost({String status = 'published', DateTime? scheduledFor}) async {
     if (_postTitle.text.trim().length < 4 || _postContent.text.trim().length < 10) {
       _snack('Enter a title (4+ chars) and content (10+ chars).');
       return;
@@ -160,10 +204,14 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
         schoolPageId: widget.schoolPageId,
         title: _postTitle.text.trim(),
         content: _postContent.text.trim(),
+        status: status,
+        scheduledFor: scheduledFor,
+        media: _pendingPostMedia,
       );
       _postTitle.clear();
       _postContent.clear();
-      _snack('Post published!');
+      setState(() => _pendingPostMedia = const []);
+      _snack(status == 'draft' ? 'Draft saved!' : 'Post published!');
       await _loadAll();
     } catch (e) {
       _snack('$e');
@@ -468,10 +516,58 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                   ),
                 ),
                 const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: (_busy || suspended) ? null : _publishPost,
-                  icon: const Icon(Icons.send),
-                  label: const Text('Publish Post'),
+                if (_pendingPostMedia.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _pendingPostMedia
+                        .map(
+                          (m) => InputChip(
+                            avatar: Icon(
+                              m['media_kind'] == 'video'
+                                  ? Icons.videocam_outlined
+                                  : Icons.image_outlined,
+                              size: 16,
+                            ),
+                            label: Text(m['title']?.toString() ?? m['media_kind'].toString()),
+                            onDeleted: _busy
+                                ? null
+                                : () => setState(() {
+                                    _pendingPostMedia = _pendingPostMedia
+                                        .where((x) => x['storage_path'] != m['storage_path'])
+                                        .toList();
+                                  }),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: (_busy || suspended) ? null : () => _attachPostMedia('image'),
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: const Text('Attach Photo'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: (_busy || suspended) ? null : () => _attachPostMedia('video'),
+                      icon: const Icon(Icons.video_call_outlined),
+                      label: const Text('Attach Video'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: (_busy || suspended) ? null : () => _publishPost(status: 'draft'),
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text('Save Draft'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: (_busy || suspended) ? null : () => _publishPost(status: 'published'),
+                      icon: const Icon(Icons.send),
+                      label: const Text('Publish Post'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -484,28 +580,58 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
           const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No posts published yet.')))
         else
           ..._posts.map(
-            (post) => Card(
-              child: ListTile(
-                title: Text(post['title']?.toString() ?? ''),
-                subtitle: Text('${post['content'] ?? ''}\nBy ${post['author_name'] ?? 'Staff'}'),
-                isThreeLine: true,
-                trailing: Wrap(
-                  spacing: 4,
-                  children: [
-                    IconButton(
-                      tooltip: 'Edit Post',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: _busy ? null : () => _editPost(post),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete Post',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: _busy ? null : () => _deletePost(post['id'].toString()),
-                    ),
-                  ],
+            (post) {
+              final isDraft = post['status'] == 'draft';
+              final mediaCount = (post['media'] as List?)?.length ?? 0;
+              return Card(
+                child: ListTile(
+                  title: Row(
+                    children: [
+                      Expanded(child: Text(post['title']?.toString() ?? '')),
+                      if (isDraft) const Chip(label: Text('Draft')),
+                    ],
+                  ),
+                  subtitle: Text(
+                    '${post['content'] ?? ''}\nBy ${post['author_name'] ?? 'Staff'}'
+                    '${mediaCount > 0 ? ' • $mediaCount media' : ''}',
+                  ),
+                  isThreeLine: true,
+                  trailing: Wrap(
+                    spacing: 4,
+                    children: [
+                      if (isDraft)
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  setState(() => _busy = true);
+                                  try {
+                                    await _repo.publishSchoolPageDraft(post['id'].toString());
+                                    _snack('Draft published!');
+                                    await _loadAll();
+                                  } catch (e) {
+                                    _snack('$e');
+                                  } finally {
+                                    if (mounted) setState(() => _busy = false);
+                                  }
+                                },
+                          child: const Text('Publish'),
+                        ),
+                      IconButton(
+                        tooltip: 'Edit Post',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: _busy ? null : () => _editPost(post),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete Post',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: _busy ? null : () => _deletePost(post['id'].toString()),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
       ],
     );
