@@ -335,8 +335,9 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
     );
   }
 
-  /// Pull-to-refresh: refetch head without duplicating or clearing existing
-  /// posts on failure, and prevent concurrent refresh calls.
+  /// Pull-to-refresh: refetch head; server response replaces cached posts
+  /// wholesale, evicting anything no longer visible (revocation-safe), while
+  /// keeping existing posts intact if the refresh request fails.
   Future<void> refresh() async {
     final current = state.asData?.value;
     if (current?.isRefreshing == true) return;
@@ -346,27 +347,7 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
     try {
       final page = await _fetch(cursor: null);
       await _cache.save(arg.viewerId, _cacheScope(arg), page);
-      final latest = state.asData?.value;
-      if (latest == null) {
-        state = AsyncData(_stateFrom(page));
-        return;
-      }
-      final seen = <String>{};
-      final merged = <SocialPost>[
-        for (final p in page.posts)
-          if (seen.add(p.id)) p,
-        for (final p in latest.posts)
-          if (seen.add(p.id)) p,
-      ];
-      state = AsyncData(
-        latest.copyWith(
-          posts: merged,
-          pendingNewPosts: const [],
-          hasMore: latest.hasMore || page.hasMore,
-          nextCursor: latest.nextCursor ?? page.nextCursor,
-          isRefreshing: false,
-        ),
-      );
+      state = AsyncData(_stateFrom(page));
     } catch (_) {
       final latest = state.asData?.value;
       if (latest != null) {
@@ -1063,8 +1044,8 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
     );
   }
 
-  /// Pull-to-refresh: refetch head without duplicating or clearing existing
-  /// posts on failure, and prevent concurrent refresh calls.
+  /// Pull-to-refresh: refetch head; the server response replaces posts
+  /// wholesale while keeping existing posts intact on failure.
   Future<void> refresh() async {
     final current = state.asData?.value;
     if (current?.isRefreshing == true) return;
@@ -1073,27 +1054,7 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
     }
     try {
       final page = await _fetch(cursor: null);
-      final latest = state.asData?.value;
-      if (latest == null) {
-        state = AsyncData(_stateFrom(page));
-        return;
-      }
-      final seen = <String>{};
-      final merged = <SocialPost>[
-        for (final p in page.posts)
-          if (seen.add(p.id)) p,
-        for (final p in latest.posts)
-          if (seen.add(p.id)) p,
-      ];
-      state = AsyncData(
-        latest.copyWith(
-          posts: merged,
-          pendingNewPosts: const [],
-          hasMore: latest.hasMore || page.hasMore,
-          nextCursor: latest.nextCursor ?? page.nextCursor,
-          isRefreshing: false,
-        ),
-      );
+      state = AsyncData(_stateFrom(page));
     } catch (_) {
       final latest = state.asData?.value;
       if (latest != null) {
