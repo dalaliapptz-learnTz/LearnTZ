@@ -1,4 +1,5 @@
 name: Build Android APK & App Bundle
+run-name: "Android Build • ${{ github.event_name }} • ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
 
 on:
   push:
