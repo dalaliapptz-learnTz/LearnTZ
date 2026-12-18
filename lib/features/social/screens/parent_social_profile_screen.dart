@@ -67,31 +67,53 @@ class ParentSocialProfileScreen extends ConsumerWidget {
                       l10n.parentSocialFollowers(data['followers_count'] ?? 0),
                     ),
                     const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        await ref
-                            .read(socialRepositoryProvider)
-                            .toggleParentSocialFollow(
-                              targetKind: kind,
-                              targetId: userId,
-                            );
-                        ref.invalidate(
-                          parentSocialPublicProfileProvider((
-                            kind: kind,
-                            userId: userId,
-                          )),
+                    Builder(
+                      builder: (context) {
+                        final followState = ref.watch(
+                          globalFollowStateProvider,
+                        );
+                        final isFollowing = followState.isFollowing(
+                          kind,
+                          userId,
+                          fallback: data['viewer_is_following'] == true,
+                        );
+                        return FilledButton.icon(
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(globalFollowStateProvider.notifier)
+                                  .toggleFollow(
+                                    viewerRole: 'parent',
+                                    targetKind: kind,
+                                    targetId: userId,
+                                    currentFollowing: isFollowing,
+                                  );
+                              ref.invalidate(
+                                parentSocialPublicProfileProvider((
+                                  kind: kind,
+                                  userId: userId,
+                                )),
+                              );
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('$e')),
+                                );
+                              }
+                            }
+                          },
+                          icon: Icon(
+                            isFollowing
+                                ? Icons.person_remove
+                                : Icons.person_add_alt_1,
+                          ),
+                          label: Text(
+                            isFollowing
+                                ? l10n.parentSocialUnfollow
+                                : l10n.parentSocialFollow,
+                          ),
                         );
                       },
-                      icon: Icon(
-                        data['viewer_is_following'] == true
-                            ? Icons.person_remove
-                            : Icons.person_add_alt_1,
-                      ),
-                      label: Text(
-                        data['viewer_is_following'] == true
-                            ? l10n.parentSocialUnfollow
-                            : l10n.parentSocialFollow,
-                      ),
                     ),
                   ],
                 ),

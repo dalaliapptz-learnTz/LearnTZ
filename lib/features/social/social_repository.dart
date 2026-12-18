@@ -1136,6 +1136,66 @@ class SocialRepository {
     return result is Map ? Map<String, dynamic>.from(result) : const {};
   }
 
+  Future<Map<String, dynamic>?> getLearnEAProfile() async {
+    final result = await _supabase.rpc('get_learnea_official_page');
+    return result is Map ? Map<String, dynamic>.from(result) : null;
+  }
+
+  Future<SocialFeedPage> getSchoolPageGlobalFeed({
+    required String schoolPageId,
+    SocialFeedCursor? cursor,
+    int limit = 20,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_school_page_global_feed',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_limit': limit,
+        'p_cursor_published_at': ?cursor?.createdAt.toUtc().toIso8601String(),
+        'p_cursor_id': ?cursor?.id,
+      },
+    );
+    if (response is Map) {
+      return SocialFeedPage.fromJson(Map<String, dynamic>.from(response));
+    }
+    throw StateError('Invalid school page global feed response');
+  }
+
+  Future<Map<String, dynamic>> toggleSchoolPagePostReaction({
+    required String schoolPageId,
+    required String postId,
+    String reactionType = 'helpful',
+  }) async {
+    final response = await _supabase.rpc(
+      'toggle_school_page_post_reaction',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_post_id': postId,
+        'p_reaction_type': reactionType,
+      },
+    );
+    return response is Map ? Map<String, dynamic>.from(response) : const {};
+  }
+
+  Future<Map<String, dynamic>> addSchoolPageComment({
+    required String schoolPageId,
+    required String postId,
+    required String content,
+    String? parentCommentId,
+  }) async {
+    final response = await _supabase.rpc(
+      'add_school_page_comment',
+      params: {
+        'p_school_page_id': schoolPageId,
+        'p_post_id': postId,
+        'p_content': content,
+        'p_parent_comment_id': ?parentCommentId,
+      },
+    );
+    if (response is Map) return Map<String, dynamic>.from(response);
+    throw StateError('Invalid school page comment response');
+  }
+
   Future<Map<String, dynamic>> toggleParentSocialFollow({
     required String targetKind,
     required String targetId,
@@ -1771,6 +1831,25 @@ class SocialRepository {
       params: {
         'p_follower_learner_id': followerLearnerId,
         'p_target_teacher_user_id': targetTeacherUserId,
+        'p_session_token': ?sessionToken,
+      },
+      action: 'follow_toggle',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'unfollowed', 'is_following': false};
+  }
+
+  Future<Map<String, dynamic>> toggleFollowLearnerParentTarget({
+    required String followerLearnerId,
+    required String targetParentUserId,
+    String? sessionToken,
+  }) async {
+    final response = await _guardedRpc(
+      'toggle_follow_learner_parent_target',
+      params: {
+        'p_follower_learner_id': followerLearnerId,
+        'p_target_parent_user_id': targetParentUserId,
         'p_session_token': ?sessionToken,
       },
       action: 'follow_toggle',
@@ -3272,6 +3351,19 @@ class SocialRepository {
         'p_target_learner_id': ?targetLearnerId,
         'p_target_teacher_user_id': ?targetTeacherUserId,
       },
+      action: 'follow_toggle',
+    );
+    if (response is Map<String, dynamic>) return response;
+    if (response is Map) return Map<String, dynamic>.from(response);
+    return {'action': 'unfollowed', 'is_following': false};
+  }
+
+  Future<Map<String, dynamic>> toggleFollowTeacherParentTarget({
+    required String targetParentUserId,
+  }) async {
+    final response = await _guardedRpc(
+      'toggle_follow_teacher_parent_target',
+      params: {'p_target_parent_user_id': targetParentUserId},
       action: 'follow_toggle',
     );
     if (response is Map<String, dynamic>) return response;

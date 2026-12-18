@@ -78,7 +78,7 @@ class _TeacherDiscoveryTabs extends StatelessWidget {
           key: key,
           onTap: () => onSelect(index),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
@@ -229,7 +229,11 @@ class _TeacherCommunityFeedScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.teacherSocialTitle),
+        toolbarHeight: 44,
+        title: Text(
+          l10n.teacherSocialTitle,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
         actions: [
           IconButton(
             tooltip: l10n.teacherSocialSavedTitle,
@@ -350,11 +354,24 @@ class _TeacherCommunityFeedScreenState
 
         final notifier = ref.read(teacherFeedProvider(feedArgs).notifier);
         return SocialFeedResponsiveLayout(
-          feed: RefreshIndicator(
-            onRefresh: notifier.refresh,
-            child: ListView.separated(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
+          feed: Stack(
+            children: [
+              RefreshIndicator(
+                onRefresh: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    await notifier.refresh();
+                  } catch (e) {
+                    if (mounted) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('Could not refresh feed: $e')),
+                      );
+                    }
+                  }
+                },
+                child: ListView.separated(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
               itemCount:
                   posts.length +
                   (feedState.hasMore || feedState.isLoadingMore ? 1 : 0) +
@@ -382,6 +399,32 @@ class _TeacherCommunityFeedScreenState
                 );
               },
             ),
+          ),
+              if (feedState.pendingNewPosts.isNotEmpty)
+                Positioned(
+                  top: 8,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () {
+                        notifier.applyPendingNewPosts();
+                        if (_scrollController.hasClients) {
+                          _scrollController.animateTo(
+                            0,
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOut,
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.arrow_upward, size: 16),
+                      label: Text(
+                        'New posts (${feedState.pendingNewPosts.length}) ↑',
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           posts: posts,
         );
@@ -612,10 +655,30 @@ class _TeacherPostCard extends ConsumerWidget {
                           ),
                           if (isInteractive && !_isOwnPost(ref)) ...[
                             const SizedBox(width: 8),
-                            SocialPostFollowButton(
-                              isFollowing: post.viewerIsFollowingAuthor,
-                              onPressed: () =>
-                                  _handleAuthorAction(context, ref, 'follow'),
+                            Builder(
+                              builder: (context) {
+                                final tKind =
+                                    GlobalFollowState.targetKindForPost(post);
+                                final tId = GlobalFollowState.targetIdForPost(
+                                  post,
+                                );
+                                final followState = ref.watch(
+                                  globalFollowStateProvider,
+                                );
+                                final isFollowing =
+                                    tKind != null && tId != null
+                                    ? followState.isFollowing(
+                                        tKind,
+                                        tId,
+                                        fallback: post.viewerIsFollowingAuthor,
+                                      )
+                                    : post.viewerIsFollowingAuthor;
+                                return SocialPostFollowButton(
+                                  isFollowing: isFollowing,
+                                  onPressed: () =>
+                                      _handleAuthorAction(context, ref, 'follow'),
+                                );
+                              },
                             ),
                           ],
                         ],
@@ -880,14 +943,23 @@ class _TeacherPostCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     try {
       if (val == 'follow') {
-        final result = await repo.toggleFollowTeacherTarget(
-          targetLearnerId: post.authorLearnerId.isEmpty
-              ? null
-              : post.authorLearnerId,
-          targetTeacherUserId: post.authorTeacherUserId,
+        final tKind = GlobalFollowState.targetKindForPost(post);
+        final tId = GlobalFollowState.targetIdForPost(post);
+        if (tKind == null || tId == null) return;
+        final followState = ref.read(globalFollowStateProvider);
+        final current = followState.isFollowing(
+          tKind,
+          tId,
+          fallback: post.viewerIsFollowingAuthor,
         );
-        final nowFollowing =
-            result['is_following'] as bool? ?? !post.viewerIsFollowingAuthor;
+        final nowFollowing = await ref
+            .read(globalFollowStateProvider.notifier)
+            .toggleFollow(
+              viewerRole: 'teacher',
+              targetKind: tKind,
+              targetId: tId,
+              currentFollowing: current,
+            );
         final notifier = feedNotifier;
         final applied = notifier?.applyAuthorFollowState(
           authorTeacherUserId: post.authorTeacherUserId,
@@ -896,7 +968,9 @@ class _TeacherPostCard extends ConsumerWidget {
               : post.authorLearnerId,
           isFollowing: nowFollowing,
         );
-        if (applied != true) onChanged();
+        if (applied != true && post.schoolPageId == null && post.authorParentUserId == null) {
+          onChanged();
+        }
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

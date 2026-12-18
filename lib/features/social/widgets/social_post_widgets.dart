@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/app_button.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/widgets/media/learntz_media.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import 'social_sheet_chrome.dart';
@@ -54,6 +55,8 @@ class AuthorKindChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, icon, color) = switch (kind) {
+      'learnea' => ('LearnEA · Official', Icons.public, const Color(0xFF0B4F6C)),
+      'school' => ('School Page', Icons.account_balance, Colors.indigo),
       'parent' => ('Parent', Icons.family_restroom, Colors.teal),
       'teacher' => ('Teacher', Icons.school, Colors.deepPurple),
       _ => ('Learner', Icons.person, Colors.blue),
@@ -85,9 +88,11 @@ class AuthorKindChip extends StatelessWidget {
         ),
         if (isVerified) ...[
           const SizedBox(width: 4),
-          const Tooltip(
-            message: 'Verified teacher',
-            child: Icon(Icons.verified, size: 14, color: Colors.blue),
+          Tooltip(
+            message: kind == 'learnea' || kind == 'school'
+                ? 'Verified official page'
+                : 'Verified teacher',
+            child: const Icon(Icons.verified, size: 14, color: Colors.blue),
           ),
         ],
         if (isDemo) ...[
@@ -531,14 +536,11 @@ class SocialPhotoPreview extends StatelessWidget {
         child: InteractiveViewer(
           minScale: 0.5,
           maxScale: 4,
-          child: Image.network(
-            imageUrl,
+          child: LearnTZImage(
+            imageUrl: imageUrl,
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.broken_image_outlined,
-              color: Colors.white,
-              size: 64,
-            ),
+            enableFullScreen: false,
+            backgroundColor: Colors.transparent,
           ),
         ),
       ),

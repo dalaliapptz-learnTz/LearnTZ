@@ -7,6 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/state/app_providers.dart';
+import '../../comments/comment_models.dart';
+import '../../comments/widgets/comments_section.dart';
+import '../../../core/widgets/media/learntz_media.dart';
 import '../social_repository.dart';
 import '../social_providers.dart';
 
@@ -423,36 +426,53 @@ class _SchoolPublicPageScreenState
                 children: [
                   if (ref.watch(supabaseClientProvider)?.auth.currentSession !=
                       null)
-                    FilledButton.tonalIcon(
-                      onPressed: () async {
-                        try {
-                          await ref
-                              .read(socialRepositoryProvider)
-                              .toggleSchoolPageFollow(widget.schoolPageId);
-                          if (!context.mounted) return;
-                          setState(() {
-                            _page = ref
-                                .read(socialRepositoryProvider)
-                                .getSchoolPagePublicProfile(
-                                  widget.schoolPageId,
+                    Builder(
+                      builder: (context) {
+                        final followState = ref.watch(
+                          globalFollowStateProvider,
+                        );
+                        final isFollowing = followState.isFollowing(
+                          'school',
+                          widget.schoolPageId,
+                          fallback: school['viewer_is_following'] == true,
+                        );
+                        return FilledButton.tonalIcon(
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(globalFollowStateProvider.notifier)
+                                  .toggleFollow(
+                                    viewerRole: 'parent',
+                                    targetKind: 'school',
+                                    targetId: widget.schoolPageId,
+                                    currentFollowing: isFollowing,
+                                  );
+                              if (!context.mounted) return;
+                              setState(() {
+                                _page = ref
+                                    .read(socialRepositoryProvider)
+                                    .getSchoolPagePublicProfile(
+                                      widget.schoolPageId,
+                                    );
+                              });
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(error.toString())),
                                 );
-                          });
-                        } catch (error) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(error.toString())),
-                            );
-                          }
-                        }
+                              }
+                            }
+                          },
+                          icon: Icon(
+                            isFollowing
+                                ? Icons.check
+                                : Icons.add,
+                          ),
+                          label: Text(
+                            '${isFollowing ? l10n.parentSocialUnfollow : l10n.schoolPagesFollow} · ${followState.effectiveFollowersCount('school', widget.schoolPageId, serverCount: (school['followers_count'] as num?)?.toInt() ?? 0, serverFollowing: school['viewer_is_following'] == true)}',
+                          ),
+                        );
                       },
-                      icon: Icon(
-                        school['viewer_is_following'] == true
-                            ? Icons.check
-                            : Icons.add,
-                      ),
-                      label: Text(
-                        '${school['viewer_is_following'] == true ? l10n.parentSocialUnfollow : l10n.schoolPagesFollow} · ${school['followers_count'] ?? 0}',
-                      ),
                     ),
                   OutlinedButton.icon(
                     onPressed: () {
@@ -600,6 +620,24 @@ class _SchoolPublicPageScreenState
                   ),
                 ),
               ),
+              if (ref.watch(supabaseClientProvider)?.auth.currentSession != null)
+                Card(
+                  margin: const EdgeInsets.only(top: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: CommentsSection(
+                      target: CommentTarget(
+                        type: school['is_official_platform_page'] == true
+                            ? CommentTargetType.countryPage
+                            : CommentTargetType.schoolPage,
+                        id: widget.schoolPageId,
+                      ),
+                      actorRole: 'parent',
+                      canModerateTarget: school['can_manage'] == true,
+                      shrinkWrap: true,
+                    ),
+                  ),
+                ),
             ],
           );
         },
@@ -790,25 +828,13 @@ class _SchoolSignedMediaViewState
           ),
         );
       }
-      return InkWell(
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (_) => Dialog(
-            child: InteractiveViewer(child: Image.network(url)),
-          ),
-        ),
-        child: Image.network(
-          url,
-          height: widget.height,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
-            height: widget.height,
-            color: const Color(0xFFF1F5F9),
-            alignment: Alignment.center,
-            child: const Icon(Icons.broken_image_outlined, color: Color(0xFF64748B)),
-          ),
-        ),
+      return LearnTZImage(
+        imageUrl: url,
+        height: widget.height,
+        width: double.infinity,
+        fit: BoxFit.contain,
+        borderRadius: BorderRadius.circular(12),
+        enableFullScreen: true,
       );
     },
   );

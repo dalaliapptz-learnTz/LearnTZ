@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'social_models.dart';
@@ -188,33 +190,41 @@ typedef SocialFeedArgs = ({
 
 class SocialFeedState {
   final List<SocialPost> posts;
+  final List<SocialPost> pendingNewPosts;
   final bool hasMore;
   final SocialFeedCursor? nextCursor;
   final bool isLoadingMore;
+  final bool isRefreshing;
   final Object? loadMoreError;
 
   const SocialFeedState({
     this.posts = const [],
+    this.pendingNewPosts = const [],
     this.hasMore = false,
     this.nextCursor,
     this.isLoadingMore = false,
+    this.isRefreshing = false,
     this.loadMoreError,
   });
 
   SocialFeedState copyWith({
     List<SocialPost>? posts,
+    List<SocialPost>? pendingNewPosts,
     bool? hasMore,
     SocialFeedCursor? nextCursor,
     bool clearCursor = false,
     bool? isLoadingMore,
+    bool? isRefreshing,
     Object? loadMoreError,
     bool clearLoadMoreError = false,
   }) {
     return SocialFeedState(
       posts: posts ?? this.posts,
+      pendingNewPosts: pendingNewPosts ?? this.pendingNewPosts,
       hasMore: hasMore ?? this.hasMore,
       nextCursor: clearCursor ? null : (nextCursor ?? this.nextCursor),
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
       loadMoreError: clearLoadMoreError
           ? null
           : (loadMoreError ?? this.loadMoreError),
@@ -234,9 +244,57 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
 
   @override
   Future<SocialFeedState> build() async {
+    _subscribeRealtime();
     final page = await _fetch(cursor: null);
     await _cache.save(arg.viewerId, _cacheScope(arg), page);
     return _stateFrom(page);
+  }
+
+  void _subscribeRealtime() {
+    Timer? debounce;
+    try {
+      final client = Supabase.instance.client;
+      final channel = client
+          .channel('social-feed-rt-${arg.viewerId}-${arg.surface.scope}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'social_posts',
+            callback: (_) {
+              debounce?.cancel();
+              debounce = Timer(const Duration(milliseconds: 500), () async {
+                final current = state.asData?.value;
+                if (current == null || current.isRefreshing) return;
+                try {
+                  final head = await _fetch(cursor: null);
+                  final existingIds = current.posts.map((p) => p.id).toSet();
+                  final incoming = head.posts
+                      .where((p) => !existingIds.contains(p.id))
+                      .toList();
+                  if (incoming.isNotEmpty) {
+                    final pendingSeen = <String>{};
+                    final mergedPending = <SocialPost>[
+                      for (final p in incoming)
+                        if (pendingSeen.add(p.id)) p,
+                      for (final p in current.pendingNewPosts)
+                        if (pendingSeen.add(p.id)) p,
+                    ];
+                    state = AsyncData(
+                      current.copyWith(pendingNewPosts: mergedPending),
+                    );
+                  }
+                } catch (_) {}
+              });
+            },
+          )
+          .subscribe();
+      ref.onDispose(() {
+        debounce?.cancel();
+        client.removeChannel(channel);
+      });
+    } catch (_) {
+      // Ignore in test environments where Supabase.instance is not initialized.
+    }
   }
 
   String _cacheScope(SocialFeedArgs arg) => arg.communityId == null
@@ -262,12 +320,60 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
     nextCursor: page.nextCursor,
   );
 
-  /// Pull-to-refresh: refetch head; server response replaces cached posts
-  /// wholesale, evicting anything no longer visible (revocation-safe).
+  void applyPendingNewPosts() {
+    final current = state.asData?.value;
+    if (current == null || current.pendingNewPosts.isEmpty) return;
+    final seen = <String>{};
+    final merged = <SocialPost>[
+      for (final p in current.pendingNewPosts)
+        if (seen.add(p.id)) p,
+      for (final p in current.posts)
+        if (seen.add(p.id)) p,
+    ];
+    state = AsyncData(
+      current.copyWith(posts: merged, pendingNewPosts: const []),
+    );
+  }
+
+  /// Pull-to-refresh: refetch head without duplicating or clearing existing
+  /// posts on failure, and prevent concurrent refresh calls.
   Future<void> refresh() async {
-    final page = await _fetch(cursor: null);
-    await _cache.save(arg.viewerId, _cacheScope(arg), page);
-    state = AsyncData(_stateFrom(page));
+    final current = state.asData?.value;
+    if (current?.isRefreshing == true) return;
+    if (current != null) {
+      state = AsyncData(current.copyWith(isRefreshing: true));
+    }
+    try {
+      final page = await _fetch(cursor: null);
+      await _cache.save(arg.viewerId, _cacheScope(arg), page);
+      final latest = state.asData?.value;
+      if (latest == null) {
+        state = AsyncData(_stateFrom(page));
+        return;
+      }
+      final seen = <String>{};
+      final merged = <SocialPost>[
+        for (final p in page.posts)
+          if (seen.add(p.id)) p,
+        for (final p in latest.posts)
+          if (seen.add(p.id)) p,
+      ];
+      state = AsyncData(
+        latest.copyWith(
+          posts: merged,
+          pendingNewPosts: const [],
+          hasMore: latest.hasMore || page.hasMore,
+          nextCursor: latest.nextCursor ?? page.nextCursor,
+          isRefreshing: false,
+        ),
+      );
+    } catch (_) {
+      final latest = state.asData?.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(isRefreshing: false));
+      }
+      rethrow;
+    }
   }
 
   Future<void> loadMore() async {
@@ -820,33 +926,41 @@ typedef TeacherFeedArgs = ({
 /// Cursor-paginated teacher feed state (mirrors the learner feed shape).
 class TeacherFeedState {
   final List<SocialPost> posts;
+  final List<SocialPost> pendingNewPosts;
   final bool hasMore;
   final SocialFeedCursor? nextCursor;
   final bool isLoadingMore;
+  final bool isRefreshing;
   final Object? loadMoreError;
 
   const TeacherFeedState({
     this.posts = const [],
+    this.pendingNewPosts = const [],
     this.hasMore = false,
     this.nextCursor,
     this.isLoadingMore = false,
+    this.isRefreshing = false,
     this.loadMoreError,
   });
 
   TeacherFeedState copyWith({
     List<SocialPost>? posts,
+    List<SocialPost>? pendingNewPosts,
     bool? hasMore,
     SocialFeedCursor? nextCursor,
     bool clearCursor = false,
     bool? isLoadingMore,
+    bool? isRefreshing,
     Object? loadMoreError,
     bool clearLoadMoreError = false,
   }) {
     return TeacherFeedState(
       posts: posts ?? this.posts,
+      pendingNewPosts: pendingNewPosts ?? this.pendingNewPosts,
       hasMore: hasMore ?? this.hasMore,
       nextCursor: clearCursor ? null : (nextCursor ?? this.nextCursor),
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
       loadMoreError: clearLoadMoreError
           ? null
           : (loadMoreError ?? this.loadMoreError),
@@ -865,8 +979,56 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
 
   @override
   Future<TeacherFeedState> build() async {
+    _subscribeRealtime();
     final page = await _fetch(cursor: null);
     return _stateFrom(page);
+  }
+
+  void _subscribeRealtime() {
+    Timer? debounce;
+    try {
+      final client = Supabase.instance.client;
+      final channel = client
+          .channel('teacher-feed-rt-${arg.surface.scope}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'social_posts',
+            callback: (_) {
+              debounce?.cancel();
+              debounce = Timer(const Duration(milliseconds: 500), () async {
+                final current = state.asData?.value;
+                if (current == null || current.isRefreshing) return;
+                try {
+                  final head = await _fetch(cursor: null);
+                  final existingIds = current.posts.map((p) => p.id).toSet();
+                  final incoming = head.posts
+                      .where((p) => !existingIds.contains(p.id))
+                      .toList();
+                  if (incoming.isNotEmpty) {
+                    final pendingSeen = <String>{};
+                    final mergedPending = <SocialPost>[
+                      for (final p in incoming)
+                        if (pendingSeen.add(p.id)) p,
+                      for (final p in current.pendingNewPosts)
+                        if (pendingSeen.add(p.id)) p,
+                    ];
+                    state = AsyncData(
+                      current.copyWith(pendingNewPosts: mergedPending),
+                    );
+                  }
+                } catch (_) {}
+              });
+            },
+          )
+          .subscribe();
+      ref.onDispose(() {
+        debounce?.cancel();
+        client.removeChannel(channel);
+      });
+    } catch (_) {
+      // Ignore in test environments where Supabase.instance is not initialized.
+    }
   }
 
   Future<SocialFeedPage> _fetch({required SocialFeedCursor? cursor}) {
@@ -886,11 +1048,59 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
     nextCursor: page.nextCursor,
   );
 
-  /// Pull-to-refresh: refetch head; the server response replaces posts
-  /// wholesale.
+  void applyPendingNewPosts() {
+    final current = state.asData?.value;
+    if (current == null || current.pendingNewPosts.isEmpty) return;
+    final seen = <String>{};
+    final merged = <SocialPost>[
+      for (final p in current.pendingNewPosts)
+        if (seen.add(p.id)) p,
+      for (final p in current.posts)
+        if (seen.add(p.id)) p,
+    ];
+    state = AsyncData(
+      current.copyWith(posts: merged, pendingNewPosts: const []),
+    );
+  }
+
+  /// Pull-to-refresh: refetch head without duplicating or clearing existing
+  /// posts on failure, and prevent concurrent refresh calls.
   Future<void> refresh() async {
-    final page = await _fetch(cursor: null);
-    state = AsyncData(_stateFrom(page));
+    final current = state.asData?.value;
+    if (current?.isRefreshing == true) return;
+    if (current != null) {
+      state = AsyncData(current.copyWith(isRefreshing: true));
+    }
+    try {
+      final page = await _fetch(cursor: null);
+      final latest = state.asData?.value;
+      if (latest == null) {
+        state = AsyncData(_stateFrom(page));
+        return;
+      }
+      final seen = <String>{};
+      final merged = <SocialPost>[
+        for (final p in page.posts)
+          if (seen.add(p.id)) p,
+        for (final p in latest.posts)
+          if (seen.add(p.id)) p,
+      ];
+      state = AsyncData(
+        latest.copyWith(
+          posts: merged,
+          pendingNewPosts: const [],
+          hasMore: latest.hasMore || page.hasMore,
+          nextCursor: latest.nextCursor ?? page.nextCursor,
+          isRefreshing: false,
+        ),
+      );
+    } catch (_) {
+      final latest = state.asData?.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(isRefreshing: false));
+      }
+      rethrow;
+    }
   }
 
   Future<void> loadMore() async {
@@ -1074,3 +1284,352 @@ final teacherShareableLessonsProvider =
       final repo = ref.watch(socialRepositoryProvider);
       return repo.getTeacherShareableLessons(limit: 50);
     });
+
+/// Canonical platform-wide follow state synchronized across all feeds,
+/// profiles, directories, and Supabase Realtime updates.
+class GlobalFollowState {
+  final Map<String, bool> followingOverrides;
+  final Map<String, int> countDeltas;
+  final Set<String> inFlightKeys;
+
+  const GlobalFollowState({
+    this.followingOverrides = const {},
+    this.countDeltas = const {},
+    this.inFlightKeys = const {},
+  });
+
+  static String normalizeKind(String kind) =>
+      kind == 'learnea' ? 'school' : kind;
+
+  static String keyFor(String targetKind, String targetId) =>
+      '${normalizeKind(targetKind)}:$targetId';
+
+  static String? targetKindForPost(SocialPost post) {
+    if (post.schoolPageId != null) return 'school';
+    if (post.authorParentUserId != null) return 'parent';
+    if (post.authorTeacherUserId != null) return 'teacher';
+    if (post.authorLearnerId.isNotEmpty) return 'learner';
+    return null;
+  }
+
+  static String? targetIdForPost(SocialPost post) {
+    if (post.schoolPageId != null) return post.schoolPageId;
+    if (post.authorParentUserId != null) return post.authorParentUserId;
+    if (post.authorTeacherUserId != null) return post.authorTeacherUserId;
+    if (post.authorLearnerId.isNotEmpty) return post.authorLearnerId;
+    return null;
+  }
+
+  bool isFollowing(
+    String targetKind,
+    String targetId, {
+    required bool fallback,
+  }) {
+    final key = keyFor(targetKind, targetId);
+    return followingOverrides[key] ?? fallback;
+  }
+
+  bool isInFlight(String targetKind, String targetId) =>
+      inFlightKeys.contains(keyFor(targetKind, targetId));
+
+  int effectiveFollowersCount(
+    String targetKind,
+    String targetId, {
+    required int serverCount,
+    required bool serverFollowing,
+  }) {
+    final key = keyFor(targetKind, targetId);
+    final override = followingOverrides[key];
+    if (override == null || override == serverFollowing) return serverCount;
+    return (serverCount + (override ? 1 : -1)).clamp(0, 1 << 30);
+  }
+
+  GlobalFollowState copyWith({
+    Map<String, bool>? followingOverrides,
+    Map<String, int>? countDeltas,
+    Set<String>? inFlightKeys,
+  }) => GlobalFollowState(
+    followingOverrides: followingOverrides ?? this.followingOverrides,
+    countDeltas: countDeltas ?? this.countDeltas,
+    inFlightKeys: inFlightKeys ?? this.inFlightKeys,
+  );
+}
+
+class GlobalFollowNotifier extends Notifier<GlobalFollowState> {
+  SocialRepository get _repo => ref.read(socialRepositoryProvider);
+
+  @override
+  GlobalFollowState build() {
+    _subscribeRealtime();
+    return const GlobalFollowState();
+  }
+
+  void _subscribeRealtime() {
+    try {
+      final client = Supabase.instance.client;
+      final channel = client
+          .channel('global-follow-sync')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'school_page_followers',
+            callback: (payload) => _handleFollowChange(
+              targetKind: 'school',
+              idColumn: 'school_page_id',
+              followerColumn: 'follower_user_id',
+              currentViewerId: client.auth.currentUser?.id,
+              payload: payload,
+            ),
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'parent_social_follows',
+            callback: (payload) {
+              final record = payload.newRecord.isNotEmpty
+                  ? payload.newRecord
+                  : payload.oldRecord;
+              final follower = record['follower_parent_user_id']?.toString();
+              if (follower != client.auth.currentUser?.id) return;
+              if (record['target_parent_user_id'] != null) {
+                _applyRealtimeRow(
+                  'parent',
+                  record['target_parent_user_id'].toString(),
+                  payload.eventType,
+                );
+              } else if (record['target_teacher_user_id'] != null) {
+                _applyRealtimeRow(
+                  'teacher',
+                  record['target_teacher_user_id'].toString(),
+                  payload.eventType,
+                );
+              } else if (record['target_learner_id'] != null) {
+                _applyRealtimeRow(
+                  'learner',
+                  record['target_learner_id'].toString(),
+                  payload.eventType,
+                );
+              }
+            },
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'teacher_follows',
+            callback: (payload) {
+              final record = payload.newRecord.isNotEmpty
+                  ? payload.newRecord
+                  : payload.oldRecord;
+              final follower = record['follower_teacher_user_id']?.toString();
+              if (follower != client.auth.currentUser?.id) return;
+              if (record['target_parent_user_id'] != null) {
+                _applyRealtimeRow(
+                  'parent',
+                  record['target_parent_user_id'].toString(),
+                  payload.eventType,
+                );
+              } else if (record['target_teacher_user_id'] != null) {
+                _applyRealtimeRow(
+                  'teacher',
+                  record['target_teacher_user_id'].toString(),
+                  payload.eventType,
+                );
+              } else if (record['target_learner_id'] != null) {
+                _applyRealtimeRow(
+                  'learner',
+                  record['target_learner_id'].toString(),
+                  payload.eventType,
+                );
+              }
+            },
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'learner_follows',
+            callback: (payload) {
+              final activeLearner = ref.read(activeSocialLearnerIdentityProvider);
+              if (activeLearner == null) return;
+              final record = payload.newRecord.isNotEmpty
+                  ? payload.newRecord
+                  : payload.oldRecord;
+              if (record['follower_learner_id']?.toString() !=
+                  activeLearner.learnerId) {
+                return;
+              }
+              if (record['target_parent_user_id'] != null) {
+                _applyRealtimeRow(
+                  'parent',
+                  record['target_parent_user_id'].toString(),
+                  payload.eventType,
+                );
+              } else if (record['target_teacher_user_id'] != null) {
+                _applyRealtimeRow(
+                  'teacher',
+                  record['target_teacher_user_id'].toString(),
+                  payload.eventType,
+                );
+              } else if (record['target_learner_id'] != null) {
+                _applyRealtimeRow(
+                  'learner',
+                  record['target_learner_id'].toString(),
+                  payload.eventType,
+                );
+              }
+            },
+          )
+          .subscribe();
+      ref.onDispose(() {
+        client.removeChannel(channel);
+      });
+    } catch (_) {
+      // Ignore in test environments without initialized Supabase.instance.
+    }
+  }
+
+  void _handleFollowChange({
+    required String targetKind,
+    required String idColumn,
+    required String followerColumn,
+    required String? currentViewerId,
+    required PostgresChangePayload payload,
+  }) {
+    if (currentViewerId == null) return;
+    final record = payload.newRecord.isNotEmpty
+        ? payload.newRecord
+        : payload.oldRecord;
+    if (record[followerColumn]?.toString() != currentViewerId) return;
+    final targetId = record[idColumn]?.toString();
+    if (targetId == null || targetId.isEmpty) return;
+    _applyRealtimeRow(targetKind, targetId, payload.eventType);
+  }
+
+  void _applyRealtimeRow(
+    String targetKind,
+    String targetId,
+    PostgresChangeEvent event,
+  ) {
+    final key = GlobalFollowState.keyFor(targetKind, targetId);
+    if (state.inFlightKeys.contains(key)) return;
+    final nextVal = event != PostgresChangeEvent.delete;
+    if (state.followingOverrides[key] == nextVal) return;
+    state = state.copyWith(
+      followingOverrides: {...state.followingOverrides, key: nextVal},
+    );
+  }
+
+  void setKnown(String targetKind, String targetId, bool isFollowing) {
+    final key = GlobalFollowState.keyFor(targetKind, targetId);
+    if (state.inFlightKeys.contains(key)) return;
+    if (state.followingOverrides[key] == isFollowing) return;
+    state = state.copyWith(
+      followingOverrides: {...state.followingOverrides, key: isFollowing},
+    );
+  }
+
+  /// Toggles follow state globally with optimistic UI + automatic rollback on error.
+  /// [viewerRole]: 'learner' | 'parent' | 'teacher'
+  Future<bool> toggleFollow({
+    required String viewerRole,
+    required String targetKind,
+    required String targetId,
+    required bool currentFollowing,
+    String? viewerLearnerId,
+    String? sessionToken,
+  }) async {
+    final normKind = GlobalFollowState.normalizeKind(targetKind);
+    final key = GlobalFollowState.keyFor(normKind, targetId);
+    if (state.inFlightKeys.contains(key)) return currentFollowing;
+
+    final optimistic = !currentFollowing;
+    state = state.copyWith(
+      followingOverrides: {...state.followingOverrides, key: optimistic},
+      inFlightKeys: {...state.inFlightKeys, key},
+    );
+
+    try {
+      bool confirmed = optimistic;
+      if (normKind == 'school') {
+        final res = await _repo.toggleSchoolPageFollow(targetId);
+        final action = res['action']?.toString();
+        if (action != null) confirmed = action == 'followed';
+      } else if (viewerRole == 'parent') {
+        final res = await _repo.toggleParentSocialFollow(
+          targetKind: normKind,
+          targetId: targetId,
+        );
+        confirmed =
+            res['is_following'] as bool? ??
+            (res['action'] == 'followed');
+      } else if (viewerRole == 'teacher') {
+        if (normKind == 'parent') {
+          final res = await _repo.toggleFollowTeacherParentTarget(
+            targetParentUserId: targetId,
+          );
+          confirmed =
+              res['is_following'] as bool? ??
+              (res['action'] == 'followed');
+        } else {
+          final res = await _repo.toggleFollowTeacherTarget(
+            targetTeacherUserId: normKind == 'teacher' ? targetId : null,
+            targetLearnerId: normKind == 'learner' ? targetId : null,
+          );
+          confirmed =
+              res['is_following'] as bool? ??
+              (res['action'] == 'followed');
+        }
+      } else {
+        // Learner viewer
+        final learnerId = viewerLearnerId ?? '';
+        if (normKind == 'parent') {
+          final res = await _repo.toggleFollowLearnerParentTarget(
+            followerLearnerId: learnerId,
+            targetParentUserId: targetId,
+            sessionToken: sessionToken,
+          );
+          confirmed =
+              res['is_following'] as bool? ??
+              (res['action'] == 'followed');
+        } else if (normKind == 'teacher') {
+          final res = await _repo.toggleFollowLearnerTeacherTarget(
+            followerLearnerId: learnerId,
+            targetTeacherUserId: targetId,
+            sessionToken: sessionToken,
+          );
+          confirmed =
+              res['is_following'] as bool? ??
+              (res['action'] == 'followed');
+        } else {
+          final res = await _repo.toggleFollow(
+            followerLearnerId: learnerId,
+            targetLearnerId: targetId,
+            sessionToken: sessionToken,
+          );
+          confirmed =
+              res['is_following'] as bool? ??
+              (res['action'] == 'followed');
+        }
+      }
+
+      final nextInFlight = {...state.inFlightKeys}..remove(key);
+      state = state.copyWith(
+        followingOverrides: {...state.followingOverrides, key: confirmed},
+        inFlightKeys: nextInFlight,
+      );
+      return confirmed;
+    } catch (e) {
+      // Rollback on failure
+      final nextInFlight = {...state.inFlightKeys}..remove(key);
+      state = state.copyWith(
+        followingOverrides: {...state.followingOverrides, key: currentFollowing},
+        inFlightKeys: nextInFlight,
+      );
+      rethrow;
+    }
+  }
+}
+
+final globalFollowStateProvider =
+    NotifierProvider<GlobalFollowNotifier, GlobalFollowState>(
+      GlobalFollowNotifier.new,
+    );

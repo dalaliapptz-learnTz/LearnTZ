@@ -342,16 +342,24 @@ class _ProfileBody extends ConsumerWidget {
     }
     if (viewerId == null) return const SizedBox.shrink();
     final repo = ref.read(socialRepositoryProvider);
+    final followState = ref.watch(globalFollowStateProvider);
+    final isFollowing = followState.isFollowing(
+      'learner',
+      profile.learnerId,
+      fallback: profile.viewerIsFollowing,
+    );
     return SocialProfileActions(
-      isFollowing: profile.viewerIsFollowing,
-      onFollow: () async {
-        final res = await repo.toggleFollow(
-          followerLearnerId: viewerId!,
-          targetLearnerId: profile.learnerId,
-          sessionToken: viewerToken,
-        );
-        return res['is_following'] as bool? ?? !profile.viewerIsFollowing;
-      },
+      isFollowing: isFollowing,
+      onFollow: () => ref
+          .read(globalFollowStateProvider.notifier)
+          .toggleFollow(
+            viewerRole: 'learner',
+            targetKind: 'learner',
+            targetId: profile.learnerId,
+            currentFollowing: isFollowing,
+            viewerLearnerId: viewerId,
+            sessionToken: viewerToken,
+          ),
       onMute: () => repo.muteLearner(
         muterLearnerId: viewerId!,
         mutedLearnerId: profile.learnerId,

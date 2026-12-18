@@ -6,8 +6,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/routing/app_router.dart';
+import '../social/social_models.dart';
 import '../social/social_providers.dart';
 import '../social/social_repository.dart';
+import '../social/widgets/social_media_gallery.dart';
+import '../social/widgets/social_post_widgets.dart';
 
 /// Complete School Page Owner & Staff Management Dashboard.
 ///
@@ -57,6 +61,8 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
   List<Map<String, dynamic>> _comments = const [];
   List<Map<String, dynamic>> _staff = const [];
   Map<String, dynamic> _analytics = const {};
+  SocialFeedPage? _globalFeed;
+  bool _globalFeedLoading = false;
 
   bool _loading = true;
   bool _busy = false;
@@ -67,8 +73,9 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 6, vsync: this);
+    _tabs = TabController(length: 7, vsync: this);
     _loadAll();
+    _loadGlobalFeed();
   }
 
   @override
@@ -455,6 +462,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
           isScrollable: true,
           tabs: const [
             Tab(text: 'Posts'),
+            Tab(text: 'Global Feed'),
             Tab(text: 'Media & Docs'),
             Tab(text: 'Profile & Settings'),
             Tab(text: 'Comments'),
@@ -467,6 +475,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
         controller: _tabs,
         children: [
           _buildPostsTab(p),
+          _buildGlobalFeedTab(),
           _buildMediaTab(p),
           _buildProfileSettingsTab(p),
           _buildCommentsTab(),
@@ -985,6 +994,225 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
           ),
         );
       },
+    );
+  }
+
+  Future<void> _loadGlobalFeed() async {
+    setState(() => _globalFeedLoading = true);
+    try {
+      final page = await _repo.getSchoolPageGlobalFeed(
+        schoolPageId: widget.schoolPageId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _globalFeed = page;
+        _globalFeedLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _globalFeedLoading = false);
+    }
+  }
+
+  Future<void> _toggleGlobalFeedReaction(SocialPost post) async {
+    try {
+      final res = await _repo.toggleSchoolPagePostReaction(
+        schoolPageId: widget.schoolPageId,
+        postId: post.id,
+      );
+      final reacted = res['reacted'] as bool? ?? (res['action'] == 'added');
+      final likes = (res['likes_count'] as num?)?.toInt() ??
+          (reacted
+              ? post.likesCount + 1
+              : (post.likesCount > 0 ? post.likesCount - 1 : 0));
+      if (!mounted || _globalFeed == null) return;
+      setState(() {
+        _globalFeed = SocialFeedPage(
+          posts: _globalFeed!.posts
+              .map(
+                (item) => item.id == post.id
+                    ? item.copyWith(
+                        viewerHasReacted: reacted,
+                        likesCount: likes,
+                      )
+                    : item,
+              )
+              .toList(),
+          hasMore: _globalFeed!.hasMore,
+          nextCursor: _globalFeed!.nextCursor,
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Reaction failed: $e')));
+    }
+  }
+
+  Future<void> _commentAsSchoolPage(SocialPost post) async {
+    final controller = TextEditingController();
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Comment as School Page'),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'Write an institutional comment...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: const Text('Post Comment'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (submitted == null || submitted.isEmpty) return;
+    try {
+      await _repo.addSchoolPageComment(
+        schoolPageId: widget.schoolPageId,
+        postId: post.id,
+        content: submitted,
+      );
+      if (!mounted || _globalFeed == null) return;
+      setState(() {
+        _globalFeed = SocialFeedPage(
+          posts: _globalFeed!.posts
+              .map(
+                (item) => item.id == post.id
+                    ? item.copyWith(commentsCount: item.commentsCount + 1)
+                    : item,
+              )
+              .toList(),
+          hasMore: _globalFeed!.hasMore,
+          nextCursor: _globalFeed!.nextCursor,
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Comment failed: $e')));
+    }
+  }
+
+  Widget _buildGlobalFeedTab() {
+    if (_globalFeedLoading && _globalFeed == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final posts = _globalFeed?.posts ?? const <SocialPost>[];
+    return RefreshIndicator(
+      onRefresh: _loadGlobalFeed,
+      child: posts.isEmpty
+          ? ListView(
+              padding: const EdgeInsets.all(24),
+              children: const [
+                Center(
+                  child: Text(
+                    'No public global posts yet. Pull to refresh.',
+                  ),
+                ),
+              ],
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: posts.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final post = posts[index];
+                final authorRoute = post.schoolPageId != null
+                    ? '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}'
+                    : '${AppRoutes.parentSocialProfile}?kind=${post.authorKind}&userId=${post.authorParentUserId ?? post.authorTeacherUserId ?? post.authorLearnerId}';
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        InkWell(
+                          onTap: () => context.push(authorRoute),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  post.authorDisplayName,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              AuthorKindChip(
+                                kind: post.authorKind,
+                                isVerified: post.authorIsVerified,
+                                isDemo: post.authorIsDemo,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (post.title.trim().isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            post.title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
+                        if (post.content.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(post.content),
+                        ],
+                        if (post.effectiveMedia.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          FeedVideoAutoplayGate(
+                            postId: post.id,
+                            hasVideo: post.hasVideoMedia,
+                            builder: (autoplayAllowed) => SocialMediaGallery(
+                              media: post.effectiveMedia,
+                              viewerLearnerId: '',
+                              isParentViewer: true,
+                              autoplay: autoplayAllowed,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            TextButton.icon(
+                              onPressed: () => _toggleGlobalFeedReaction(post),
+                              icon: Icon(
+                                post.viewerHasReacted
+                                    ? Icons.thumb_up
+                                    : Icons.thumb_up_outlined,
+                                size: 18,
+                              ),
+                              label: Text('${post.likesCount}'),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => _commentAsSchoolPage(post),
+                              icon: const Icon(
+                                Icons.comment_outlined,
+                                size: 18,
+                              ),
+                              label: Text('${post.commentsCount}'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

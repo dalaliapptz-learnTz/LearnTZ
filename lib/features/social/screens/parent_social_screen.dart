@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +11,10 @@ import '../../../core/routing/app_router.dart';
 import '../social_models.dart';
 import '../social_repository.dart';
 import '../social_providers.dart';
+import '../../comments/comment_models.dart';
+import '../../comments/widgets/comments_section.dart';
 import '../widgets/social_author_avatar.dart';
+import '../widgets/social_post_widgets.dart';
 import 'community_feed_screen.dart' show CreateSocialPostSheet;
 import '../widgets/social_media_gallery.dart';
 
@@ -26,19 +31,165 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
   SocialRepository get _repo => ref.read(socialRepositoryProvider);
   final _scroll = ScrollController();
   SocialFeedPage? _page;
+  List<SocialPost> _pendingNewPosts = const [];
   bool _busy = true;
+  bool _isRefreshing = false;
   bool _loadingMore = false;
   String? _error;
+  RealtimeChannel? _realtimeChannel;
+  Timer? _realtimeDebounce;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    _subscribeRealtime();
     _load();
+  }
+
+  void _subscribeRealtime() {
+    try {
+      final client = Supabase.instance.client;
+      _realtimeChannel = client
+          .channel('parent-global-social-feed')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'social_posts',
+            callback: (_) {
+              _realtimeDebounce?.cancel();
+              _realtimeDebounce = Timer(const Duration(milliseconds: 500), () {
+                if (mounted) _refreshHeadSilent();
+              });
+            },
+          )
+          .subscribe();
+    } catch (_) {
+      // Ignore in test environments where Supabase.instance is not initialized.
+    }
+  }
+
+  Future<void> _refreshHeadSilent() async {
+    if (_isRefreshing) return;
+    try {
+      final head = await _repo.getParentSocialFeed(cursor: null);
+      if (!mounted) return;
+      final existing = _page;
+      if (existing == null) {
+        setState(() => _page = head);
+        return;
+      }
+      final existingIds = existing.posts.map((p) => p.id).toSet();
+      final incoming = head.posts
+          .where((p) => !existingIds.contains(p.id))
+          .toList();
+      if (incoming.isEmpty) return;
+
+      final scrolledDown = _scroll.hasClients && _scroll.offset > 120;
+      if (scrolledDown) {
+        final seenPending = <String>{};
+        final mergedPending = <SocialPost>[
+          for (final p in incoming)
+            if (seenPending.add(p.id)) p,
+          for (final p in _pendingNewPosts)
+            if (seenPending.add(p.id)) p,
+        ];
+        setState(() => _pendingNewPosts = mergedPending);
+      } else {
+        final seen = <String>{};
+        final merged = <SocialPost>[
+          for (final p in head.posts)
+            if (seen.add(p.id)) p,
+          for (final p in existing.posts)
+            if (seen.add(p.id)) p,
+        ];
+        setState(() {
+          _pendingNewPosts = const [];
+          _page = SocialFeedPage(
+            posts: merged,
+            hasMore: existing.hasMore || head.hasMore,
+            nextCursor: existing.nextCursor ?? head.nextCursor,
+          );
+        });
+      }
+    } catch (_) {
+      // Ignore transient realtime refresh errors.
+    }
+  }
+
+  Future<void> _pullRefresh() async {
+    if (_isRefreshing) return;
+    setState(() => _isRefreshing = true);
+    try {
+      final head = await _repo.getParentSocialFeed(cursor: null);
+      if (!mounted) return;
+      final existing = _page;
+      if (existing == null) {
+        setState(() {
+          _page = head;
+          _pendingNewPosts = const [];
+          _isRefreshing = false;
+        });
+        return;
+      }
+      final seen = <String>{};
+      final merged = <SocialPost>[
+        for (final p in head.posts)
+          if (seen.add(p.id)) p,
+        for (final p in existing.posts)
+          if (seen.add(p.id)) p,
+      ];
+      setState(() {
+        _pendingNewPosts = const [];
+        _page = SocialFeedPage(
+          posts: merged,
+          hasMore: existing.hasMore || head.hasMore,
+          nextCursor: existing.nextCursor ?? head.nextCursor,
+        );
+        _isRefreshing = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isRefreshing = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not refresh feed: $e')));
+    }
+  }
+
+  void _applyPendingNewPosts() {
+    if (_pendingNewPosts.isEmpty || _page == null) return;
+    final seen = <String>{};
+    final merged = <SocialPost>[
+      for (final p in _pendingNewPosts)
+        if (seen.add(p.id)) p,
+      for (final p in _page!.posts)
+        if (seen.add(p.id)) p,
+    ];
+    setState(() {
+      _pendingNewPosts = const [];
+      _page = SocialFeedPage(
+        posts: merged,
+        hasMore: _page!.hasMore,
+        nextCursor: _page!.nextCursor,
+      );
+    });
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   @override
   void dispose() {
+    _realtimeDebounce?.cancel();
+    final channel = _realtimeChannel;
+    if (channel != null) {
+      Supabase.instance.client.removeChannel(channel);
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -188,107 +339,26 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
   }
 
   Future<void> _comments(SocialPost post) async {
-    final input = TextEditingController();
-    String? replyToId;
+    final currentUid = Supabase.instance.client.auth.currentUser?.id;
+    final isOwn =
+        post.authorParentUserId != null && post.authorParentUserId == currentUid;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * .72,
-            child: Column(
-              children: [
-                ListTile(
-                  title: Text(
-                    AppLocalizations.of(context)!.parentSocialComments,
-                  ),
-                ),
-                Expanded(
-                  child: FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _repo.getParentSocialComments(post.id),
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      if (snapshot.data!.isEmpty) {
-                        return Center(
-                          child: Text(
-                            AppLocalizations.of(
-                              context,
-                            )!.parentSocialCommentEmpty,
-                          ),
-                        );
-                      }
-                      return ListView(
-                        children: snapshot.data!
-                            .map(
-                              (comment) => ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.person),
-                                ),
-                                title: Text(
-                                  comment['author_display_name']?.toString() ??
-                                      'Member',
-                                ),
-                                subtitle: Text(
-                                  comment['content']?.toString() ?? '',
-                                ),
-                                trailing: TextButton(
-                                  onPressed: () => setSheetState(
-                                    () => replyToId = comment['id']?.toString(),
-                                  ),
-                                  child: const Text('Reply'),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    12,
-                    8,
-                    12,
-                    MediaQuery.of(context).viewInsets.bottom + 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: input,
-                          decoration: InputDecoration(
-                            hintText: AppLocalizations.of(
-                              context,
-                            )!.parentSocialWriteComment,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.send),
-                        onPressed: () async {
-                          if (input.text.trim().isEmpty) return;
-                          await _repo.addParentSocialComment(
-                            postId: post.id,
-                            content: input.text.trim(),
-                            parentCommentId: replyToId,
-                          );
-                          input.clear();
-                          setSheetState(() => replyToId = null);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+      useSafeArea: true,
+      builder: (_) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.78,
+        child: CommentsSection(
+          target: CommentTarget(
+            type: CommentTargetType.socialPost,
+            id: post.id,
           ),
+          actorRole: 'parent',
+          canModerateTarget: isOwn,
+          onCommentCountChanged: _pullRefresh,
         ),
       ),
     );
-    input.dispose();
   }
 
   @override
@@ -297,7 +367,11 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
     final posts = _page?.posts ?? const <SocialPost>[];
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.parentSocialTitle),
+        toolbarHeight: 44,
+        title: Text(
+          l10n.parentSocialTitle,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
         actions: [
           IconButton(
             tooltip: l10n.schoolPagesDiscoverAction,
@@ -333,20 +407,22 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                 ),
               ),
             )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: posts.isEmpty
-                  ? ListView(
-                      children: [
-                        const SizedBox(height: 150),
-                        Center(child: Text(l10n.parentSocialEmpty)),
-                      ],
-                    )
-                  : ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
-                      itemCount: posts.length + (_loadingMore ? 1 : 0),
-                      itemBuilder: (context, index) {
+          : Stack(
+              children: [
+                RefreshIndicator(
+                  onRefresh: _pullRefresh,
+                  child: posts.isEmpty
+                      ? ListView(
+                          children: [
+                            const SizedBox(height: 150),
+                            Center(child: Text(l10n.parentSocialEmpty)),
+                          ],
+                        )
+                      : ListView.builder(
+                          controller: _scroll,
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
+                          itemCount: posts.length + (_loadingMore ? 1 : 0),
+                          itemBuilder: (context, index) {
                         if (index == posts.length) {
                           return const Center(
                             child: CircularProgressIndicator(),
@@ -426,7 +502,9 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                               ],
                                             ),
                                             Text(
-                                              post.authorKind == 'school'
+                                              post.authorKind == 'learnea'
+                                                  ? 'LearnEA · Official'
+                                                  : post.authorKind == 'school'
                                                   ? l10n.schoolPagesTitle
                                                   : post.authorKind == 'teacher'
                                                   ? l10n.parentSocialRoleTeacher
@@ -444,6 +522,79 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                     ),
                                     if (post.visibility == 'private')
                                       const Icon(Icons.lock_outline, size: 16),
+                                    Builder(
+                                      builder: (context) {
+                                        final currentUserId = Supabase
+                                            .instance
+                                            .client
+                                            .auth
+                                            .currentUser
+                                            ?.id;
+                                        final tKind =
+                                            GlobalFollowState.targetKindForPost(
+                                              post,
+                                            );
+                                        final tId =
+                                            GlobalFollowState.targetIdForPost(
+                                              post,
+                                            );
+                                        final isOwn =
+                                            post.authorParentUserId != null &&
+                                            post.authorParentUserId ==
+                                                currentUserId;
+                                        if (isOwn ||
+                                            tKind == null ||
+                                            tId == null) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final followState = ref.watch(
+                                          globalFollowStateProvider,
+                                        );
+                                        final isFollowing = followState
+                                            .isFollowing(
+                                              tKind,
+                                              tId,
+                                              fallback:
+                                                  post.viewerIsFollowingAuthor,
+                                            );
+                                        return Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 8,
+                                          ),
+                                          child: SocialPostFollowButton(
+                                            isFollowing: isFollowing,
+                                            onPressed: () async {
+                                              try {
+                                                await ref
+                                                    .read(
+                                                      globalFollowStateProvider
+                                                          .notifier,
+                                                    )
+                                                    .toggleFollow(
+                                                      viewerRole: 'parent',
+                                                      targetKind: tKind,
+                                                      targetId: tId,
+                                                      currentFollowing:
+                                                          isFollowing,
+                                                    );
+                                              } catch (e) {
+                                                if (context.mounted) {
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(
+                                                        'Could not update follow: $e',
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
+                                              }
+                                            },
+                                          ),
+                                        );
+                                      },
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
@@ -514,6 +665,23 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                         );
                       },
                     ),
+                ),
+                if (_pendingNewPosts.isNotEmpty)
+                  Positioned(
+                    top: 8,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: FilledButton.tonalIcon(
+                        onPressed: _applyPendingNewPosts,
+                        icon: const Icon(Icons.arrow_upward, size: 16),
+                        label: Text(
+                          'New posts (${_pendingNewPosts.length}) ↑',
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
     );
   }

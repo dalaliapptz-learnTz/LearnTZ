@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/widgets/media/learntz_media.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 
@@ -296,22 +297,13 @@ class _GalleryTileState extends ConsumerState<_GalleryTile> {
         if (widget.media.isImage) {
           return AspectRatio(
             aspectRatio: _aspectRatio,
-            child: GestureDetector(
+            child: LearnTZImage(
+              imageUrl: url,
+              fit: BoxFit.contain,
+              width: double.infinity,
+              borderRadius: BorderRadius.circular(12),
+              enableFullScreen: false,
               onTap: widget.onOpenViewer,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  url,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  errorBuilder: (_, _, _) => Container(
-                    color: Colors.grey.shade200,
-                    child: const Center(
-                      child: Icon(Icons.broken_image_outlined, size: 36),
-                    ),
-                  ),
-                ),
-              ),
             ),
           );
         }
@@ -719,6 +711,26 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
                 1.0,
               )
             : 0.0;
+        Future<void> openFullscreen() async {
+          final resumePos = controller.value.position;
+          if (controller.value.isPlaying) {
+            await controller.pause();
+          }
+          if (!context.mounted) return;
+          await Navigator.of(context, rootNavigator: true).push<void>(
+            MaterialPageRoute<void>(
+              fullscreenDialog: true,
+              builder: (_) => FullscreenVideoPlayerScreen(
+                url: widget.url,
+                aspectRatio: value.aspectRatio > 0
+                    ? value.aspectRatio
+                    : widget.aspectRatio,
+                initialPosition: resumePos,
+              ),
+            ),
+          );
+        }
+
         void toggle() {
           if (value.isPlaying) {
             controller.pause();
@@ -735,15 +747,17 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
             fit: StackFit.expand,
             children: [
               GestureDetector(
-                onTap: toggle,
+                onTap: openFullscreen,
                 child: _videoSurface(controller, value),
               ),
               if (!value.isPlaying)
-                Center(
-                  child: Icon(
-                    Icons.play_circle_fill,
-                    size: 64,
-                    color: Colors.white.withValues(alpha: 0.9),
+                IgnorePointer(
+                  child: Center(
+                    child: Icon(
+                      Icons.play_circle_fill,
+                      size: 64,
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
                   ),
                 ),
               Positioned(
@@ -787,6 +801,7 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
                               ),
                             ),
                             IconButton(
+                              tooltip: value.volume == 0 ? 'Unmute' : 'Mute',
                               icon: Icon(
                                 value.volume == 0
                                     ? Icons.volume_off
@@ -796,6 +811,14 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
                               onPressed: () => controller.setVolume(
                                 value.volume == 0 ? 1 : 0,
                               ),
+                            ),
+                            IconButton(
+                              tooltip: 'Full screen',
+                              icon: const Icon(
+                                Icons.fullscreen,
+                                color: Colors.white,
+                              ),
+                              onPressed: openFullscreen,
                             ),
                           ],
                         ),
@@ -823,6 +846,297 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
     final m = d.inMinutes;
     final s = (d.inSeconds % 60).toString().padLeft(2, '0');
     return '$m:$s';
+  }
+}
+
+/// Dedicated full-screen video player preserving aspect ratio (portrait and
+/// landscape) with play/pause, mute/unmute, seek bar, time display, and
+/// close/back navigation that preserves the caller's feed scroll position.
+class FullscreenVideoPlayerScreen extends StatefulWidget {
+  final String url;
+  final double aspectRatio;
+  final Duration initialPosition;
+
+  const FullscreenVideoPlayerScreen({
+    super.key,
+    required this.url,
+    this.aspectRatio = 16 / 9,
+    this.initialPosition = Duration.zero,
+  });
+
+  @override
+  State<FullscreenVideoPlayerScreen> createState() =>
+      _FullscreenVideoPlayerScreenState();
+}
+
+class _FullscreenVideoPlayerScreenState
+    extends State<FullscreenVideoPlayerScreen> {
+  VideoPlayerController? _controller;
+  bool _controlsVisible = true;
+  bool _muted = true;
+  bool _initFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initController();
+  }
+
+  Future<void> _initController() async {
+    setState(() => _initFailed = false);
+    final controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    if (!mounted) {
+      await controller.dispose();
+      return;
+    }
+    setState(() => _controller = controller);
+    try {
+      await controller.initialize();
+      if (!mounted) return;
+      await controller.setLooping(true);
+      await controller.setVolume(_muted ? 0 : 1);
+      if (widget.initialPosition > Duration.zero &&
+          widget.initialPosition < controller.value.duration) {
+        await controller.seekTo(widget.initialPosition);
+      }
+      await controller.play();
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) setState(() => _initFailed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_initFailed)
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 48,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Could not play this video',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _initController,
+                      icon: const Icon(Icons.refresh, color: Colors.white),
+                      label: const Text(
+                        'Retry',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (controller == null)
+              const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              )
+            else
+              ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  if (value.hasError) {
+                    return Center(
+                      child: OutlinedButton.icon(
+                        onPressed: _initController,
+                        icon: const Icon(Icons.refresh, color: Colors.white),
+                        label: const Text(
+                          'Retry',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    );
+                  }
+                  if (!value.isInitialized) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
+                    );
+                  }
+                  final ratio = value.aspectRatio > 0
+                      ? value.aspectRatio
+                      : widget.aspectRatio;
+                  final durationMs = value.duration.inMilliseconds;
+                  final posMs = value.position.inMilliseconds.clamp(
+                    0,
+                    durationMs > 0 ? durationMs : 1,
+                  );
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () =>
+                        setState(() => _controlsVisible = !_controlsVisible),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Center(
+                          child: AspectRatio(
+                            aspectRatio: ratio,
+                            child: VideoPlayer(controller),
+                          ),
+                        ),
+                        if (value.isBuffering)
+                          const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                          ),
+                        if (_controlsVisible) ...[
+                          Center(
+                            child: IconButton(
+                              tooltip: value.isPlaying ? 'Pause' : 'Play',
+                              iconSize: 68,
+                              icon: Icon(
+                                value.isPlaying
+                                    ? Icons.pause_circle_filled
+                                    : Icons.play_circle_filled,
+                                color: Colors.white.withValues(alpha: 0.92),
+                              ),
+                              onPressed: () => value.isPlaying
+                                  ? controller.pause()
+                                  : controller.play(),
+                            ),
+                          ),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(
+                                12,
+                                16,
+                                12,
+                                12,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.black.withValues(alpha: 0.78),
+                                  ],
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SliderTheme(
+                                    data: SliderTheme.of(context).copyWith(
+                                      thumbShape: const RoundSliderThumbShape(
+                                        enabledThumbRadius: 6,
+                                      ),
+                                      overlayShape:
+                                          const RoundSliderOverlayShape(
+                                            overlayRadius: 12,
+                                          ),
+                                    ),
+                                    child: Slider(
+                                      value: durationMs > 0
+                                          ? posMs / durationMs
+                                          : 0.0,
+                                      activeColor: Colors.white,
+                                      inactiveColor: Colors.white30,
+                                      onChanged: durationMs > 0
+                                          ? (v) => controller.seekTo(
+                                              Duration(
+                                                milliseconds:
+                                                    (v * durationMs).round(),
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      IconButton(
+                                        tooltip:
+                                            value.isPlaying ? 'Pause' : 'Play',
+                                        icon: Icon(
+                                          value.isPlaying
+                                              ? Icons.pause
+                                              : Icons.play_arrow,
+                                          color: Colors.white,
+                                        ),
+                                        onPressed: () => value.isPlaying
+                                            ? controller.pause()
+                                            : controller.play(),
+                                      ),
+                                      Text(
+                                        '${_fmt(value.position)} / ${_fmt(value.duration)}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      IconButton(
+                                        tooltip:
+                                            _muted ? 'Unmute' : 'Mute',
+                                        icon: Icon(
+                                          _muted
+                                              ? Icons.volume_off
+                                              : Icons.volume_up,
+                                          color: Colors.white,
+                                        ),
+                                        onPressed: () {
+                                          setState(() => _muted = !_muted);
+                                          controller.setVolume(_muted ? 0 : 1);
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            Positioned(
+              top: 8,
+              left: 8,
+              child: IconButton(
+                tooltip: 'Close',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                ),
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -909,14 +1223,11 @@ class _SocialMediaViewerState extends State<_SocialMediaViewer> {
                   child: InteractiveViewer(
                     minScale: 0.5,
                     maxScale: 4,
-                    child: Image.network(
-                      url,
+                    child: LearnTZImage(
+                      imageUrl: url,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.broken_image_outlined,
-                        size: 64,
-                        color: Colors.white,
-                      ),
+                      enableFullScreen: false,
+                      backgroundColor: Colors.transparent,
                     ),
                   ),
                 );

@@ -478,8 +478,9 @@ class SocialPost {
   /// from [mediaPaths] when the server sends only the legacy shape.
   final List<SocialPostMedia> media;
   final DateTime createdAt;
+  final DateTime? publishedAt;
   // Demo/community additions (absent on older payloads).
-  final String authorKind; // 'learner' | 'parent' | 'teacher' | 'school'
+  final String authorKind; // 'learner' | 'parent' | 'teacher' | 'school' | 'learnea'
   final bool authorIsVerified;
   final bool authorIsDemo;
   final int authorFollowersCount;
@@ -517,6 +518,7 @@ class SocialPost {
     this.mediaPaths = const [],
     this.media = const [],
     required this.createdAt,
+    this.publishedAt,
     this.resourceLesson,
     this.authorKind = 'learner',
     this.authorIsVerified = false,
@@ -534,6 +536,8 @@ class SocialPost {
     if (mediaPaths.isEmpty) return const [];
     return [for (final p in mediaPaths) SocialPostMedia.fromPath(p)];
   }
+
+  DateTime get effectivePublishedAt => publishedAt ?? createdAt;
 
   bool get hasVideoMedia => effectiveMedia.any((m) => m.isVideo);
 
@@ -582,6 +586,9 @@ class SocialPost {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
+      publishedAt: json['published_at'] != null
+          ? DateTime.tryParse(json['published_at'].toString())
+          : null,
       resourceLesson: json['resource_lesson'] is Map
           ? SocialSharedResource.fromJson(
               Map<String, dynamic>.from(json['resource_lesson'] as Map),
@@ -646,6 +653,7 @@ class SocialPost {
     mediaPaths: mediaPaths,
     media: media,
     createdAt: createdAt,
+    publishedAt: publishedAt,
     resourceLesson: resourceLesson,
     authorKind: authorKind,
     authorIsVerified: authorIsVerified,
@@ -683,6 +691,7 @@ class SocialPost {
     'media_paths': mediaPaths,
     'media': media.map((m) => m.toJson()).toList(),
     'created_at': createdAt.toIso8601String(),
+    'published_at': (publishedAt ?? createdAt).toIso8601String(),
     'resource_lesson': resourceLesson?.toJson(),
     'author_kind': authorKind,
     'author_is_verified': authorIsVerified,

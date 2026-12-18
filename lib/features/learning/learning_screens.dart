@@ -11,6 +11,8 @@ import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import '../auth/auth_screens.dart';
+import '../comments/comment_models.dart';
+import '../comments/widgets/comments_section.dart';
 import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
 import '../learners/providers/learner_auth_providers.dart';
@@ -2079,6 +2081,19 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                           ],
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AppCard(
+                    child: CommentsSection(
+                      target: CommentTarget(
+                        type: CommentTargetType.lesson,
+                        id: widget.lessonId,
+                      ),
+                      actorRole: 'learner',
+                      actorLearnerId: activeLearner.id,
+                      sessionToken: activeLearner.sessionToken,
+                      shrinkWrap: true,
                     ),
                   ),
                 ],

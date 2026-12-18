@@ -105,7 +105,11 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Educational Community Feed'),
+        toolbarHeight: 44,
+        title: const Text(
+          'Community',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
         actions: [
           IconButton(
             tooltip: 'Saved posts',
@@ -246,11 +250,32 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                         socialFeedV2Provider(feedArgs).notifier,
                       );
                       return SocialFeedResponsiveLayout(
-                        feed: RefreshIndicator(
-                          onRefresh: notifier.refresh,
-                          child: ListView.separated(
-                            controller: _scrollController,
-                            padding: const EdgeInsets.all(16),
+                        feed: Stack(
+                          children: [
+                            RefreshIndicator(
+                              onRefresh: () async {
+                                try {
+                                  await notifier.refresh();
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Could not refresh feed: $e',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              child: ListView.separated(
+                                controller: _scrollController,
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  8,
+                                  12,
+                                  84,
+                                ),
                             itemCount:
                                 posts.length +
                                 (feedState.hasMore || feedState.isLoadingMore
@@ -289,6 +314,37 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                               );
                             },
                           ),
+                        ),
+                            if (feedState.pendingNewPosts.isNotEmpty)
+                              Positioned(
+                                top: 8,
+                                left: 0,
+                                right: 0,
+                                child: Center(
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: () {
+                                      notifier.applyPendingNewPosts();
+                                      if (_scrollController.hasClients) {
+                                        _scrollController.animateTo(
+                                          0,
+                                          duration: const Duration(
+                                            milliseconds: 280,
+                                          ),
+                                          curve: Curves.easeOut,
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.arrow_upward,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      'New posts (${feedState.pendingNewPosts.length}) ↑',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         posts: posts,
                       );
@@ -534,13 +590,33 @@ class _PostCard extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            if (post.authorKind != 'parent' &&
-                                post.authorLearnerId != viewerLearnerId) ...[
+                            if (post.authorLearnerId != viewerLearnerId) ...[
                               const SizedBox(width: 8),
-                              SocialPostFollowButton(
-                                isFollowing: post.viewerIsFollowingAuthor,
-                                onPressed: () =>
-                                    _toggleAuthorFollow(context, ref),
+                              Builder(
+                                builder: (context) {
+                                  final tKind =
+                                      GlobalFollowState.targetKindForPost(post);
+                                  final tId = GlobalFollowState.targetIdForPost(
+                                    post,
+                                  );
+                                  final followState = ref.watch(
+                                    globalFollowStateProvider,
+                                  );
+                                  final isFollowing =
+                                      tKind != null && tId != null
+                                      ? followState.isFollowing(
+                                          tKind,
+                                          tId,
+                                          fallback:
+                                              post.viewerIsFollowingAuthor,
+                                        )
+                                      : post.viewerIsFollowingAuthor;
+                                  return SocialPostFollowButton(
+                                    isFollowing: isFollowing,
+                                    onPressed: () =>
+                                        _toggleAuthorFollow(context, ref),
+                                  );
+                                },
                               ),
                             ],
                           ],
@@ -832,30 +908,58 @@ class _PostCard extends ConsumerWidget {
   /// Shared with the Shorts player via [toggleLearnerAuthorFollow].
   Future<void> _toggleAuthorFollow(BuildContext context, WidgetRef ref) async {
     final notifier = feedNotifier;
-    if (notifier == null) return;
-    if (post.schoolPageId != null) {
-      final res = await ref
-          .read(socialRepositoryProvider)
-          .toggleSchoolPageFollow(post.schoolPageId!);
-      final isFollowing = res['action'] == 'followed';
-      notifier.replacePost(
-        post.copyWith(
-          viewerIsFollowingAuthor: isFollowing,
-          authorFollowersCount:
-              (post.authorFollowersCount + (isFollowing ? 1 : -1))
-                  .clamp(0, 1 << 30),
-        ),
-      );
-      return;
-    }
-    await toggleLearnerAuthorFollow(
-      context: context,
-      ref: ref,
-      post: post,
-      viewerLearnerId: viewerLearnerId,
-      sessionToken: sessionToken,
-      apply: notifier.applyAuthorFollowState,
+    final tKind = GlobalFollowState.targetKindForPost(post);
+    final tId = GlobalFollowState.targetIdForPost(post);
+    if (tKind == null || tId == null) return;
+    final followState = ref.read(globalFollowStateProvider);
+    final current = followState.isFollowing(
+      tKind,
+      tId,
+      fallback: post.viewerIsFollowingAuthor,
     );
+    try {
+      final confirmed = await ref
+          .read(globalFollowStateProvider.notifier)
+          .toggleFollow(
+            viewerRole: 'learner',
+            targetKind: tKind,
+            targetId: tId,
+            currentFollowing: current,
+            viewerLearnerId: viewerLearnerId,
+            sessionToken: sessionToken,
+          );
+      if (notifier != null) {
+        if (post.schoolPageId != null) {
+          notifier.replacePost(
+            post.copyWith(
+              viewerIsFollowingAuthor: confirmed,
+              authorFollowersCount:
+                  (post.authorFollowersCount +
+                          (confirmed == post.viewerIsFollowingAuthor
+                              ? 0
+                              : confirmed
+                              ? 1
+                              : -1))
+                      .clamp(0, 1 << 30),
+            ),
+          );
+        } else {
+          notifier.applyAuthorFollowState(
+            authorLearnerId: post.authorLearnerId.isEmpty
+                ? null
+                : post.authorLearnerId,
+            authorTeacherUserId: post.authorTeacherUserId,
+            isFollowing: confirmed,
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
+      }
+    }
   }
 
   void _showCommentsSheet(BuildContext context, WidgetRef ref) {
