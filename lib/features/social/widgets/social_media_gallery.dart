@@ -87,6 +87,19 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
   }
 
   @override
+  void didUpdateWidget(covariant SocialMediaGallery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.media != widget.media) {
+      _resolvedRatios.clear();
+      if (_page >= widget.media.length && widget.media.isNotEmpty) {
+        _page = widget.media.length - 1;
+      } else if (widget.media.isEmpty) {
+        _page = 0;
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
@@ -94,8 +107,14 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.media;
+    final seen = <String>{};
+    final items = [
+      for (final m in widget.media)
+        if (m.storagePath.trim().isNotEmpty && seen.add(m.storagePath.trim()))
+          m,
+    ];
     if (items.isEmpty) return const SizedBox.shrink();
+    final safePage = _page.clamp(0, items.length - 1);
     if (items.length == 1) {
       return _GalleryTile(
         key: ValueKey('media-${items.first.storagePath}'),
@@ -114,9 +133,9 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final activeItem = items[_page];
+        final activeItem = items[safePage];
         final activeRatio =
-            activeItem.aspectRatio ?? _resolvedRatios[_page] ?? 1.0;
+            activeItem.aspectRatio ?? _resolvedRatios[safePage] ?? 1.0;
         final targetHeight = (constraints.maxWidth / activeRatio).clamp(
           180.0,
           560.0,
@@ -130,7 +149,8 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
               child: PageView.builder(
                 controller: _pageController,
                 itemCount: items.length,
-                onPageChanged: (i) => setState(() => _page = i),
+                onPageChanged: (i) =>
+                    setState(() => _page = i.clamp(0, items.length - 1)),
                 itemBuilder: (context, index) {
                   final item = items[index];
                   return _GalleryTile(
@@ -144,7 +164,7 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
                         : _signedUrl(item.thumbnailStoragePath!),
                     // Only the visible carousel page autoplays, so
                     // off-screen videos don't stream or play silently.
-                    autoplay: index == _page,
+                    autoplay: index == safePage,
                     onRetry: () => _retry(item.storagePath),
                     onOpenViewer: () => _openViewer(index),
                     onAspectRatioResolved: (ratio) {
@@ -163,11 +183,11 @@ class _SocialMediaGalleryState extends ConsumerState<SocialMediaGallery> {
                 for (var i = 0; i < items.length; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width: i == _page ? 18 : 7,
+                    width: i == safePage ? 18 : 7,
                     height: 7,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
-                      color: i == _page
+                      color: i == safePage
                           ? Theme.of(context).colorScheme.primary
                           : Colors.grey.shade400,
                       borderRadius: BorderRadius.circular(4),

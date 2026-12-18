@@ -668,17 +668,25 @@ class _SchoolPostMediaCarouselState extends State<_SchoolPostMediaCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.media
-        .map((raw) => Map<String, dynamic>.from(raw as Map))
-        .where((m) => (m['storage_path']?.toString() ?? '').isNotEmpty)
-        .toList();
+    final seen = <String>{};
+    final items = <Map<String, dynamic>>[];
+    for (final raw in widget.media) {
+      if (raw is! Map) continue;
+      final m = Map<String, dynamic>.from(raw);
+      final path = m['storage_path']?.toString().trim() ?? '';
+      if (path.isNotEmpty && seen.add(path)) {
+        items.add(m);
+      }
+    }
     if (items.isEmpty) return const SizedBox.shrink();
+    final safeIndex = _index.clamp(0, items.length - 1);
 
     return Column(
       children: [
-        SizedBox(
-          height: 240,
-          child: Stack(
+        LayoutBuilder(
+          builder: (context, constraints) => SizedBox(
+            height: constraints.maxWidth.clamp(220.0, 420.0),
+            child: Stack(
             children: [
               ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(
@@ -717,12 +725,13 @@ class _SchoolPostMediaCarouselState extends State<_SchoolPostMediaCarousel> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${_index + 1}/${items.length}',
+                      '${safeIndex + 1}/${items.length}',
                       style: const TextStyle(color: Colors.white, fontSize: 12),
                     ),
                   ),
                 ),
             ],
+          ),
           ),
         ),
         if (items.length > 1) ...[
@@ -732,7 +741,7 @@ class _SchoolPostMediaCarouselState extends State<_SchoolPostMediaCarousel> {
             children: List.generate(
               items.length,
               (i) => Container(
-                width: _index == i ? 16 : 6,
+                width: safeIndex == i ? 16 : 6,
                 height: 6,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
