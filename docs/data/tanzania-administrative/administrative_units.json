@@ -1,0 +1,73 @@
+{
+  "version": "1.0.0",
+  "generated_at": "2026-12-18T06:57:43Z",
+  "country": {
+    "country_code": "TZ",
+    "iso2_code": "TZ",
+    "iso3_code": "TZA",
+    "name_en": "Tanzania",
+    "name_sw": "Tanzania",
+    "currency_code": "TZS"
+  },
+  "source": {
+    "source_id": "openadmin-tz-2026-12-18",
+    "organisation": "Open Admin Data (OCHA COD-AB / HDX)",
+    "url": "https://openadmindata.org/api/v1/countries/tz.json",
+    "license": "CC BY 4.0 / CC BY-IGO",
+    "retrieved_at": "2026-12-18T06:57:43Z",
+    "levels": ["region", "district", "ward"]
+  },
+  "units": [
+    {
+      "id": "TZ",
+      "unit_type": "COUNTRY",
+      "country_id": "TZ",
+      "parent_id": null,
+      "official_code": "TZ",
+      "name_en": "Tanzania",
+      "name_sw": "Tanzania",
+      "alternative_names": ["United Republic of Tanzania", "Jamhuri ya Muungano wa Tanzania"],
+      "source_id": "manual",
+      "source_record_id": "TZ",
+      "valid_from": "2026-12-18T00:00:00Z",
+      "valid_to": null,
+      "is_active": true,
+      "children": [
+        {"id": "TZ01", "unit_type": "REGION", "official_code": "TZ01", "name_en": "Dodoma", "name_sw": "Dodoma"},
+        {"id": "TZ02", "unit_type": "REGION", "official_code": "TZ02", "name_en": "Arusha", "name_sw": "Arusha"},
+        {"id": "TZ03", "unit_type": "REGION", "official_code": "TZ03", "name_en": "Kilimanjaro", "name_sw": "Kilimanjaro"},
+        {"id": "TZ04", "unit_type": "REGION", "official_code": "TZ04", "name_en": "Tanga", "name_sw": "Tanga"},
+        {"id": "TZ05", "unit_type": "REGION", "official_code": "TZ05", "name_en": "Morogoro", "name_sw": "Morogoro"},
+        {"id": "TZ06", "unit_type": "REGION", "official_code": "TZ06", "name_en": "Pwani", "name_sw": "Pwani"},
+        {"id": "TZ07", "unit_type": "REGION", "official_code": "TZ07", "name_en": "Dar es Salaam", "name_sw": "Dar es Salaam"},
+        {"id": "TZ08", "unit_type": "REGION", "official_code": "TZ08", "name_en": "Lindi", "name_sw": "Lindi"},
+        {"id": "TZ09", "unit_type": "REGION", "official_code": "TZ09", "name_en": "Mtwara", "name_sw": "Mtwara"},
+        {"id": "TZ10", "unit_type": "REGION", "official_code": "TZ10", "name_en": "Ruvuma", "name_sw": "Ruvuma"},
+        {"id": "TZ11", "unit_type": "REGION", "official_code": "TZ11", "name_en": "Iringa", "name_sw": "Iringa"},
+        {"id": "TZ12", "unit_type": "REGION", "official_code": "TZ12", "name_en": "Mbeya", "name_sw": "Mbeya"},
+        {"id": "TZ13", "unit_type": "REGION", "official_code": "TZ13", "name_en": "Singida", "name_sw": "Singida"},
+        {"id": "TZ14", "unit_type": "REGION", "official_code": "TZ14", "name_en": "Tabora", "name_sw": "Tabora"},
+        {"id": "TZ15", "unit_type": "REGION", "official_code": "TZ15", "name_en": "Rukwa", "name_sw": "Rukwa"},
+        {"id": "TZ16", "unit_type": "REGION", "official_code": "TZ16", "name_en": "Kigoma", "name_sw": "Kigoma"},
+        {"id": "TZ17", "unit_type": "REGION", "official_code": "TZ17", "name_en": "Shinyanga", "name_sw": "Shinyanga"},
+        {"id": "TZ18", "unit_type": "REGION", "official_code": "TZ18", "name_en": "Kagera", "name_sw": "Kagera"},
+        {"id": "TZ19", "unit_type": "REGION", "official_code": "TZ19", "name_en": "Mwanza", "name_sw": "Mwanza"},
+        {"id": "TZ20", "unit_type": "REGION", "official_code": "TZ20", "name_en": "Mara", "name_sw": "Mara"},
+        {"id": "TZ21", "unit_type": "REGION", "official_code": "TZ21", "name_en": "Manyara", "name_sw": "Manyara"},
+        {"id": "TZ22", "unit_type": "REGION", "official_code": "TZ22", "name_en": "Njombe", "name_sw": "Njombe"},
+        {"id": "TZ23", "unit_type": "REGION", "official_code": "TZ23", "name_en": "Katavi", "name_sw": "Katavi"},
+        {"id": "TZ24", "unit_type": "REGION", "official_code": "TZ24", "name_en": "Simiyu", "name_sw": "Simiyu"},
+        {"id": "TZ25", "unit_type": "REGION", "official_code": "TZ25", "name_en": "Geita", "name_sw": "Geita"},
+        {"id": "TZ26", "unit_type": "REGION", "official_code": "TZ26", "name_en": "Songwe", "name_sw": "Songwe"},
+        {"id": "TZ51", "unit_type": "REGION", "official_code": "TZ51", "name_en": "Kaskazini Unguja", "name_sw": "Kaskazini Unguja"},
+        {"id": "TZ52", "unit_type": "REGION", "official_code": "TZ52", "name_en": "Kusini Unguja", "name_sw": "Kusini Unguja"},
+        {"id": "TZ53", "unit_type": "REGION", "official_code": "TZ53", "name_en": "Mjini Magharibi", "name_sw": "Mjini Magharibi"},
+        {"id": "TZ54", "unit_type": "REGION", "official_code": "TZ54", "name_en": "Kaskazini Pemba", "name_sw": "Kaskazini Pemba"},
+        {"id": "TZ55", "unit_type": "REGION", "official_code": "TZ55", "name_en": "Kusini Pemba", "name_sw": "Kusini Pemba"}
+      ]
+    }
+  ],
+  "districts_count": 170,
+  "wards_count": 3643,
+  "notes": "Full hierarchy (170 districts, 3,643 wards with parent links) available in CSVs. VILLAGE, STREET, SUB_VILLAGE unit types declared but no authoritative source data found; zero records imported for those levels."
+}

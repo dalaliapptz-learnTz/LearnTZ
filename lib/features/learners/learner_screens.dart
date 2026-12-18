@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/auth_repository.dart';
+import '../../core/geography/models/geography_selection.dart';
+import '../../core/geography/providers/geography_providers.dart';
+import '../../core/geography/widgets/geography_selector.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
@@ -14,6 +17,7 @@ import '../billing/widgets/entitlement_widgets.dart';
 import 'learner_models.dart';
 import 'learner_providers.dart';
 import '../gamification/gamification_providers.dart';
+import '../social/social_providers.dart';
 import '../social/widgets/social_achievement_widgets.dart';
 import '../social/widgets/social_curriculum_widgets.dart';
 import '../progression/widgets/learner_progression_card.dart';
@@ -88,6 +92,10 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
   String? _error;
   bool _isSaving = false;
   final List<School> _addedSchools = [];
+  GeographySelection _geoSelection = const GeographySelection(
+    countryCode: 'TZ',
+  );
+  bool _geoTouched = false;
 
   @override
   void initState() {
@@ -105,6 +113,29 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
     _schoolId = learner?.schoolId;
     _gender = learner?.gender;
     _dateOfBirth = learner?.dateOfBirth;
+    if (learner != null) {
+      _geoSelection = GeographySelection(countryCode: learner.countryCode);
+      Future.microtask(() async {
+        try {
+          final assignments = await ref
+              .read(socialRepositoryProvider)
+              .getLearnerAdministrativeAssignments(learner.id);
+          if (!mounted || _geoTouched || assignments.isEmpty) return;
+          final deepId = assignments.last.administrativeAreaId;
+          final geoService = ref.read(geographyServiceProvider);
+          if (geoService == null) return;
+          final hydrated = await geoService.hydrateFromAreaId(
+            countryCode: learner.countryCode,
+            areaId: deepId,
+          );
+          if (mounted && !_geoTouched) {
+            setState(() => _geoSelection = hydrated);
+          }
+        } catch (_) {
+          // Non-fatal: learner form remains usable even if location preload fails.
+        }
+      });
+    }
   }
 
   @override
@@ -174,6 +205,7 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
           gradeId: gradeId,
           schoolId: _schoolId,
         );
+        await _saveLearnerGeography(newLearner.id, countryCode);
         ref.invalidate(parentLearnersProvider);
         await ref.read(activeLearnerProvider.notifier).select(newLearner.id);
         if (mounted) context.go(AppRoutes.parentDashboard);
@@ -193,6 +225,7 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
           gradeId: gradeId,
           schoolId: _schoolId,
         );
+        await _saveLearnerGeography(updatedLearner.id, countryCode);
         if (ref.read(activeLearnerProvider)?.id == learner.id) {
           await ref
               .read(activeLearnerProvider.notifier)
@@ -213,6 +246,25 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _saveLearnerGeography(
+    String learnerId,
+    String countryCode,
+  ) async {
+    if (!_geoTouched) return;
+    final geoService = ref.read(geographyServiceProvider);
+    if (geoService == null) return;
+    final levels = await geoService.resolveLevelsForCountry(countryCode);
+    final leaf = _geoSelection.leafArea(levels);
+    if (leaf == null) return;
+    await ref
+        .read(socialRepositoryProvider)
+        .setLearnerAdministrativeAssignment(
+          learnerId: learnerId,
+          levelCode: leaf.levelCode,
+          administrativeAreaId: leaf.id,
+        );
   }
 
   Future<void> _showAddSchoolDialog({
@@ -516,6 +568,9 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                         value == null ? l10n.requiredField : null,
                     onChanged: (value) => setState(() {
                       _countryCode = value;
+                      if (value != null) {
+                        _geoSelection = _geoSelection.withCountryChanged(value);
+                      }
                       _educationSystemId = null;
                       _curriculumId = null;
                       _educationLevelId = null;
@@ -652,6 +707,31 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                         ),
                       ),
                     ),
+                  if (selectedCountryCode != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'sw'
+                          ? 'Mahali Anapoishi Mwanafunzi (Hiari)'
+                          : 'Learner Residential Location (Optional)',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    GeographySelector(
+                      initialSelection:
+                          _geoSelection.countryCode ==
+                              selectedCountryCode.toUpperCase()
+                          ? _geoSelection
+                          : GeographySelection(
+                              countryCode: selectedCountryCode.toUpperCase(),
+                            ),
+                      showLocalityInput: false,
+                      allowReportMissingLocality: false,
+                      onChanged: (selection) {
+                        _geoTouched = true;
+                        _geoSelection = selection;
+                      },
+                    ),
+                  ],
                   if (_error != null)
                     AuthInlineMessage(message: _error!, isError: true),
                   const SizedBox(height: 16),

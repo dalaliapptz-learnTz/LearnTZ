@@ -9,6 +9,9 @@ import '../../core/auth/auth_repository.dart';
 import '../../core/design_system/components/components.dart' as ds;
 import '../../core/design_system/components/app_avatar.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/geography/models/geography_selection.dart';
+import '../../core/geography/providers/geography_providers.dart';
+import '../../core/geography/widgets/geography_selector.dart';
 import '../../core/storage/profile_picture_avatar.dart';
 import '../../core/storage/profile_picture_providers.dart';
 import '../../core/storage/profile_picture_service.dart';
@@ -1971,6 +1974,8 @@ class _ProfileEditForm extends ConsumerStatefulWidget {
 class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
+  late GeographySelection _geoSelection;
+  bool _geoTouched = false;
   String? _error;
   bool _isSaving = false;
 
@@ -1978,6 +1983,25 @@ class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.profile.fullName);
+    _geoSelection = GeographySelection(
+      countryCode: widget.profile.countryCode,
+      localityName: widget.profile.localityName,
+    );
+    final areaId = widget.profile.administrativeAreaId;
+    if (areaId != null && areaId.isNotEmpty) {
+      Future.microtask(() async {
+        final service = ref.read(geographyServiceProvider);
+        if (service == null) return;
+        final hydrated = await service.hydrateFromAreaId(
+          countryCode: widget.profile.countryCode,
+          areaId: areaId,
+          localityName: widget.profile.localityName,
+        );
+        if (mounted && !_geoTouched) {
+          setState(() => _geoSelection = hydrated);
+        }
+      });
+    }
   }
 
   @override
@@ -1997,6 +2021,19 @@ class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
     });
     try {
       await repository.updateFullName(_name.text);
+      if (_geoTouched && widget.profile.accountRole != 'school') {
+        final geoRepo = ref.read(geographyRepositoryProvider);
+        final service = ref.read(geographyServiceProvider);
+        if (geoRepo != null && service != null) {
+          final levels = await service.resolveLevelsForCountry(
+            _geoSelection.countryCode,
+          );
+          await geoRepo.setParentAdministrativeArea(
+            administrativeAreaId: _geoSelection.leafAreaId(levels),
+            localityName: _geoSelection.localityName,
+          );
+        }
+      }
       ref.invalidate(parentProfileProvider);
       if (mounted) context.go(AppRoutes.account);
     } on PostgrestException {
@@ -2037,6 +2074,23 @@ class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
                         ? l10n.nameTooLong
                         : null,
                   ),
+                  if (widget.profile.accountRole != 'school') ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'sw'
+                          ? 'Mahali Unapoishi'
+                          : 'Residential Location',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 10),
+                    GeographySelector(
+                      initialSelection: _geoSelection,
+                      onChanged: (selection) {
+                        _geoTouched = true;
+                        _geoSelection = selection;
+                      },
+                    ),
+                  ],
                   if (_error != null)
                     AuthInlineMessage(message: _error!, isError: true),
                   const SizedBox(height: 16),

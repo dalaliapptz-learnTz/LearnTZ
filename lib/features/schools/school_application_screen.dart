@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/geography/models/geography_selection.dart';
+import '../../core/geography/providers/geography_providers.dart';
+import '../../core/geography/widgets/geography_selector.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../social/social_providers.dart';
 import '../social/social_repository.dart';
@@ -166,6 +169,10 @@ class _SchoolApplicationFormScreenState
   bool _loadingApplication = false;
   bool _applicationMissing = false;
   bool _busy = false;
+  GeographySelection _geoSelection = const GeographySelection(
+    countryCode: 'TZ',
+  );
+  bool _geoTouched = false;
 
   SocialRepository get _repository => ref.read(socialRepositoryProvider);
 
@@ -226,11 +233,20 @@ class _SchoolApplicationFormScreenState
           ? Map<String, dynamic>.from(app['applicant_details'] as Map)
           : const <String, dynamic>{};
 
+      final countryCode =
+          (app['country_code']?.toString() ??
+                  publicDetails['country_code']?.toString() ??
+                  'TZ')
+              .toUpperCase();
+      final effectiveCountry = countryCode.isEmpty ? 'TZ' : countryCode;
+      final savedAreaId = app['administrative_area_id']?.toString();
+
       setState(() {
         _applicationId = app['id']?.toString() ?? applicationId;
         _status = app['status']?.toString() ?? 'draft';
         _decisionReason = app['decision_reason']?.toString().trim();
         _hasExistingEvidence = existingDocs.isNotEmpty;
+        _geoSelection = GeographySelection(countryCode: effectiveCountry);
 
         final officialName =
             app['official_school_name']?.toString() ??
@@ -240,15 +256,10 @@ class _SchoolApplicationFormScreenState
             app['display_name']?.toString() ??
             publicDetails['display_name']?.toString() ??
             officialName;
-        final countryCode =
-            (app['country_code']?.toString() ??
-                    publicDetails['country_code']?.toString() ??
-                    'TZ')
-                .toUpperCase();
 
         _fields['officialName']!.text = officialName;
         _fields['displayName']!.text = displayName;
-        _fields['countryCode']!.text = countryCode.isEmpty ? 'TZ' : countryCode;
+        _fields['countryCode']!.text = effectiveCountry;
 
         _prefillDetails(
           publicDetails: publicDetails,
@@ -256,6 +267,19 @@ class _SchoolApplicationFormScreenState
         );
         _loadingApplication = false;
       });
+
+      if (savedAreaId != null && savedAreaId.isNotEmpty) {
+        final geoService = ref.read(geographyServiceProvider);
+        if (geoService != null) {
+          final hydrated = await geoService.hydrateFromAreaId(
+            countryCode: effectiveCountry,
+            areaId: savedAreaId,
+          );
+          if (mounted && !_geoTouched) {
+            setState(() => _geoSelection = hydrated);
+          }
+        }
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _loadingApplication = false);
@@ -430,6 +454,19 @@ class _SchoolApplicationFormScreenState
         applicantDetails: _applicantDetails,
       );
     }
+    if (_geoTouched) {
+      final geoRepo = ref.read(geographyRepositoryProvider);
+      final geoService = ref.read(geographyServiceProvider);
+      if (geoRepo != null && geoService != null) {
+        final levels = await geoService.resolveLevelsForCountry(
+          _geoSelection.countryCode,
+        );
+        await geoRepo.setSchoolApplicationAdministrativeArea(
+          applicationId: _applicationId!,
+          administrativeAreaId: _geoSelection.leafAreaId(levels),
+        );
+      }
+    }
     return _applicationId!;
   }
 
@@ -545,12 +582,14 @@ class _SchoolApplicationFormScreenState
     bool required = false,
     bool readOnly = false,
     int lines = 1,
+    ValueChanged<String>? onChanged,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextFormField(
       controller: _fields[key],
       maxLines: lines,
       readOnly: readOnly || !_isEditable,
+      onChanged: onChanged,
       textCapitalization: TextCapitalization.sentences,
       validator: required
           ? (value) => (value ?? '').trim().length < 2
@@ -667,6 +706,14 @@ class _SchoolApplicationFormScreenState
               l10n.schoolPagesCountryCode,
               required: true,
               readOnly: identityLocked,
+              onChanged: (value) {
+                final cc = value.trim().toUpperCase();
+                if (cc.length == 2 && cc != _geoSelection.countryCode) {
+                  setState(() {
+                    _geoSelection = _geoSelection.withCountryChanged(cc);
+                  });
+                }
+              },
             ),
             _field('description', l10n.schoolPagesDescription, lines: 3),
             _field('motto', l10n.schoolPagesMotto),
@@ -675,6 +722,43 @@ class _SchoolApplicationFormScreenState
               l10n.schoolPagesLocationDetails,
               style: Theme.of(context).textTheme.titleLarge,
             ),
+            if (_isEditable) ...[
+              const SizedBox(height: 8),
+              GeographySelector(
+                initialSelection: _geoSelection.countryCode ==
+                        (_fields['countryCode']!.text.trim().isEmpty
+                            ? 'TZ'
+                            : _fields['countryCode']!.text.trim().toUpperCase())
+                    ? _geoSelection
+                    : GeographySelection(
+                        countryCode: _fields['countryCode']!.text.trim().isEmpty
+                            ? 'TZ'
+                            : _fields['countryCode']!.text.trim().toUpperCase(),
+                      ),
+                onChanged: (selection) {
+                  _geoTouched = true;
+                  _geoSelection = selection;
+                  final lang = Localizations.localeOf(context).languageCode;
+                  if (selection.region != null) {
+                    _fields['region']!.text = selection.region!.localizedName(
+                      lang,
+                    );
+                  }
+                  if (selection.district != null) {
+                    _fields['district']!.text =
+                        selection.district!.localizedName(lang);
+                  }
+                  if (selection.ward != null || selection.localityName != null) {
+                    _fields['locality']!.text = [
+                      if (selection.ward != null)
+                        selection.ward!.localizedName(lang),
+                      if (selection.localityName != null)
+                        selection.localityName!,
+                    ].join(', ');
+                  }
+                },
+              ),
+            ],
             _field('region', l10n.schoolPagesRegion),
             _field('district', l10n.schoolPagesDistrict),
             _field('locality', l10n.schoolPagesLocality),

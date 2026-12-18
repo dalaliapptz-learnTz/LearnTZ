@@ -581,7 +581,7 @@ class SocialRepository {
     final rows = await _supabase
         .from('school_verification_applications')
         .select(
-          'id,applicant_user_id,school_id,country_code,official_school_name,display_name,status,decision_reason,public_details,applicant_details',
+          'id,applicant_user_id,school_id,country_code,official_school_name,display_name,status,decision_reason,administrative_area_id,public_details,applicant_details',
         )
         .eq('id', applicationId)
         .limit(1);

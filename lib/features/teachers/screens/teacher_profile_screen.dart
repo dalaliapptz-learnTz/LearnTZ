@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/design_system/components/components.dart';
+import '../../../core/geography/models/geography_selection.dart';
+import '../../../core/geography/providers/geography_providers.dart';
+import '../../../core/geography/widgets/geography_selector.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/storage/profile_picture_avatar.dart';
@@ -40,6 +43,9 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
   bool _isSaving = false;
   String? _lastUserId;
   String? _busySpecialisationId;
+  GeographySelection? _geoSelection;
+  bool _geoTouched = false;
+  String? _resolvedAreaDisplay;
 
   Future<void> _pickProfilePicture() async {
     final image = await ImagePicker().pickImage(
@@ -103,6 +109,34 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
     _titleController.text = profile.professionalTitle ?? '';
     _bioController.text = profile.biography ?? '';
     _qualController.text = profile.qualificationSummary ?? '';
+    _geoSelection ??= GeographySelection(countryCode: profile.countryCode);
+    final areaId = profile.administrativeAreaId;
+    if (areaId != null && areaId.isNotEmpty && _resolvedAreaDisplay == null) {
+      Future.microtask(() async {
+        try {
+          final service = ref.read(geographyServiceProvider);
+          if (service == null) return;
+          final hydrated = await service.hydrateFromAreaId(
+            countryCode: profile.countryCode,
+            areaId: areaId,
+          );
+          if (!mounted) return;
+          final lang = Localizations.localeOf(context).languageCode;
+          final parts = [
+            if (hydrated.region != null) hydrated.region!.localizedName(lang),
+            if (hydrated.district != null)
+              hydrated.district!.localizedName(lang),
+            if (hydrated.ward != null) hydrated.ward!.localizedName(lang),
+          ];
+          setState(() {
+            if (!_geoTouched) _geoSelection = hydrated;
+            if (parts.isNotEmpty) {
+              _resolvedAreaDisplay = parts.join(' · ');
+            }
+          });
+        } catch (_) {}
+      });
+    }
   }
 
   Future<void> _save(TeacherProfile profile) async {
@@ -115,14 +149,23 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
     try {
       final repository = ref.read(teacherRepositoryProvider);
       if (repository == null) throw StateError('not-configured');
-      // Preserve the loaded row's administrative area — never re-read the
-      // provider here (it may have been invalidated by unrelated rebuilds).
+      String? areaIdToSave = profile.administrativeAreaId;
+      if (_geoTouched && _geoSelection != null) {
+        final geoService = ref.read(geographyServiceProvider);
+        if (geoService != null) {
+          final levels = await geoService.resolveLevelsForCountry(
+            profile.countryCode,
+          );
+          areaIdToSave = _geoSelection!.leafAreaId(levels);
+        }
+      }
       await repository.updateMyProfile(
         professionalTitle: _titleController.text,
         biography: _bioController.text,
         qualificationSummary: _qualController.text,
-        administrativeAreaId: profile.administrativeAreaId,
+        administrativeAreaId: areaIdToSave,
       );
+      _resolvedAreaDisplay = null;
       ref.invalidate(myTeacherProfileProvider);
       if (!mounted) return;
       setState(() {
@@ -388,9 +431,10 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
             readField(label: l10n.teacherSchoolLabel, value: schoolName),
             readField(
               label: l10n.teacherAdministrativeAreaLabel,
-              value: profile.administrativeAreaId != null
-                  ? profile.administrativeAreaId!
-                  : l10n.teacherNotSet,
+              value: _resolvedAreaDisplay ??
+                  (profile.administrativeAreaId != null
+                      ? profile.administrativeAreaId!
+                      : l10n.teacherNotSet),
             ),
             const SizedBox(height: LearnTzSpacing.lg),
             if (isSuspended) ...[
@@ -416,6 +460,26 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
                   80,
                 ),
                 maxLines: 1,
+              ),
+              const SizedBox(height: LearnTzSpacing.md),
+              Text(
+                l10n.teacherAdministrativeAreaLabel,
+                style: LearnTzTypography.bodySmall.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: LearnTzSpacing.xs),
+              GeographySelector(
+                initialSelection:
+                    _geoSelection ??
+                    GeographySelection(countryCode: profile.countryCode),
+                showLocalityInput: false,
+                allowReportMissingLocality: false,
+                onChanged: (selection) {
+                  _geoTouched = true;
+                  _geoSelection = selection;
+                },
               ),
               const SizedBox(height: LearnTzSpacing.md),
               AppTextField(

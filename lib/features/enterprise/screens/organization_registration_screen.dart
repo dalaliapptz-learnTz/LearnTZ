@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/geography/models/geography_selection.dart';
+import '../../../core/geography/providers/geography_providers.dart';
+import '../../../core/geography/widgets/geography_selector.dart';
 import '../organization_models.dart';
 import '../organization_providers.dart';
 import '../../../core/routing/app_navigator.dart';
@@ -27,6 +30,11 @@ class _OrganizationRegistrationScreenState
   final _websiteController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _addressController = TextEditingController();
+  GeographySelection _geoSelection = const GeographySelection(
+    countryCode: 'TZ',
+  );
+  bool _geoTouched = false;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -38,6 +46,7 @@ class _OrganizationRegistrationScreenState
     _websiteController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
+    _addressController.dispose();
     super.dispose();
   }
 
@@ -66,7 +75,7 @@ class _OrganizationRegistrationScreenState
 
     try {
       final repo = ref.read(organizationRepositoryProvider);
-      await repo.registerEnterpriseOrganization(
+      final orgId = await repo.registerEnterpriseOrganization(
         countryCode: _countryCode,
         name: _nameController.text.trim(),
         slug: _slugController.text.trim().toLowerCase(),
@@ -84,6 +93,21 @@ class _OrganizationRegistrationScreenState
             ? _phoneController.text.trim()
             : null,
       );
+      if (_geoTouched || _addressController.text.trim().isNotEmpty) {
+        final geoRepo = ref.read(geographyRepositoryProvider);
+        final geoService = ref.read(geographyServiceProvider);
+        String? areaId;
+        if (geoService != null && _geoTouched) {
+          final levels = await geoService.resolveLevelsForCountry(_countryCode);
+          areaId = _geoSelection.leafAreaId(levels);
+        }
+        await geoRepo?.setOrganizationAdministrativeArea(
+          organizationId: orgId,
+          administrativeAreaId: areaId,
+          physicalAddress: _addressController.text.trim(),
+          localityName: _geoSelection.localityName,
+        );
+      }
 
       // Invalidate list provider so new entry displays
       ref.invalidate(organizationsListProvider);
@@ -210,7 +234,11 @@ class _OrganizationRegistrationScreenState
                               selected: _countryCode == 'TZ',
                               onSelected: (selected) {
                                 if (selected) {
-                                  setState(() => _countryCode = 'TZ');
+                                  setState(() {
+                                    _countryCode = 'TZ';
+                                    _geoSelection = _geoSelection
+                                        .withCountryChanged('TZ');
+                                  });
                                 }
                               },
                             ),
@@ -219,7 +247,11 @@ class _OrganizationRegistrationScreenState
                               selected: _countryCode == 'KE',
                               onSelected: (selected) {
                                 if (selected) {
-                                  setState(() => _countryCode = 'KE');
+                                  setState(() {
+                                    _countryCode = 'KE';
+                                    _geoSelection = _geoSelection
+                                        .withCountryChanged('KE');
+                                  });
                                 }
                               },
                             ),
@@ -228,7 +260,11 @@ class _OrganizationRegistrationScreenState
                               selected: _countryCode == 'UG',
                               onSelected: (selected) {
                                 if (selected) {
-                                  setState(() => _countryCode = 'UG');
+                                  setState(() {
+                                    _countryCode = 'UG';
+                                    _geoSelection = _geoSelection
+                                        .withCountryChanged('UG');
+                                  });
                                 }
                               },
                             ),
@@ -341,6 +377,32 @@ class _OrganizationRegistrationScreenState
                           label: 'Official Contact Phone',
                           hint: '+255 22 211 0000',
                           controller: _phoneController,
+                        ),
+
+                        const SizedBox(height: 28),
+                        const Divider(),
+                        const SizedBox(height: 20),
+
+                        Text(
+                          '4. Administrative Geography & Physical Address',
+                          style: LearnTzTypography.h4.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        GeographySelector(
+                          initialSelection: _geoSelection,
+                          onChanged: (selection) {
+                            _geoTouched = true;
+                            _geoSelection = selection;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          key: const Key('org-address-field'),
+                          label: 'Physical Address (Optional)',
+                          hint: 'e.g. Plot 12 Samora Avenue',
+                          controller: _addressController,
                         ),
 
                         const SizedBox(height: 32),

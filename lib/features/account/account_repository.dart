@@ -10,6 +10,8 @@ class ParentProfile {
     required this.countryCode,
     this.avatarStoragePath,
     this.accountRole,
+    this.administrativeAreaId,
+    this.localityName,
   });
 
   factory ParentProfile.fromJson(Map<String, dynamic> json) {
@@ -20,6 +22,8 @@ class ParentProfile {
       countryCode: json['country_code'] as String,
       avatarStoragePath: json['avatar_storage_path'] as String?,
       accountRole: json['account_role'] as String?,
+      administrativeAreaId: json['administrative_area_id'] as String?,
+      localityName: json['locality_name'] as String?,
     );
   }
 
@@ -29,6 +33,8 @@ class ParentProfile {
   final String countryCode;
   final String? avatarStoragePath;
   final String? accountRole;
+  final String? administrativeAreaId;
+  final String? localityName;
 }
 
 class AccountRepository {
@@ -47,7 +53,7 @@ class AccountRepository {
         .single();
     final account = await _client
         .from('parent_accounts')
-        .select('country_code')
+        .select('country_code, administrative_area_id, locality_name')
         .eq('user_id', user.id)
         .maybeSingle();
     final fallbackCountry =
@@ -60,6 +66,8 @@ class AccountRepository {
           (fallbackCountry != null && fallbackCountry.isNotEmpty
               ? fallbackCountry
               : 'TZ'),
+      'administrative_area_id': account?['administrative_area_id'],
+      'locality_name': account?['locality_name'],
     });
   }
 
@@ -75,7 +83,7 @@ class AccountRepository {
         .single();
     final account = await _client
         .from('parent_accounts')
-        .select('country_code')
+        .select('country_code, administrative_area_id, locality_name')
         .eq('user_id', user.id)
         .maybeSingle();
     final fallbackCountry =
@@ -88,6 +96,8 @@ class AccountRepository {
           (fallbackCountry != null && fallbackCountry.isNotEmpty
               ? fallbackCountry
               : 'TZ'),
+      'administrative_area_id': account?['administrative_area_id'],
+      'locality_name': account?['locality_name'],
     });
   }
 }
