@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/state/app_providers.dart';
@@ -273,13 +274,41 @@ class _SchoolPublicPageScreenState
               (school['education_levels'] as List<dynamic>? ?? const [])
                   .map((value) => value.toString())
                   .join(', ');
+          final coverPath = school['cover_storage_path']?.toString();
+          final logoPath = school['logo_storage_path']?.toString();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              CircleAvatar(
-                radius: 42,
-                child: const Icon(Icons.account_balance, size: 42),
-              ),
+              if (coverPath != null && coverPath.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: _SchoolSignedMediaView(
+                    storagePath: coverPath,
+                    mediaKind: 'image',
+                    height: 160,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (logoPath != null && logoPath.isNotEmpty)
+                Center(
+                  child: ClipOval(
+                    child: SizedBox(
+                      width: 84,
+                      height: 84,
+                      child: _SchoolSignedMediaView(
+                        storagePath: logoPath,
+                        mediaKind: 'image',
+                        height: 84,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                const CircleAvatar(
+                  radius: 42,
+                  child: Icon(Icons.account_balance, size: 42),
+                ),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -450,17 +479,50 @@ class _SchoolPublicPageScreenState
                                 .map(
                                   (post) {
                                     final media = (post['media'] as List?) ?? const [];
-                                    return ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      title: Text(
-                                        post['title']?.toString() ?? '',
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 16),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            post['title']?.toString() ?? '',
+                                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            post['author_name']?.toString() ?? 'School Staff',
+                                            style: Theme.of(context).textTheme.bodySmall,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(post['content']?.toString() ?? ''),
+                                          if (media.isNotEmpty) ...[
+                                            const SizedBox(height: 10),
+                                            ...media.map((raw) {
+                                              final m = Map<String, dynamic>.from(raw as Map);
+                                              final path = m['storage_path']?.toString() ?? '';
+                                              final kind = m['media_kind']?.toString() ?? 'image';
+                                              if (path.isEmpty) return const SizedBox.shrink();
+                                              return Padding(
+                                                padding: const EdgeInsets.only(bottom: 8),
+                                                child: ClipRRect(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  child: _SchoolSignedMediaView(
+                                                    storagePath: path,
+                                                    mediaKind: kind,
+                                                    height: 220,
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                          ],
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            '👍 ${post['likes_count'] ?? 0} · 💬 ${post['comments_count'] ?? 0} · ↗ ${post['shares_count'] ?? 0}',
+                                            style: Theme.of(context).textTheme.bodySmall,
+                                          ),
+                                          const Divider(height: 20),
+                                        ],
                                       ),
-                                      subtitle: Text(
-                                        '${post['author_name'] ?? 'School Staff'}\n${post['content'] ?? ''}\n'
-                                        '👍 ${post['likes_count'] ?? 0} · 💬 ${post['comments_count'] ?? 0} · ↗ ${post['shares_count'] ?? 0}'
-                                        '${media.isNotEmpty ? ' · 📎 ${media.length} media' : ''}',
-                                      ),
-                                      isThreeLine: true,
                                     );
                                   },
                                 )
@@ -520,6 +582,86 @@ class _SchoolPublicPageScreenState
       ),
     );
   }
+}
+
+class _SchoolSignedMediaView extends ConsumerStatefulWidget {
+  const _SchoolSignedMediaView({
+    required this.storagePath,
+    required this.mediaKind,
+    this.height = 200,
+  });
+
+  final String storagePath;
+  final String mediaKind;
+  final double height;
+
+  @override
+  ConsumerState<_SchoolSignedMediaView> createState() =>
+      _SchoolSignedMediaViewState();
+}
+
+class _SchoolSignedMediaViewState
+    extends ConsumerState<_SchoolSignedMediaView> {
+  late Future<String> _urlFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlFuture = ref
+        .read(socialRepositoryProvider)
+        .createSchoolPageMediaSignedUrl(widget.storagePath);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _urlFuture,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return SizedBox(
+          height: widget.height,
+          child: const Center(child: CircularProgressIndicator()),
+        );
+      }
+      final url = snapshot.data;
+      if (url == null || url.isEmpty || snapshot.hasError) {
+        return Container(
+          height: 64,
+          color: const Color(0xFFF1F5F9),
+          alignment: Alignment.center,
+          child: const Text('Media unavailable'),
+        );
+      }
+      if (widget.mediaKind == 'video') {
+        return ListTile(
+          tileColor: const Color(0xFFF1F5F9),
+          leading: const Icon(Icons.play_circle_fill, size: 36, color: Color(0xFF0F4C81)),
+          title: const Text('Video Attachment'),
+          subtitle: const Text('Tap to play video'),
+          onTap: () => launchUrl(Uri.parse(url)),
+        );
+      }
+      return InkWell(
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (_) => Dialog(
+            child: InteractiveViewer(child: Image.network(url)),
+          ),
+        ),
+        child: Image.network(
+          url,
+          height: widget.height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Container(
+            height: 64,
+            color: const Color(0xFFF1F5F9),
+            alignment: Alignment.center,
+            child: const Text('Unable to load image'),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _SchoolSection extends StatelessWidget {
