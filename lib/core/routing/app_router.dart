@@ -856,6 +856,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.socialFollowers,
             builder: (context, state) => FollowersScreen(
               learnerId: state.uri.queryParameters['learnerId'],
+              targetKind: state.uri.queryParameters['targetKind'],
+              targetId: state.uri.queryParameters['targetId'],
             ),
           ),
           GoRoute(

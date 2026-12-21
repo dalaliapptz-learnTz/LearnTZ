@@ -73,7 +73,7 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('shows Following for teacher author when followed', (
+  testWidgets('hides Follow action for teacher author when already followed', (
     tester,
   ) async {
     await _pumpCard(
@@ -88,8 +88,8 @@ void main() {
       onToggle: () async {},
     );
 
-    expect(find.byKey(const Key('post-follow-button')), findsOneWidget);
-    expect(find.text('Following'), findsOneWidget);
+    expect(find.byKey(const Key('post-follow-button')), findsNothing);
+    expect(find.text('Following'), findsNothing);
     expect(find.textContaining('12 followers'), findsOneWidget);
   });
 

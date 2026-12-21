@@ -25,6 +25,34 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += listOf("country")
+    productFlavors {
+        create("tz") {
+            dimension = "country"
+            // Preserves canonical Play Store package ID for LearnTZ
+        }
+        create("ke") {
+            dimension = "country"
+            applicationIdSuffix = ".ke"
+        }
+        create("ug") {
+            dimension = "country"
+            applicationIdSuffix = ".ug"
+        }
+        create("rw") {
+            dimension = "country"
+            applicationIdSuffix = ".rw"
+        }
+        create("bi") {
+            dimension = "country"
+            applicationIdSuffix = ".bi"
+        }
+        create("ss") {
+            dimension = "country"
+            applicationIdSuffix = ".ss"
+        }
+    }
+
     signingConfigs {
         create("release") {
             val keystorePath = System.getenv("KEYSTORE_PATH") ?: (project.findProperty("LEARNTZ_KEYSTORE_PATH") as String?)

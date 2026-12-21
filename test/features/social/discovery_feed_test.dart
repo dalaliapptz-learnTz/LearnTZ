@@ -299,7 +299,7 @@ void main() {
       expect(repo.saveCalls, 1);
     });
 
-    testWidgets('follow button calls toggleFollow and flips label', (
+    testWidgets('follow button calls toggleFollow and removes Follow action', (
       tester,
     ) async {
       final repo = _StubRepository()..followingResult = true;
@@ -311,7 +311,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(repo.followCalls, 1);
-      expect(find.text('Following'), findsOneWidget);
+      expect(find.byKey(const Key('post-follow-button')), findsNothing);
+      expect(find.text('Following'), findsNothing);
     });
   });
 }

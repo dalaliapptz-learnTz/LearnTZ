@@ -523,7 +523,6 @@ class _PostCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final avatar = getAvatarPreset(post.authorAvatarPreset);
     final typeColor = _getPostTypeColor(post.postType);
 
     return Card(
@@ -553,134 +552,153 @@ class _PostCard extends ConsumerWidget {
                 ],
               )
             else
-              Row(
-                children: [
-                  InkWell(
-                    onTap: post.schoolPageId != null
-                        ? () => context.push(
-                            '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
-                          )
-                        : null,
-                    child: SocialAuthorAvatar(
-                      authorId:
-                          post.schoolPageId ??
-                          post.authorParentUserId ??
-                          post.authorTeacherUserId ??
-                          post.authorLearnerId,
-                      authorKind: post.authorKind,
-                      viewerKind: 'learner',
-                      preset: post.authorAvatarPreset,
-                      size: AppAvatarSize.lg,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+              Builder(
+                builder: (context) {
+                  final profileRoute = socialAuthorProfileRoute(post);
+                  final tKind = GlobalFollowState.targetKindForPost(post);
+                  final tId = GlobalFollowState.targetIdForPost(post);
+                  final followState = ref.watch(globalFollowStateProvider);
+                  final isFollowing = tKind != null && tId != null
+                      ? followState.isFollowing(
+                          tKind,
+                          tId,
+                          fallback: post.viewerIsFollowingAuthor,
+                        )
+                      : post.viewerIsFollowingAuthor;
+                  final displayFollowers =
+                      post.authorFollowersCount +
+                      (isFollowing && !post.viewerIsFollowingAuthor ? 1 : 0) -
+                      (!isFollowing && post.viewerIsFollowingAuthor ? 1 : 0);
+                  final accountTypeLabel = socialAccountTypeLabel(
+                    post.authorKind,
+                  );
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 1. Avatar (clickable -> author public profile)
+                      InkWell(
+                        key: const Key('post-header-avatar'),
+                        onTap: profileRoute != null
+                            ? () => context.push(profileRoute)
+                            : null,
+                        borderRadius: BorderRadius.circular(24),
+                        child: SocialAuthorAvatar(
+                          authorId:
+                              post.schoolPageId ??
+                              post.authorParentUserId ??
+                              post.authorTeacherUserId ??
+                              post.authorLearnerId,
+                          authorKind: post.authorKind,
+                          viewerKind: 'learner',
+                          preset: post.authorAvatarPreset,
+                          size: AppAvatarSize.lg,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Flexible(
-                              child: InkWell(
-                                onTap: post.schoolPageId != null
-                                    ? () => context.push(
-                                        '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
-                                      )
-                                    : null,
-                                child: Text(
-                                  post.authorDisplayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                            // Line 1: Username · AccountType [+ Follow] [PostType]
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: InkWell(
+                                    key: const Key('post-header-username'),
+                                    onTap: profileRoute != null
+                                        ? () => context.push(profileRoute)
+                                        : null,
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: Text(
+                                      post.authorDisplayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            if (post.authorLearnerId != viewerLearnerId) ...[
-                              const SizedBox(width: 8),
-                              Builder(
-                                builder: (context) {
-                                  final tKind =
-                                      GlobalFollowState.targetKindForPost(post);
-                                  final tId = GlobalFollowState.targetIdForPost(
-                                    post,
-                                  );
-                                  final followState = ref.watch(
-                                    globalFollowStateProvider,
-                                  );
-                                  final isFollowing =
-                                      tKind != null && tId != null
-                                      ? followState.isFollowing(
-                                          tKind,
-                                          tId,
-                                          fallback:
-                                              post.viewerIsFollowingAuthor,
-                                        )
-                                      : post.viewerIsFollowingAuthor;
-                                  return SocialPostFollowButton(
+                                Text(
+                                  ' · $accountTypeLabel',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (post.authorLearnerId != viewerLearnerId &&
+                                    !isFollowing) ...[
+                                  const SizedBox(width: 6),
+                                  SocialPostFollowButton(
                                     isFollowing: isFollowing,
                                     onPressed: () =>
                                         _toggleAuthorFollow(context, ref),
-                                  );
-                                },
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        AuthorKindChip(
-                          kind: post.authorKind,
-                          isDemo: post.authorIsDemo,
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                post.authorFollowersCount > 0
-                                    ? '${post.authorFollowersCount} followers'
-                                    : avatar.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: Colors.grey.shade600,
-                                  fontSize: 11,
+                                  ),
+                                ],
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    _formatPostType(post.postType),
+                                    key: const Key('post-header-type'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: typeColor,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                            Text(
-                              ' · ',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.grey.shade600,
-                                fontSize: 11,
-                              ),
+                            const SizedBox(height: 2),
+                            // Line 2: Followers count · Post publication time
+                            Row(
+                              children: [
+                                InkWell(
+                                  key: const Key('post-header-followers'),
+                                  onTap: () {
+                                    final route = socialAuthorFollowersRoute(
+                                      post,
+                                    );
+                                    if (route != null) {
+                                      context.push(route);
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Text(
+                                    formatSocialFollowerCount(displayFollowers),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  ' · ',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                PostTimestamp(createdAt: post.createdAt),
+                              ],
                             ),
-                            PostTimestamp(createdAt: post.createdAt),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: typeColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      _formatPostType(post.postType),
-                      style: TextStyle(
-                        color: typeColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
                       ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
             const SizedBox(height: 12),
 

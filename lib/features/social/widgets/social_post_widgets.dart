@@ -2,9 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/components/app_button.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/widgets/media/learntz_media.dart';
+import 'package:go_router/go_router.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import 'social_sheet_chrome.dart';
@@ -120,10 +121,53 @@ class AuthorKindChip extends StatelessWidget {
   }
 }
 
-/// Compact Follow/Following button shown right after the author's name on
-/// post cards (learner feed, teacher feed and saved posts). Rendered only
-/// when the viewer can follow the author (never on the viewer's own posts);
-/// the caller performs the toggle and updates every card for that author.
+/// Formats a follower count with comma grouping and singular/plural label.
+String formatSocialFollowerCount(int count) {
+  final safe = count < 0 ? 0 : count;
+  final digits = safe.toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) {
+      buf.write(',');
+    }
+    buf.write(digits[i]);
+  }
+  return safe == 1 ? '${buf.toString()} follower' : '${buf.toString()} followers';
+}
+
+/// Concise account-type label for the two-line post header.
+String socialAccountTypeLabel(String kind) => switch (kind) {
+  'learnea' => 'LearnEA · Official',
+  'school' => 'School',
+  'parent' => 'Parent',
+  'teacher' => 'Teacher',
+  _ => 'Learner',
+};
+
+/// Resolves the canonical public profile route for a post author.
+String? socialAuthorProfileRoute(SocialPost post) {
+  if (post.schoolPageId != null && post.schoolPageId!.isNotEmpty) {
+    return '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}';
+  }
+  if (post.authorKind == 'parent' &&
+      post.authorParentUserId != null &&
+      post.authorParentUserId!.isNotEmpty) {
+    return '${AppRoutes.parentSocialProfile}?userId=${post.authorParentUserId}&kind=parent';
+  }
+  if (post.authorKind == 'teacher' &&
+      post.authorTeacherUserId != null &&
+      post.authorTeacherUserId!.isNotEmpty) {
+    return '${AppRoutes.parentSocialProfile}?userId=${post.authorTeacherUserId}&kind=teacher';
+  }
+  if (post.authorLearnerId.isNotEmpty) {
+    return AppRoutes.socialProfileFor(post.authorLearnerId);
+  }
+  return null;
+}
+
+/// Lightweight inline Follow action shown immediately after the author's
+/// account type on post headers. Disappears completely (icon + text removed,
+/// never replaced by "Following") once the viewer follows the author.
 class SocialPostFollowButton extends StatefulWidget {
   const SocialPostFollowButton({
     super.key,
@@ -133,8 +177,8 @@ class SocialPostFollowButton extends StatefulWidget {
 
   final bool isFollowing;
 
-  /// Performs the toggle; the caller applies the new state optimistically
-  /// (and reverts on failure). The button disables itself while awaiting.
+  /// Performs the follow action; the caller applies the new state
+  /// optimistically and reverts on failure. Disables itself while awaiting.
   final Future<void> Function() onPressed;
 
   @override
@@ -145,7 +189,7 @@ class _SocialPostFollowButtonState extends State<SocialPostFollowButton> {
   bool _busy = false;
 
   Future<void> _handleTap() async {
-    if (_busy) return;
+    if (_busy || widget.isFollowing) return;
     setState(() => _busy = true);
     try {
       await widget.onPressed();
@@ -156,18 +200,84 @@ class _SocialPostFollowButtonState extends State<SocialPostFollowButton> {
 
   @override
   Widget build(BuildContext context) {
-    final following = widget.isFollowing;
-    return AppButton(
-      key: const Key('post-follow-button'),
-      label: following ? 'Following' : 'Follow',
-      icon: following
-          ? Icons.person_remove_outlined
-          : Icons.person_add_outlined,
-      variant: following ? AppButtonVariant.outlined : AppButtonVariant.primary,
-      size: AppButtonSize.sm,
-      isLoading: _busy,
-      onPressed: _busy ? null : _handleTap,
+    if (widget.isFollowing) {
+      return const SizedBox.shrink();
+    }
+    return Semantics(
+      button: true,
+      enabled: !_busy,
+      label: 'Follow',
+      child: InkWell(
+        key: const Key('post-follow-button'),
+        onTap: _busy ? null : _handleTap,
+        borderRadius: BorderRadius.circular(4),
+        hoverColor: AppColors.primary.withValues(alpha: 0.08),
+        focusColor: AppColors.primary.withValues(alpha: 0.12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_busy)
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.5,
+                    color: AppColors.primaryText,
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.person_add_outlined,
+                  size: 13,
+                  color: AppColors.primaryText,
+                ),
+              const SizedBox(width: 3),
+              const Text(
+                'Follow',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryText,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+}
+
+/// Resolves the canonical follower-list route for all five supported social
+/// account types (`learner`, `parent`, `teacher`, `school`, `learnea`).
+String? socialAuthorFollowersRoute(SocialPost post) {
+  if (post.schoolPageId != null && post.schoolPageId!.isNotEmpty) {
+    final kind = post.authorKind == 'learnea' ? 'learnea' : 'school';
+    return '${AppRoutes.socialFollowers}?targetKind=$kind&targetId=${post.schoolPageId}';
+  }
+  if (post.authorKind == 'parent' &&
+      post.authorParentUserId != null &&
+      post.authorParentUserId!.isNotEmpty) {
+    return '${AppRoutes.socialFollowers}?targetKind=parent&targetId=${post.authorParentUserId}';
+  }
+  if (post.authorKind == 'teacher' &&
+      post.authorTeacherUserId != null &&
+      post.authorTeacherUserId!.isNotEmpty) {
+    return '${AppRoutes.socialFollowers}?targetKind=teacher&targetId=${post.authorTeacherUserId}';
+  }
+  if (post.authorKind == 'learner' && post.authorLearnerId.isNotEmpty) {
+    return '${AppRoutes.socialFollowers}?learnerId=${post.authorLearnerId}';
+  }
+  return null;
+}
+
+/// Navigates to the post author's canonical public profile.
+void openSocialAuthorProfile(BuildContext context, SocialPost post) {
+  final route = socialAuthorProfileRoute(post);
+  if (route != null) {
+    context.push(route);
   }
 }
 

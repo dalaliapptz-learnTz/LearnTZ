@@ -46,6 +46,49 @@ class CountryConfiguration {
   static String phoneDialCodeFor(String countryCode) =>
       _phoneDialCodes[countryCode] ?? '+255';
 
+  /// Centralized country-specific branding logo asset path.
+  String get logoAssetPath => logoAssetPathFor(countryCode);
+
+  /// Static lookup of the official 1:1 logo asset path for a country code.
+  static String logoAssetPathFor(String countryCode) =>
+      _countryLogoAssets[countryCode.trim().toUpperCase()] ??
+      'assets/branding/learntz_logo.png';
+
+  /// Static lookup of the official product name for a country code.
+  static String productNameFor(String countryCode) =>
+      _countryProductNames[countryCode.trim().toUpperCase()] ?? 'LearnTZ';
+
+  /// Static lookup of the official currency code for a country code.
+  static String currencyCodeFor(String countryCode) =>
+      _countryCurrencies[countryCode.trim().toUpperCase()] ?? 'TZS';
+
+  static const Map<String, String> _countryLogoAssets = {
+    'TZ': 'assets/branding/learntz_logo.png',
+    'KE': 'assets/branding/learnke_logo.png',
+    'UG': 'assets/branding/learnug_logo.png',
+    'RW': 'assets/branding/learnrw_logo.png',
+    'BI': 'assets/branding/learnbi_logo.png',
+    'SS': 'assets/branding/learnss_logo.png',
+  };
+
+  static const Map<String, String> _countryProductNames = {
+    'TZ': 'LearnTZ',
+    'KE': 'LearnKE',
+    'UG': 'LearnUG',
+    'RW': 'LearnRW',
+    'BI': 'LearnBI',
+    'SS': 'LearnSS',
+  };
+
+  static const Map<String, String> _countryCurrencies = {
+    'TZ': 'TZS',
+    'KE': 'KES',
+    'UG': 'UGX',
+    'RW': 'RWF',
+    'BI': 'BIF',
+    'SS': 'SSP',
+  };
+
   static const Map<String, String> _countryFlags = {
     'TZ': '🇹🇿',
     'KE': '🇰🇪',

@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../config/country_configuration.dart';
 import '../tokens/design_tokens.dart';
 
-/// LearnTZ Design System 2.0 — Canonical Brand Logo Component
-/// Displays the official uploaded LearnTZ logo asset with optional product name and country badge.
+/// LearnTZ Design System — Canonical Country-Aware Brand Logo Component
+/// Displays the official country-specific 1:1 logo asset with optional product name and country badge.
 class AppBrandLogo extends StatelessWidget {
   const AppBrandLogo({
     super.key,
@@ -11,6 +12,7 @@ class AppBrandLogo extends StatelessWidget {
     this.productName,
     this.showTagline = false,
     this.countryBadge,
+    this.countryCode,
     this.onTap,
   });
 
@@ -18,14 +20,16 @@ class AppBrandLogo extends StatelessWidget {
   final String? productName;
   final bool showTagline;
   final String? countryBadge;
+  final String? countryCode;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedCode = countryCode ?? countryBadge ?? 'TZ';
     final logoWidget = Image.asset(
-      'assets/branding/learntz_logo.png',
+      CountryConfiguration.logoAssetPathFor(resolvedCode),
       height: height,
-      width: height * 1.17,
+      width: height,
       fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) {
         // Fallback to stylized vector brandmark if asset fails to load

@@ -93,6 +93,154 @@ final learnerFollowingProvider =
           ),
     );
 
+/// Unified read-only follower list provider keyed by `(targetKind, targetId)`.
+final socialAccountFollowersProvider =
+    FutureProvider.family<
+      List<SocialFollowProfile>,
+      ({String targetKind, String targetId})
+    >(
+      (ref, args) => ref
+          .watch(socialRepositoryProvider)
+          .getSocialAccountFollowers(
+            targetKind: args.targetKind,
+            targetId: args.targetId,
+          ),
+    );
+
+/// Default page size for paginated unified follower lists.
+const int kFollowersPageSize = 30;
+
+/// Paginated state for [SocialAccountFollowersNotifier].
+class SocialAccountFollowersState {
+  const SocialAccountFollowersState({
+    this.items = const [],
+    this.offset = 0,
+    this.hasMore = true,
+    this.isLoadingInitial = false,
+    this.isLoadingMore = false,
+    this.initialError,
+    this.loadMoreError,
+  });
+
+  final List<SocialFollowProfile> items;
+  final int offset;
+  final bool hasMore;
+  final bool isLoadingInitial;
+  final bool isLoadingMore;
+  final Object? initialError;
+  final Object? loadMoreError;
+
+  SocialAccountFollowersState copyWith({
+    List<SocialFollowProfile>? items,
+    int? offset,
+    bool? hasMore,
+    bool? isLoadingInitial,
+    bool? isLoadingMore,
+    Object? initialError,
+    bool clearInitialError = false,
+    Object? loadMoreError,
+    bool clearLoadMoreError = false,
+  }) {
+    return SocialAccountFollowersState(
+      items: items ?? this.items,
+      offset: offset ?? this.offset,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingInitial: isLoadingInitial ?? this.isLoadingInitial,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      initialError: clearInitialError
+          ? null
+          : (initialError ?? this.initialError),
+      loadMoreError: clearLoadMoreError
+          ? null
+          : (loadMoreError ?? this.loadMoreError),
+    );
+  }
+}
+
+/// Paginated notifier for unified follower lists across all five account types.
+class SocialAccountFollowersNotifier
+    extends Notifier<SocialAccountFollowersState> {
+  SocialAccountFollowersNotifier(this.args);
+
+  final ({String targetKind, String targetId}) args;
+
+  @override
+  SocialAccountFollowersState build() {
+    Future.microtask(refresh);
+    return const SocialAccountFollowersState(isLoadingInitial: true);
+  }
+
+  String _dedupeKey(SocialFollowProfile p) => '${p.accountKind}:${p.id}';
+
+  Future<void> refresh() async {
+    state = const SocialAccountFollowersState(isLoadingInitial: true);
+    try {
+      final page = await ref
+          .read(socialRepositoryProvider)
+          .getSocialAccountFollowers(
+            targetKind: args.targetKind,
+            targetId: args.targetId,
+            limit: kFollowersPageSize,
+            offset: 0,
+          );
+      final seen = <String>{};
+      final deduped = <SocialFollowProfile>[];
+      for (final item in page) {
+        if (seen.add(_dedupeKey(item))) deduped.add(item);
+      }
+      state = SocialAccountFollowersState(
+        items: deduped,
+        offset: page.length,
+        hasMore: page.length == kFollowersPageSize,
+      );
+    } catch (e) {
+      state = SocialAccountFollowersState(initialError: e, hasMore: false);
+    }
+  }
+
+  Future<void> loadMore({bool isRetry = false}) async {
+    if (state.isLoadingInitial || state.isLoadingMore || !state.hasMore) {
+      return;
+    }
+    if (!isRetry && state.loadMoreError != null) {
+      return;
+    }
+    state = state.copyWith(isLoadingMore: true, clearLoadMoreError: true);
+    try {
+      final page = await ref
+          .read(socialRepositoryProvider)
+          .getSocialAccountFollowers(
+            targetKind: args.targetKind,
+            targetId: args.targetId,
+            limit: kFollowersPageSize,
+            offset: state.offset,
+          );
+      final seen = state.items.map(_dedupeKey).toSet();
+      final merged = List<SocialFollowProfile>.from(state.items);
+      for (final item in page) {
+        if (seen.add(_dedupeKey(item))) merged.add(item);
+      }
+      state = state.copyWith(
+        items: merged,
+        offset: state.offset + page.length,
+        hasMore: page.length == kFollowersPageSize,
+        isLoadingMore: false,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoadingMore: false, loadMoreError: e);
+    }
+  }
+
+  Future<void> retryLoadMore() => loadMore(isRetry: true);
+}
+
+final socialAccountFollowersPagerProvider =
+    NotifierProvider.family<
+      SocialAccountFollowersNotifier,
+      SocialAccountFollowersState,
+      ({String targetKind, String targetId})
+    >(SocialAccountFollowersNotifier.new);
+
 final publicLearnerSocialProfileProvider =
     FutureProvider.family<
       LearnerSocialProfile?,

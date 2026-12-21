@@ -338,6 +338,7 @@ class _BrandMark extends ConsumerWidget {
         height: 36,
         productName: country.productName,
         countryBadge: country.countryCode,
+        countryCode: country.countryCode,
         onTap: () => context.go(AppRoutes.welcome),
       ),
     );

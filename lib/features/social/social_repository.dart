@@ -139,6 +139,32 @@ class SocialRepository {
     sessionToken,
   );
 
+  /// Unified read-only paginated follower list across all five account types:
+  /// `parent`, `teacher`, `learner`, `school`, and `learnea`.
+  Future<List<SocialFollowProfile>> getSocialAccountFollowers({
+    required String targetKind,
+    required String targetId,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_social_account_followers',
+      params: {
+        'p_target_kind': targetKind,
+        'p_target_id': targetId,
+        'p_limit': limit,
+        'p_offset': offset,
+      },
+    );
+    if (response is List) {
+      return response
+          .whereType<Map<String, dynamic>>()
+          .map(SocialFollowProfile.fromJson)
+          .toList();
+    }
+    return const [];
+  }
+
   Future<List<SocialFollowProfile>> getFollowing({
     required String profileLearnerId,
     required String viewerLearnerId,

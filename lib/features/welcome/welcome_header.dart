@@ -60,9 +60,9 @@ class WelcomeHeader extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Image.asset(
-                        'assets/branding/learntz_logo.png',
+                        selectedCountry.logoAssetPath,
                         height: isDesktop ? 36 : (isNarrow ? 26 : 30),
-                        width: (isDesktop ? 36 : (isNarrow ? 26 : 30)) * 1.17,
+                        width: isDesktop ? 36 : (isNarrow ? 26 : 30),
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) => Container(
                           height: isDesktop ? 36 : 28,

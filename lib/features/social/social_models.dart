@@ -283,8 +283,14 @@ class SocialFollowProfile {
 
   factory SocialFollowProfile.fromJson(Map<String, dynamic> json) =>
       SocialFollowProfile(
-        id: (json['learner_id'] ?? json['teacher_user_id'] ?? '').toString(),
-        displayName: json['display_name']?.toString() ?? 'Learner',
+        id: (json['follower_id'] ??
+                json['learner_id'] ??
+                json['teacher_user_id'] ??
+                json['parent_user_id'] ??
+                json['school_page_id'] ??
+                '')
+            .toString(),
+        displayName: json['display_name']?.toString() ?? 'Member',
         avatarPreset: json['avatar_preset']?.toString() ?? 'owl_scholar',
         avatarStoragePath: json['avatar_storage_path']?.toString(),
         accountKind: json['account_kind']?.toString() ?? 'learner',
