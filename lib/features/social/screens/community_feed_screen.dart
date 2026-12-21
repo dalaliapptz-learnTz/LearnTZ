@@ -601,59 +601,72 @@ class _PostCard extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Line 1: Username · AccountType [+ Follow] [PostType]
+                            // Line 1: Username · AccountType [+ Follow] ... [PostType right-aligned]
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Flexible(
-                                  child: InkWell(
-                                    key: const Key('post-header-username'),
-                                    onTap: profileRoute != null
-                                        ? () => context.push(profileRoute)
-                                        : null,
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: Text(
-                                      post.authorDisplayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.textPrimary,
+                                Expanded(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Flexible(
+                                        child: InkWell(
+                                          key: const Key(
+                                            'post-header-username',
                                           ),
-                                    ),
+                                          onTap: profileRoute != null
+                                              ? () => context.push(profileRoute)
+                                              : null,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          child: Text(
+                                            post.authorDisplayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        ' · $accountTypeLabel',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: AppColors.textSecondary,
+                                              fontSize: 12,
+                                            ),
+                                      ),
+                                      if (post.authorLearnerId !=
+                                              viewerLearnerId &&
+                                          !isFollowing) ...[
+                                        const SizedBox(width: 6),
+                                        SocialPostFollowButton(
+                                          isFollowing: isFollowing,
+                                          onPressed: () =>
+                                              _toggleAuthorFollow(context, ref),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
-                                  ' · $accountTypeLabel',
+                                  _formatPostType(post.postType),
+                                  key: const Key('post-header-type'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                if (post.authorLearnerId != viewerLearnerId &&
-                                    !isFollowing) ...[
-                                  const SizedBox(width: 6),
-                                  SocialPostFollowButton(
-                                    isFollowing: isFollowing,
-                                    onPressed: () =>
-                                        _toggleAuthorFollow(context, ref),
-                                  ),
-                                ],
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    _formatPostType(post.postType),
-                                    key: const Key('post-header-type'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: typeColor,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(
+                                    color: typeColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
