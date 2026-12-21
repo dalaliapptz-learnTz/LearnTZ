@@ -19,7 +19,12 @@ class SocialReactionType {
 }
 
 const socialReactionTypes = [
-  SocialReactionType('helpful', 'Helpful', Icons.thumb_up_alt, Colors.blue),
+  SocialReactionType(
+    'helpful',
+    'Helpful',
+    Icons.thumb_up_alt,
+    AppColors.primary,
+  ),
   SocialReactionType('insightful', 'Insightful', Icons.lightbulb, Colors.amber),
   SocialReactionType(
     'brilliant',
@@ -28,7 +33,7 @@ const socialReactionTypes = [
     Colors.purple,
   ),
   SocialReactionType('curious', 'Curious', Icons.visibility, Colors.teal),
-  SocialReactionType('clap', 'Clap', Icons.front_hand, Colors.green),
+  SocialReactionType('clap', 'Clap', Icons.front_hand, AppColors.success),
 ];
 
 SocialReactionType reactionById(String? id) => socialReactionTypes.firstWhere(
@@ -55,11 +60,11 @@ class AuthorKindChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, icon, color) = switch (kind) {
-      'learnea' => ('LearnEA · Official', Icons.public, const Color(0xFF0B4F6C)),
-      'school' => ('School Page', Icons.account_balance, Colors.indigo),
+      'learnea' => ('LearnEA · Official', Icons.public, AppColors.deepBlue),
+      'school' => ('School Page', Icons.account_balance, AppColors.deepBlue),
       'parent' => ('Parent', Icons.family_restroom, Colors.teal),
       'teacher' => ('Teacher', Icons.school, Colors.deepPurple),
-      _ => ('Learner', Icons.person, Colors.blue),
+      _ => ('Learner', Icons.person, AppColors.primaryText),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,

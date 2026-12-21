@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/config/app_environment.dart';
 import '../../../core/design_system/components/app_avatar.dart';
+import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/widgets/post_timestamp.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -505,17 +506,17 @@ class _PostCard extends ConsumerWidget {
   Color _getPostTypeColor(String type) {
     switch (type) {
       case 'question':
-        return Colors.orange;
+        return AppColors.warning;
       case 'concept_explanation':
-        return Colors.green;
+        return AppColors.success;
       case 'study_tip':
-        return Colors.purple;
+        return AppColors.deepBlue;
       case 'revision_notes':
-        return Colors.blue;
+        return AppColors.primary;
       case 'discovery':
-        return Colors.teal;
+        return AppColors.accent;
       default:
-        return Colors.indigo;
+        return AppColors.deepBlue;
     }
   }
 
@@ -526,10 +527,15 @@ class _PostCard extends ConsumerWidget {
     final typeColor = _getPostTypeColor(post.postType);
 
     return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: AppColors.surface,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.borderLg,
+        side: const BorderSide(color: AppColors.border, width: 1),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

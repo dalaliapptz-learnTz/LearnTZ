@@ -669,13 +669,17 @@ class _LearnerHomeProgressionSections extends ConsumerWidget {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.borderLg,
+            border: Border.all(color: AppColors.border),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('My Mastery', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
               const SizedBox(height: 12),
-              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: mastery.readinessIndex.clamp(0, 100) / 100.0, minHeight: 8, backgroundColor: const Color(0xFFE2E8F0), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF15803D)))),
+              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: mastery.readinessIndex.clamp(0, 100) / 100.0, minHeight: 8, backgroundColor: AppColors.border, valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success))),
               const SizedBox(height: 8),
               Text('Readiness ${mastery.readinessIndex}% • ${mastery.masteredTopics} mastered, ${mastery.proficientTopics} proficient, ${mastery.inProgressTopics} in progress of ${mastery.totalTopics} topics', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF475569))),
               const SizedBox(height: 12),
@@ -685,7 +689,7 @@ class _LearnerHomeProgressionSections extends ConsumerWidget {
                   child: Column(children: [
                     Row(children: [Expanded(child: Text(s.subjectName, style: const TextStyle(fontWeight: FontWeight.w600))), Text('${s.masteryPercent}%')]),
                     const SizedBox(height: 4),
-                    ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: s.masteryPercent.clamp(0, 100) / 100.0, minHeight: 5, backgroundColor: const Color(0xFFE2E8F0), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F4C81)))),
+                    ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: s.masteryPercent.clamp(0, 100) / 100.0, minHeight: 5, backgroundColor: AppColors.border, valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary))),
                   ]),
                 ),
             ],
@@ -698,7 +702,11 @@ class _LearnerHomeProgressionSections extends ConsumerWidget {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.borderLg,
+            border: Border.all(color: AppColors.border),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Subject Progress', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
             const SizedBox(height: 12),

@@ -38,7 +38,48 @@ class _ChildModeProgressionCard extends ConsumerWidget {
           if (mastery.subjectsBreakdown.isNotEmpty) ...[
             const SizedBox(height: 12),
             for (final s in mastery.subjectsBreakdown.take(4))
-              Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(children: [Expanded(child: Text(s.subjectName)), Text('${s.masteryPercent}%')])),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () {
+                  final session = ref
+                      .read(activeLearnerSessionProvider)
+                      .asData
+                      ?.value;
+                  final params = <String, String>{
+                    'learnerId': learnerId,
+                    'subjectId': s.subjectId,
+                    'subjectName': s.subjectName,
+                    if (session != null &&
+                        !session.isParentManagedMode &&
+                        session.sessionToken.isNotEmpty)
+                      'sessionToken': session.sessionToken,
+                  };
+                  context.push(
+                    Uri(
+                      path: AppRoutes.sequentialLearningPath,
+                      queryParameters: params,
+                    ).toString(),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 4,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(s.subjectName)),
+                      Text('${s.masteryPercent}%'),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: LearnTzColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ],
         if (recs.isNotEmpty) ...[

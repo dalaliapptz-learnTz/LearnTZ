@@ -12,6 +12,7 @@ import '../../../core/state/app_providers.dart';
 import '../admin_models.dart';
 import '../admin_providers.dart';
 import '../services/demo_accounts_service.dart';
+import 'economy_admin_screen.dart';
 import 'progression_admin_screen.dart';
 
 /// LearnTZ — Enterprise Super Admin Control Centre
@@ -156,6 +157,11 @@ class _SuperAdminControlCentreScreenState
             route: 'finance',
             label: 'Financial Reconciliation',
             icon: Icons.account_balance_outlined,
+          ),
+          AdminNavItem(
+            route: 'economy',
+            label: 'Teacher Economy & Referrals',
+            icon: Icons.account_balance_wallet_outlined,
           ),
         ],
       ),
@@ -306,6 +312,7 @@ class _SuperAdminControlCentreScreenState
           'users' => 'User Directory',
           'subscriptions' => 'Subscriptions',
           'finance' => 'Financial Reconciliation',
+          'economy' => 'Teacher Economy & Referrals',
           'analytics' => 'Platform Telemetry',
           'support' => 'Customer Support',
           'security' => 'Security & Sessions',
@@ -348,6 +355,7 @@ class _SuperAdminControlCentreScreenState
       'users' => _buildUserManagementModule(),
       'subscriptions' => _buildSubscriptionsModule(stats),
       'finance' => _buildFinanceModule(stats),
+      'economy' => const EconomyAdminScreen(),
       'analytics' => _buildAnalyticsModule(stats),
       'support' => _buildSupportModule(stats),
       'security' => _buildSecurityModule(),

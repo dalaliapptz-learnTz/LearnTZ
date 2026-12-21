@@ -53,6 +53,10 @@ import '../../features/learners/providers/learner_auth_providers.dart';
 import '../../features/learners/screens/child_device_management_screen.dart';
 import '../../features/learners/screens/learner_dashboard_screen.dart';
 import '../../features/learners/screens/learner_login_screen.dart';
+import '../../features/sequential_learning/parent_sequential_progress_screen.dart';
+import '../../features/sequential_learning/sequential_learning_path_screen.dart';
+import '../../features/study_lock/learner_study_lock_screen.dart';
+import '../../features/study_lock/parent_study_lock_screen.dart';
 import '../../features/learning/flashcard_study_screen.dart';
 import '../../features/learning/learning_screens.dart';
 import '../../features/learning/parent_dashboard_screen.dart';
@@ -88,6 +92,7 @@ import '../../features/teachers/screens/teacher_home_screen.dart';
 import '../../features/teachers/screens/teacher_lessons_screen.dart';
 import '../../features/teachers/screens/teacher_onboarding_screen.dart';
 import '../../features/teachers/screens/teacher_profile_screen.dart';
+import '../../features/teacher_economy/teacher_economy_screen.dart';
 import '../../features/teachers/teacher_providers.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
@@ -142,6 +147,7 @@ abstract final class AppRoutes {
   static const adminExaminations = '/admin/examinations';
   static const adminSubscriptions = '/admin/subscriptions';
   static const adminFinance = '/admin/finance';
+  static const adminEconomy = '/admin/economy';
   static const adminAnalytics = '/admin/analytics';
   static const adminSupport = '/admin/support';
   static const adminSecurity = '/admin/security';
@@ -194,6 +200,10 @@ abstract final class AppRoutes {
       '/account/learners/$learnerId/devices';
   static const learnerLogin = '/learner-login';
   static const learnerDashboard = '/learner/dashboard';
+  static const sequentialLearningPath = '/learner/path';
+  static const parentSequentialProgress = '/account/progress/sequential';
+  static const parentStudyLock = '/account/study-lock';
+  static const learnerStudyLock = '/learner/study-lock';
   static const teacher = '/teacher';
   static const teacherOnboarding = '/teacher/onboarding';
   static const teacherOnboardingVerification =
@@ -201,6 +211,7 @@ abstract final class AppRoutes {
   static const teacherProfile = '/teacher/profile';
   static const teacherLessons = '/teacher/lessons';
   static const teacherSocial = '/teacher/social';
+  static const teacherEconomy = '/teacher/economy';
   static const contentStudio = '/content/studio';
   static const contentStudioEditor = '/content/studio/editor';
   static const authorNewLesson = '/content/studio/author-lesson';
@@ -704,6 +715,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 const SuperAdminControlCentreScreen(initialModule: 'finance'),
           ),
           GoRoute(
+            path: AppRoutes.adminEconomy,
+            builder: (context, state) =>
+                const SuperAdminControlCentreScreen(initialModule: 'economy'),
+          ),
+          GoRoute(
             path: AppRoutes.adminAnalytics,
             builder: (context, state) =>
                 const SuperAdminControlCentreScreen(initialModule: 'analytics'),
@@ -1036,6 +1052,44 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.teacherSocial,
             builder: (context, state) => const TeacherCommunityFeedScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.teacherEconomy,
+            builder: (context, state) => const TeacherEconomyScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.sequentialLearningPath,
+            builder: (context, state) => SequentialLearningPathScreen(
+              learnerId: state.uri.queryParameters['learnerId'] ?? '',
+              subjectId: state.uri.queryParameters['subjectId'] ?? '',
+              subjectName:
+                  state.uri.queryParameters['subjectName'] ?? 'Learning Path',
+              sessionToken: state.uri.queryParameters['sessionToken'],
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.parentSequentialProgress,
+            builder: (context, state) => ParentSequentialProgressScreen(
+              initialLearnerId: state.uri.queryParameters['learnerId'],
+              initialSubjectId: state.uri.queryParameters['subjectId'],
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.parentStudyLock,
+            builder: (context, state) => ParentStudyLockScreen(
+              learnerId: state.uri.queryParameters['learnerId'] ?? '',
+              deviceId: state.uri.queryParameters['deviceId'] ?? '',
+              deviceName:
+                  state.uri.queryParameters['deviceName'] ?? 'Learner Device',
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.learnerStudyLock,
+            builder: (context, state) => LearnerStudyLockScreen(
+              learnerId: state.uri.queryParameters['learnerId'] ?? '',
+              deviceId: state.uri.queryParameters['deviceId'] ?? '',
+              sessionToken: state.uri.queryParameters['sessionToken'],
+            ),
           ),
         ],
       ),

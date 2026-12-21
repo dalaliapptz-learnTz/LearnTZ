@@ -5,23 +5,24 @@ import 'package:learntz/core/design_system/tokens/design_tokens.dart';
 void main() {
   group('LearnTZ Design System 2.0 Tokens', () {
     test('brand colors match canonical specification', () {
-      expect(LearnTzColors.primary.toARGB32(), 0xFF0F4C81);
-      expect(LearnTzColors.primaryVariant.toARGB32(), 0xFF1E3A8A);
-      expect(LearnTzColors.secondary.toARGB32(), 0xFF15803D);
-      expect(LearnTzColors.accent.toARGB32(), 0xFFF59E0B);
-      expect(LearnTzColors.background.toARGB32(), 0xFFF8FAFC);
+      expect(LearnTzColors.primary.toARGB32(), 0xFF1877F2);
+      expect(LearnTzColors.deepBlue.toARGB32(), 0xFF0F4C81);
+      expect(LearnTzColors.primaryVariant.toARGB32(), 0xFF0F4C81);
+      expect(LearnTzColors.secondary.toARGB32(), 0xFF28A745);
+      expect(LearnTzColors.accent.toARGB32(), 0xFF42A5F5);
+      expect(LearnTzColors.background.toARGB32(), 0xFFF0F2F5);
       expect(LearnTzColors.surface.toARGB32(), 0xFFFFFFFF);
       expect(LearnTzColors.border.toARGB32(), 0xFFE2E8F0);
-      expect(LearnTzColors.textPrimary.toARGB32(), 0xFF0F172A);
+      expect(LearnTzColors.textPrimary.toARGB32(), 0xFF1C1E21);
       expect(LearnTzColors.textSecondary.toARGB32(), 0xFF64748B);
     });
 
     test('semantic colors provide proper contrast and background pairings', () {
-      expect(LearnTzColors.success.toARGB32(), 0xFF15803D);
+      expect(LearnTzColors.success.toARGB32(), 0xFF28A745);
       expect(LearnTzColors.successBg.toARGB32(), 0xFFDCFCE7);
-      expect(LearnTzColors.warning.toARGB32(), 0xFFD97706);
+      expect(LearnTzColors.warning.toARGB32(), 0xFFF59E0B);
       expect(LearnTzColors.warningBg.toARGB32(), 0xFFFEF3C7);
-      expect(LearnTzColors.error.toARGB32(), 0xFFDC2626);
+      expect(LearnTzColors.error.toARGB32(), 0xFFEF4444);
       expect(LearnTzColors.errorBg.toARGB32(), 0xFFFEE2E2);
       expect(LearnTzColors.info.toARGB32(), 0xFF0284C7);
       expect(LearnTzColors.infoBg.toARGB32(), 0xFFE0F2FE);
@@ -56,8 +57,8 @@ void main() {
 
     test('typography scale initializes and generates TextTheme', () {
       final textTheme = LearnTzTypography.toTextTheme();
-      expect(textTheme.headlineLarge?.fontSize, 36.0);
-      expect(textTheme.headlineMedium?.fontSize, 28.0);
+      expect(textTheme.headlineLarge?.fontSize, 24.0);
+      expect(textTheme.headlineMedium?.fontSize, 20.0);
       expect(textTheme.titleLarge?.fontSize, 18.0);
       expect(textTheme.bodyLarge?.fontSize, 16.0);
       expect(textTheme.bodyMedium?.fontSize, 14.0);

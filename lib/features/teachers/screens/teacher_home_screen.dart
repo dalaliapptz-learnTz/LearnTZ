@@ -364,6 +364,14 @@ class TeacherHomeScreen extends ConsumerWidget {
                 isFullWidth: true,
                 onPressed: () => context.push(AppRoutes.teacherLessons),
               ),
+              const SizedBox(height: LearnTzSpacing.md),
+              AppButton(
+                label: 'Teacher Economy, Wallet & Referrals',
+                icon: Icons.account_balance_wallet_outlined,
+                variant: AppButtonVariant.outlined,
+                isFullWidth: true,
+                onPressed: () => context.push(AppRoutes.teacherEconomy),
+              ),
               const SizedBox(height: LearnTzSpacing.lg),
               // Workstream B (Increment 2): teacher community feed. Always
               // shown (suspended teachers get the read-only banner there);

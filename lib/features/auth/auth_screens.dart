@@ -11,6 +11,7 @@ import '../../core/routing/app_router.dart';
 import '../../core/state/app_providers.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
+import '../teacher_economy/teacher_economy_providers.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key, this.next});
@@ -298,10 +299,20 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
   final _phone = TextEditingController();
+  final _referralCode = TextEditingController();
   String? _error;
   String? _countryCode;
   bool _isSubmitting = false;
   String? _selectedRole;
+
+  @override
+  void initState() {
+    super.initState();
+    final refParam = Uri.base.queryParameters['ref']?.trim();
+    if (refParam != null && refParam.isNotEmpty) {
+      _referralCode.text = refParam.toUpperCase();
+    }
+  }
 
   @override
   void dispose() {
@@ -310,6 +321,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _password.dispose();
     _confirmPassword.dispose();
     _phone.dispose();
+    _referralCode.dispose();
     super.dispose();
   }
 
@@ -353,6 +365,23 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       );
       if (!mounted) return;
       if (response.session != null) {
+        final refCode = _referralCode.text.trim();
+        if (refCode.isNotEmpty) {
+          try {
+            await ref
+                .read(teacherEconomyRepositoryProvider)
+                ?.attributeReferralOnSignup(
+                  referralCode: refCode,
+                  countryCode: _countryCode!,
+                  source: Uri.base.queryParameters.containsKey('ref')
+                      ? 'link'
+                      : 'manual_code',
+                );
+          } catch (_) {
+            // Do not block registration if referral code is invalid/expired.
+          }
+        }
+        if (!mounted) return;
         if (_selectedRole == 'teacher') {
           context.go(AppRoutes.becomeTeacher);
         } else if (_selectedRole == 'school') {
@@ -533,9 +562,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   labelText: l10n.confirmPasswordLabel,
                 ),
                 obscureText: true,
-                textInputAction: TextInputAction.done,
+                textInputAction: TextInputAction.next,
                 validator: (value) =>
                     value != _password.text ? l10n.passwordsDoNotMatch : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _referralCode,
+                decoration: const InputDecoration(
+                  labelText: 'Teacher referral code (optional)',
+                  hintText: 'e.g. LTZ1234ABC',
+                ),
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
               ),
             ],

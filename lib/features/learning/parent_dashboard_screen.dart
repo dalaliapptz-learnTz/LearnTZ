@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/design_system/components/components.dart';
+import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_screens.dart';
@@ -255,6 +256,22 @@ class ParentDashboardScreen extends ConsumerWidget {
                               .select(selected.learnerId);
                         },
                       ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          final selectedId = ref.read(activeLearnerProvider)?.id;
+                          context.push(
+                            Uri(
+                              path: AppRoutes.parentSequentialProgress,
+                              queryParameters: {
+                                'learnerId': ?selectedId,
+                              },
+                            ).toString(),
+                          );
+                        },
+                        icon: const Icon(Icons.route_outlined, size: 18),
+                        label: const Text('View Sequential Learning Progress'),
+                      ),
                       const SizedBox(height: 16),
                       for (final entry in grouped.entries) ...[
                         if (grouped.length > 1)
@@ -471,7 +488,7 @@ class _ParentLearnerCard extends ConsumerWidget {
                     const Icon(
                       Icons.trending_up_rounded,
                       size: 18,
-                      color: Color(0xFFB45309),
+                      color: AppColors.warningText,
                     ),
                     const SizedBox(width: 8),
                     Expanded(

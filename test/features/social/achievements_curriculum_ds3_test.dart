@@ -453,8 +453,11 @@ void main() {
         ),
       );
 
-      expect(find.byKey(const Key('achievements-refresh')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('achievements-refresh')));
+      final refresh = find.byKey(const Key('achievements-refresh'));
+      expect(refresh, findsOneWidget);
+      await tester.ensureVisible(refresh);
+      await tester.pumpAndSettle();
+      await tester.tap(refresh);
       await tester.pump();
       expect(retries, 1);
     });

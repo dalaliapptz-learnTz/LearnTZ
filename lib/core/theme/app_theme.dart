@@ -3,15 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../config/country_configuration.dart';
 import '../design_system/tokens/design_tokens.dart';
 
-/// Legacy AppColors aliases maintained for backwards-compatibility.
-/// New code should reference LearnTzColors directly.
-abstract final class AppColors {
-  static const ink = LearnTzColors.textPrimary;
-  static const muted = LearnTzColors.textSecondary;
-  static const canvas = LearnTzColors.background;
-  static const border = LearnTzColors.border;
-}
-
 /// ThemeExtension to pass Country Branding into BuildContext
 class CountryThemeExtension extends ThemeExtension<CountryThemeExtension> {
   const CountryThemeExtension({
@@ -71,8 +62,8 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: countryPrimary,
-        primary: countryPrimary,
+        seedColor: LearnTzColors.primary,
+        primary: LearnTzColors.primary,
         onPrimary: Colors.white,
         primaryContainer: LearnTzColors.primary50,
         onPrimaryContainer: LearnTzColors.primary900,
