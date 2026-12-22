@@ -11,6 +11,7 @@ import '../../core/widgets/post_timestamp.dart';
 import '../social/social_models.dart';
 import '../social/social_providers.dart';
 import '../social/social_repository.dart';
+import '../social/widgets/social_author_avatar.dart';
 import '../social/widgets/social_media_gallery.dart';
 import '../social/widgets/social_post_widgets.dart';
 
@@ -1143,28 +1144,66 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                         InkWell(
                           onTap: () => context.push(authorRoute),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
+                              SocialAuthorAvatar(
+                                authorId:
+                                    post.schoolPageId ??
+                                    post.authorParentUserId ??
+                                    post.authorTeacherUserId ??
+                                    post.authorLearnerId,
+                                authorKind: post.authorKind,
+                                viewerKind: 'school',
+                                preset: post.authorAvatarPreset,
+                              ),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      post.authorDisplayName,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            post.authorDisplayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
                                           ),
+                                        ),
+                                        if (post.authorIsVerified) ...[
+                                          const SizedBox(width: 3),
+                                          const Icon(
+                                            Icons.verified,
+                                            size: 14,
+                                            color: Color(0xFF0F4C81),
+                                          ),
+                                        ],
+                                        Flexible(
+                                          child: Text(
+                                            ' · ${socialAccountTypeLabel(post.authorKind)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(fontSize: 12),
+                                          ),
+                                        ),
+                                      ],
                                     ),
+                                    const SizedBox(height: 2),
                                     PostTimestamp(createdAt: post.createdAt),
                                   ],
                                 ),
-                              ),
-                              AuthorKindChip(
-                                kind: post.authorKind,
-                                isVerified: post.authorIsVerified,
-                                isDemo: post.authorIsDemo,
                               ),
                             ],
                           ),

@@ -243,6 +243,7 @@ class SavedAvatarRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Flexible(
                     child: Text(
@@ -252,6 +253,16 @@ class SavedAvatarRow extends StatelessWidget {
                       style: LearnTzTypography.bodyRegular.copyWith(
                         color: LearnTzColors.textPrimary,
                         fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: Text(
+                      ' · ${socialAccountTypeLabel(post.authorKind)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LearnTzTypography.caption.copyWith(
+                        color: LearnTzColors.textSecondary,
                       ),
                     ),
                   ),
@@ -273,8 +284,6 @@ class SavedAvatarRow extends StatelessWidget {
                   color: LearnTzColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: LearnTzSpacing.xxs),
-              AuthorKindChip(kind: post.authorKind, isDemo: post.authorIsDemo),
             ],
           ),
         ),

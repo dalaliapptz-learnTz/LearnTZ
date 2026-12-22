@@ -629,68 +629,115 @@ class _TeacherPostCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SocialAuthorAvatar(
-                  authorId: post.authorTeacherUserId ?? post.authorLearnerId,
-                  authorKind: post.authorTeacherUserId == null ? 'learner' : 'teacher',
+                  authorId:
+                      post.schoolPageId ??
+                      post.authorParentUserId ??
+                      post.authorTeacherUserId ??
+                      post.authorLearnerId,
+                  authorKind: post.authorKind,
                   viewerKind: 'teacher',
                   preset: post.authorAvatarPreset,
                   size: AppAvatarSize.lg,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Line 1: Username · AccountType [+ Follow] ... [PostType right-aligned]
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Flexible(
-                            child: Text(
-                              post.authorDisplayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    post.authorDisplayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (post.authorIsVerified) ...[
+                                  const SizedBox(width: 3),
+                                  const Icon(
+                                    Icons.verified,
+                                    size: 14,
+                                    color: Color(0xFF0F4C81),
+                                  ),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    ' · ${socialAccountTypeLabel(post.authorKind)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                if (isInteractive && !_isOwnPost(ref)) ...[
+                                  const SizedBox(width: 6),
+                                  Builder(
+                                    builder: (context) {
+                                      final tKind =
+                                          GlobalFollowState.targetKindForPost(
+                                            post,
+                                          );
+                                      final tId =
+                                          GlobalFollowState.targetIdForPost(
+                                            post,
+                                          );
+                                      final followState = ref.watch(
+                                        globalFollowStateProvider,
+                                      );
+                                      final isFollowing =
+                                          tKind != null && tId != null
+                                          ? followState.isFollowing(
+                                              tKind,
+                                              tId,
+                                              fallback:
+                                                  post.viewerIsFollowingAuthor,
+                                            )
+                                          : post.viewerIsFollowingAuthor;
+                                      return SocialPostFollowButton(
+                                        isFollowing: isFollowing,
+                                        onPressed: () => _handleAuthorAction(
+                                          context,
+                                          ref,
+                                          'follow',
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (isInteractive && !_isOwnPost(ref)) ...[
-                            const SizedBox(width: 8),
-                            Builder(
-                              builder: (context) {
-                                final tKind =
-                                    GlobalFollowState.targetKindForPost(post);
-                                final tId = GlobalFollowState.targetIdForPost(
-                                  post,
-                                );
-                                final followState = ref.watch(
-                                  globalFollowStateProvider,
-                                );
-                                final isFollowing =
-                                    tKind != null && tId != null
-                                    ? followState.isFollowing(
-                                        tKind,
-                                        tId,
-                                        fallback: post.viewerIsFollowingAuthor,
-                                      )
-                                    : post.viewerIsFollowingAuthor;
-                                return SocialPostFollowButton(
-                                  isFollowing: isFollowing,
-                                  onPressed: () =>
-                                      _handleAuthorAction(context, ref, 'follow'),
-                                );
-                              },
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatPostType(post.postType),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: typeColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ],
+                          ),
                         ],
                       ),
                       const SizedBox(height: 2),
-                      AuthorKindChip(
-                        kind: post.authorKind,
-                        isDemo: post.authorIsDemo,
-                        isVerified: post.authorIsVerified,
-                      ),
-                      const SizedBox(height: 2),
+                      // Line 2: Followers count · Post publication time
                       Row(
                         children: [
                           Flexible(
@@ -717,24 +764,6 @@ class _TeacherPostCard extends ConsumerWidget {
                         ],
                       ),
                     ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: typeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    _formatPostType(post.postType),
-                    style: TextStyle(
-                      color: typeColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
                   ),
                 ),
               ],
