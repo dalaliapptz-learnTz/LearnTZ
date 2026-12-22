@@ -289,10 +289,16 @@ class _SchoolPublicPageScreenState
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      child: _SchoolSignedMediaView(
-                        storagePath: coverPath,
-                        mediaKind: 'image',
+                      child: SizedBox(
+                        width: double.infinity,
                         height: 200,
+                        child: _SchoolSignedMediaView(
+                          storagePath: coverPath,
+                          mediaKind: 'image',
+                          height: 200,
+                          fit: BoxFit.cover,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                     ),
                     Positioned(
@@ -312,6 +318,8 @@ class _SchoolPublicPageScreenState
                                     storagePath: logoPath,
                                     mediaKind: 'image',
                                     height: 84,
+                                    fit: BoxFit.cover,
+                                    borderRadius: BorderRadius.circular(42),
                                   ),
                                 ),
                               )
@@ -334,6 +342,8 @@ class _SchoolPublicPageScreenState
                         storagePath: logoPath,
                         mediaKind: 'image',
                         height: 84,
+                        fit: BoxFit.cover,
+                        borderRadius: BorderRadius.circular(42),
                       ),
                     ),
                   ),
@@ -765,11 +775,15 @@ class _SchoolSignedMediaView extends ConsumerStatefulWidget {
     required this.storagePath,
     required this.mediaKind,
     this.height,
+    this.fit = BoxFit.contain,
+    this.borderRadius,
   });
 
   final String storagePath;
   final String mediaKind;
   final double? height;
+  final BoxFit fit;
+  final BorderRadius? borderRadius;
 
   @override
   ConsumerState<_SchoolSignedMediaView> createState() =>
@@ -840,8 +854,8 @@ class _SchoolSignedMediaViewState
         imageUrl: url,
         height: widget.height,
         width: double.infinity,
-        fit: BoxFit.contain,
-        borderRadius: BorderRadius.circular(12),
+        fit: widget.fit,
+        borderRadius: widget.borderRadius ?? BorderRadius.circular(12),
         enableFullScreen: true,
       );
     },
