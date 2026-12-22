@@ -633,15 +633,17 @@ class _PostCard extends ConsumerWidget {
                                           ),
                                         ),
                                       ),
-                                      Text(
-                                        ' · $accountTypeLabel',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: AppColors.textSecondary,
-                                              fontSize: 12,
-                                            ),
+                                      Flexible(
+                                        child: Text(
+                                          ' · $accountTypeLabel',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: AppColors.textSecondary,
+                                                fontSize: 12,
+                                              ),
+                                        ),
                                       ),
                                       if (post.authorLearnerId !=
                                               viewerLearnerId &&

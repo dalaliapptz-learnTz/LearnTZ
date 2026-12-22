@@ -63,8 +63,8 @@ class AuthorKindChip extends StatelessWidget {
     final (label, icon, color) = switch (kind) {
       'learnea' => ('LearnEA · Official', Icons.public, AppColors.deepBlue),
       'school' => ('School Page', Icons.account_balance, AppColors.deepBlue),
-      'parent' => ('Parent', Icons.family_restroom, Colors.teal),
-      'teacher' => ('Teacher', Icons.school, Colors.deepPurple),
+      'parent' => ('Parent', Icons.family_restroom, AppColors.primaryText),
+      'teacher' => ('Teacher', Icons.school, AppColors.deepBlue),
       _ => ('Learner', Icons.person, AppColors.primaryText),
     };
     return Row(

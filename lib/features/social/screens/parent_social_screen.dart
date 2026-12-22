@@ -439,118 +439,12 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    InkWell(
-                                      onTap: post.schoolPageId != null
-                                          ? () => context.push(
-                                              '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
-                                            )
-                                          : post.authorKind == 'parent' ||
-                                                post.authorKind == 'teacher' ||
-                                                post.authorKind == 'learner'
-                                          ? () => context.push(
-                                              '${AppRoutes.parentSocialProfile}?kind=${post.authorKind}&userId=${post.authorParentUserId ?? post.authorTeacherUserId ?? post.authorLearnerId}',
-                                            )
-                                          : null,
-                                      child: SocialAuthorAvatar(
-                                        authorId:
-                                            post.schoolPageId ??
-                                            post.authorParentUserId ??
-                                            post.authorTeacherUserId ??
-                                            post.authorLearnerId,
-                                        authorKind: post.authorKind,
-                                        viewerKind: 'parent',
-                                        preset: post.authorAvatarPreset,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: InkWell(
-                                        onTap: post.schoolPageId != null
-                                            ? () => context.push(
-                                                '${AppRoutes.schoolPageDirectory}/${post.schoolPageId}',
-                                              )
-                                            : post.authorKind == 'parent' ||
-                                                  post.authorKind ==
-                                                      'teacher' ||
-                                                  post.authorKind == 'learner'
-                                            ? () => context.push(
-                                                '${AppRoutes.parentSocialProfile}?kind=${post.authorKind}&userId=${post.authorParentUserId ?? post.authorTeacherUserId ?? post.authorLearnerId}',
-                                              )
-                                            : null,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Flexible(
-                                                  child: Text(
-                                                    post.authorDisplayName,
-                                                    style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (post.authorIsVerified) ...[
-                                                  const SizedBox(width: 4),
-                                                  const Icon(
-                                                    Icons.verified,
-                                                    size: 16,
-                                                    color: Color(0xFF0F4C81),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                            Row(
-                                              children: [
-                                                Flexible(
-                                                  child: Text(
-                                                    post.authorKind == 'learnea'
-                                                        ? 'LearnEA · Official'
-                                                        : post.authorKind ==
-                                                              'school'
-                                                        ? l10n.schoolPagesTitle
-                                                        : post.authorKind ==
-                                                              'teacher'
-                                                        ? l10n
-                                                              .parentSocialRoleTeacher
-                                                        : post.authorKind ==
-                                                              'parent'
-                                                        ? l10n
-                                                              .parentSocialRoleParent
-                                                        : l10n
-                                                              .parentSocialRoleLearner,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: Theme.of(
-                                                      context,
-                                                    ).textTheme.bodySmall,
-                                                  ),
-                                                ),
-                                                Text(
-                                                  ' · ',
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.bodySmall,
-                                                ),
-                                                PostTimestamp(
-                                                  createdAt: post.createdAt,
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.bodySmall,
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    if (post.visibility == 'private')
-                                      const Icon(Icons.lock_outline, size: 16),
                                     Builder(
                                       builder: (context) {
+                                        final profileRoute =
+                                            socialAuthorProfileRoute(post);
+                                        final followersRoute =
+                                            socialAuthorFollowersRoute(post);
                                         final currentUserId = Supabase
                                             .instance
                                             .client
@@ -569,55 +463,282 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                             post.authorParentUserId != null &&
                                             post.authorParentUserId ==
                                                 currentUserId;
-                                        if (isOwn ||
-                                            tKind == null ||
-                                            tId == null) {
-                                          return const SizedBox.shrink();
-                                        }
                                         final followState = ref.watch(
                                           globalFollowStateProvider,
                                         );
-                                        final isFollowing = followState
-                                            .isFollowing(
-                                              tKind,
-                                              tId,
-                                              fallback:
-                                                  post.viewerIsFollowingAuthor,
+                                        final isFollowing =
+                                            tKind != null && tId != null
+                                            ? followState.isFollowing(
+                                                tKind,
+                                                tId,
+                                                fallback: post
+                                                    .viewerIsFollowingAuthor,
+                                              )
+                                            : post.viewerIsFollowingAuthor;
+                                        final displayFollowers =
+                                            post.authorFollowersCount +
+                                            (isFollowing &&
+                                                    !post
+                                                        .viewerIsFollowingAuthor
+                                                ? 1
+                                                : 0) -
+                                            (!isFollowing &&
+                                                    post.viewerIsFollowingAuthor
+                                                ? 1
+                                                : 0);
+                                        final accountTypeLabel =
+                                            socialAccountTypeLabel(
+                                              post.authorKind,
                                             );
-                                        return Padding(
-                                          padding: const EdgeInsets.only(
-                                            left: 8,
-                                          ),
-                                          child: SocialPostFollowButton(
-                                            isFollowing: isFollowing,
-                                            onPressed: () async {
-                                              try {
-                                                await ref
-                                                    .read(
-                                                      globalFollowStateProvider
-                                                          .notifier,
-                                                    )
-                                                    .toggleFollow(
-                                                      viewerRole: 'parent',
-                                                      targetKind: tKind,
-                                                      targetId: tId,
-                                                      currentFollowing:
-                                                          isFollowing,
-                                                    );
-                                              } catch (e) {
-                                                if (context.mounted) {
-                                                  ScaffoldMessenger.of(
-                                                    context,
-                                                  ).showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(
-                                                        'Could not update follow: $e',
-                                                      ),
+                                        final postTypeLabel =
+                                            post.postType.isEmpty
+                                            ? 'Post'
+                                            : '${post.postType[0].toUpperCase()}${post.postType.substring(1).replaceAll('_', ' ')}';
+
+                                        return Expanded(
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              InkWell(
+                                                key: const Key(
+                                                  'parent-post-header-avatar',
+                                                ),
+                                                onTap: profileRoute != null
+                                                    ? () => context.push(
+                                                        profileRoute,
+                                                      )
+                                                    : null,
+                                                borderRadius:
+                                                    BorderRadius.circular(24),
+                                                child: SocialAuthorAvatar(
+                                                  authorId:
+                                                      post.schoolPageId ??
+                                                      post.authorParentUserId ??
+                                                      post
+                                                          .authorTeacherUserId ??
+                                                      post.authorLearnerId,
+                                                  authorKind: post.authorKind,
+                                                  viewerKind: 'parent',
+                                                  preset:
+                                                      post.authorAvatarPreset,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    // Line 1: Username · AccountType [+ Follow] ... [PostType right-aligned]
+                                                    Row(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .center,
+                                                      children: [
+                                                        Expanded(
+                                                          child: Row(
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .center,
+                                                            children: [
+                                                              Flexible(
+                                                                child: InkWell(
+                                                                  key: const Key(
+                                                                    'parent-post-header-username',
+                                                                  ),
+                                                                  onTap:
+                                                                      profileRoute !=
+                                                                          null
+                                                                      ? () => context
+                                                                            .push(
+                                                                              profileRoute,
+                                                                            )
+                                                                      : null,
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        4,
+                                                                      ),
+                                                                  child: Text(
+                                                                    post
+                                                                        .authorDisplayName,
+                                                                    maxLines: 1,
+                                                                    overflow:
+                                                                        TextOverflow
+                                                                            .ellipsis,
+                                                                    style: const TextStyle(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w700,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                              if (post
+                                                                  .authorIsVerified) ...[
+                                                                const SizedBox(
+                                                                  width: 3,
+                                                                ),
+                                                                const Icon(
+                                                                  Icons
+                                                                      .verified,
+                                                                  size: 14,
+                                                                  color: Color(
+                                                                    0xFF0F4C81,
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                              Flexible(
+                                                                child: Text(
+                                                                  ' · $accountTypeLabel',
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: Theme.of(context)
+                                                                      .textTheme
+                                                                      .bodySmall
+                                                                      ?.copyWith(
+                                                                        fontSize:
+                                                                            12,
+                                                                      ),
+                                                                ),
+                                                              ),
+                                                              if (!isOwn &&
+                                                                  tKind !=
+                                                                      null &&
+                                                                  tId != null &&
+                                                                  !isFollowing) ...[
+                                                                const SizedBox(
+                                                                  width: 6,
+                                                                ),
+                                                                SocialPostFollowButton(
+                                                                  isFollowing:
+                                                                      isFollowing,
+                                                                  onPressed: () async {
+                                                                    try {
+                                                                      await ref
+                                                                          .read(
+                                                                            globalFollowStateProvider.notifier,
+                                                                          )
+                                                                          .toggleFollow(
+                                                                            viewerRole:
+                                                                                'parent',
+                                                                            targetKind:
+                                                                                tKind,
+                                                                            targetId:
+                                                                                tId,
+                                                                            currentFollowing:
+                                                                                isFollowing,
+                                                                          );
+                                                                    } catch (e) {
+                                                                      if (context
+                                                                          .mounted) {
+                                                                        ScaffoldMessenger.of(
+                                                                          context,
+                                                                        ).showSnackBar(
+                                                                          SnackBar(
+                                                                            content: Text(
+                                                                              'Could not update follow: $e',
+                                                                            ),
+                                                                          ),
+                                                                        );
+                                                                      }
+                                                                    }
+                                                                  },
+                                                                ),
+                                                              ],
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        if (post.visibility ==
+                                                            'private') ...[
+                                                          const SizedBox(
+                                                            width: 4,
+                                                          ),
+                                                          const Icon(
+                                                            Icons.lock_outline,
+                                                            size: 14,
+                                                          ),
+                                                        ],
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        Text(
+                                                          postTypeLabel,
+                                                          key: const Key(
+                                                            'parent-post-header-type',
+                                                          ),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          textAlign:
+                                                              TextAlign.right,
+                                                          style: const TextStyle(
+                                                            color: Color(
+                                                              0xFF0F4C81,
+                                                            ),
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
-                                                  );
-                                                }
-                                              }
-                                            },
+                                                    const SizedBox(height: 2),
+                                                    // Line 2: Followers count · PostTimestamp
+                                                    Row(
+                                                      children: [
+                                                        InkWell(
+                                                          key: const Key(
+                                                            'parent-post-header-followers',
+                                                          ),
+                                                          onTap:
+                                                              followersRoute !=
+                                                                  null
+                                                              ? () => context
+                                                                    .push(
+                                                                      followersRoute,
+                                                                    )
+                                                              : null,
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                4,
+                                                              ),
+                                                          child: Text(
+                                                            formatSocialFollowerCount(
+                                                              displayFollowers,
+                                                            ),
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style: Theme.of(
+                                                              context,
+                                                            ).textTheme.bodySmall,
+                                                          ),
+                                                        ),
+                                                        Text(
+                                                          ' · ',
+                                                          style: Theme.of(
+                                                            context,
+                                                          ).textTheme.bodySmall,
+                                                        ),
+                                                        PostTimestamp(
+                                                          createdAt:
+                                                              post.createdAt,
+                                                          style: Theme.of(
+                                                            context,
+                                                          ).textTheme.bodySmall,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         );
                                       },

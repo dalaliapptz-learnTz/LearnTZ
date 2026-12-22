@@ -32,11 +32,12 @@ Future<void> _pumpButton(
 }
 
 void main() {
-  testWidgets('renders Following when followed', (tester) async {
+  testWidgets('hides Follow action when already followed', (tester) async {
     await _pumpButton(tester, isFollowing: true, onPressed: () async {});
 
-    expect(find.byKey(const Key('post-follow-button')), findsOneWidget);
-    expect(find.text('Following'), findsOneWidget);
+    expect(find.byKey(const Key('post-follow-button')), findsNothing);
+    expect(find.text('Follow'), findsNothing);
+    expect(find.text('Following'), findsNothing);
   });
 
   testWidgets('renders Follow when not followed', (tester) async {

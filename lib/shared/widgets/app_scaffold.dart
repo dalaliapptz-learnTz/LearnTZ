@@ -68,8 +68,11 @@ class AppScaffold extends ConsumerWidget {
     final isTeacherRoute =
         location == AppRoutes.teacher ||
         location.startsWith('${AppRoutes.teacher}/');
-    final showTeacherNav =
-        isTeacherRoute && ref.watch(isProvisionedTeacherProvider) == true;
+    final isTeacher = ref.watch(isProvisionedTeacherProvider) == true;
+    final showTeacherNav = isTeacherRoute && isTeacher;
+    final communityRoute = isLearner
+        ? AppRoutes.communityFeed
+        : (isTeacher ? AppRoutes.teacherSocial : AppRoutes.parentSocial);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = LearnTzBreakpoints.isCompact(context);
     // Teacher workspace on wide: Home / My Lessons / Profile, no Community.
@@ -89,7 +92,7 @@ class AppScaffold extends ConsumerWidget {
             (AppRoutes.welcome, l10n.navigationHome, Icons.home_outlined),
             if (showNavigation)
               (
-                AppRoutes.communityFeed,
+                communityRoute,
                 l10n.navigationCommunity,
                 Icons.groups_outlined,
               ),
@@ -125,14 +128,14 @@ class AppScaffold extends ConsumerWidget {
     // Permanent mobile/tablet bottom destinations (authenticated accounts).
     // In teacher mode the bar contains ONLY the teacher destinations
     // (Home / My Lessons / Profile; Community omitted per Q3).
+    // In parent mode the bar has EXACTLY 5 destinations:
+    // Home · Children · Progress · Community · Account.
     final bottomDestinations = <(String, String, IconData, IconData, int?)>[
       if (showTeacherNav)
         ...teacherBottomDestinations
-      else ...[
+      else if (isLearner) ...[
         (
-          // Signed-in parents land on the account hub for `/`; learner Home
-          // is the learner dashboard itself. Reuses existing screens.
-          isLearner ? AppRoutes.learnerDashboard : AppRoutes.account,
+          AppRoutes.learnerDashboard,
           l10n.navigationHome,
           Icons.home_outlined,
           Icons.home,
@@ -146,22 +149,58 @@ class AppScaffold extends ConsumerWidget {
           unreadCount > 0 ? unreadCount : null,
         ),
         (
-          isLearner ? AppRoutes.learn : AppRoutes.parentDashboard,
-          isLearner ? l10n.navigationMyLearning : l10n.navigationMyChildren,
-          isLearner ? Icons.school_outlined : Icons.family_restroom_outlined,
-          isLearner ? Icons.school : Icons.family_restroom,
+          AppRoutes.learn,
+          l10n.navigationMyLearning,
+          Icons.school_outlined,
+          Icons.school,
           null,
         ),
         (
-          isLearner ? AppRoutes.challenges : AppRoutes.learn,
-          isLearner ? l10n.navigationAchievements : 'Learning',
-          isLearner ? Icons.emoji_events_outlined : Icons.school_outlined,
-          isLearner ? Icons.emoji_events : Icons.school,
+          AppRoutes.challenges,
+          l10n.navigationAchievements,
+          Icons.emoji_events_outlined,
+          Icons.emoji_events,
           null,
         ),
         (
-          isLearner ? AppRoutes.socialProfile : AppRoutes.account,
+          AppRoutes.socialProfile,
           l10n.navigationProfile,
+          Icons.person_outline,
+          Icons.person,
+          null,
+        ),
+      ] else ...[
+        (
+          AppRoutes.parentDashboard,
+          l10n.navigationHome,
+          Icons.home_outlined,
+          Icons.home,
+          null,
+        ),
+        (
+          AppRoutes.parentChildren,
+          'Children',
+          Icons.family_restroom_outlined,
+          Icons.family_restroom,
+          null,
+        ),
+        (
+          AppRoutes.parentSequentialProgress,
+          'Progress',
+          Icons.trending_up_outlined,
+          Icons.trending_up,
+          null,
+        ),
+        (
+          communityRoute,
+          l10n.navigationCommunity,
+          Icons.groups_outlined,
+          Icons.groups,
+          unreadCount > 0 ? unreadCount : null,
+        ),
+        (
+          AppRoutes.account,
+          'Account',
           Icons.person_outline,
           Icons.person,
           null,
@@ -177,7 +216,9 @@ class AppScaffold extends ConsumerWidget {
               ? 2
               : location == AppRoutes.teacherLessons
               ? 1
-              : 0)
+              : location == AppRoutes.teacher
+              ? 0
+              : -1)
         : _bottomSelectedIndex(location, isLearner);
 
     return PopScope(
@@ -251,6 +292,9 @@ class AppScaffold extends ConsumerWidget {
                 top: false,
                 child: NavigationBar(
                   selectedIndex: bottomSelected < 0 ? 0 : bottomSelected,
+                  indicatorColor: bottomSelected < 0
+                      ? Colors.transparent
+                      : null,
                   // Community is learner-scoped (see top-nav note above).
                   onDestinationSelected: (index) {
                     final route = bottomDestinations[index].$1;
@@ -267,7 +311,7 @@ class AppScaffold extends ConsumerWidget {
                         icon: d.$5 != null && d.$5! > 0
                             ? Badge(label: Text('${d.$5}'), child: Icon(d.$3))
                             : Icon(d.$3),
-                        selectedIcon: Icon(d.$4),
+                        selectedIcon: Icon(bottomSelected < 0 ? d.$3 : d.$4),
                         label: d.$2,
                       ),
                   ],
@@ -282,41 +326,50 @@ class AppScaffold extends ConsumerWidget {
   /// sub-routes highlight Community; learning sub-routes highlight
   /// My Learning / Learning; account sub-routes highlight Profile.
   int _bottomSelectedIndex(String location, bool isLearner) {
-    if (location == AppRoutes.communityFeed ||
-        location.startsWith('${AppRoutes.communityFeed}/') ||
-        location == AppRoutes.communities ||
-        location.startsWith('/social/')) {
-      if (location.startsWith('${AppRoutes.communities}/') ||
+    if (isLearner) {
+      if (location == AppRoutes.communityFeed ||
+          location.startsWith('${AppRoutes.communityFeed}/') ||
           location == AppRoutes.communities ||
-          location == AppRoutes.communityFeed ||
-          location.startsWith('${AppRoutes.communityFeed}/')) {
+          location.startsWith('${AppRoutes.communities}/') ||
+          location == AppRoutes.notifications) {
         return 1;
       }
-      if (location == AppRoutes.challenges && isLearner) return 3;
-      if (location == AppRoutes.socialProfile && isLearner) return 4;
-      if (location == AppRoutes.notifications) return 1;
-      return 1;
-    }
-    if (isLearner) {
       if (location == AppRoutes.learnerDashboard) return 0;
       if (location == AppRoutes.learn ||
           location.startsWith('${AppRoutes.learn}/')) {
         return 2;
       }
       if (location == AppRoutes.challenges) return 3;
-      if (location == AppRoutes.socialProfile) return 4;
+      if (location == AppRoutes.socialProfile ||
+          location.startsWith('/social/')) {
+        return 4;
+      }
     } else {
-      if (location == AppRoutes.account) return 0;
+      // Parent 5-item footer: Home(0) Children(1) Progress(2) Community(3) Account(4)
       if (location == AppRoutes.parentDashboard ||
           location == AppRoutes.welcome ||
           location == AppRoutes.home) {
+        return 0;
+      }
+      if (location == AppRoutes.parentChildren ||
+          location.startsWith('${AppRoutes.account}/learners')) {
+        return 1;
+      }
+      if (location == AppRoutes.parentSequentialProgress ||
+          location.startsWith('${AppRoutes.account}/progress')) {
         return 2;
       }
-      if (location == AppRoutes.learn ||
-          location.startsWith('${AppRoutes.learn}/')) {
+      if (location == AppRoutes.communityFeed ||
+          location.startsWith('${AppRoutes.communityFeed}/') ||
+          location == AppRoutes.communities ||
+          location.startsWith('${AppRoutes.communities}/') ||
+          location == AppRoutes.teacherSocial ||
+          location.startsWith('/social/') ||
+          location == AppRoutes.notifications) {
         return 3;
       }
-      if (location == AppRoutes.editParentProfile ||
+      if (location == AppRoutes.account ||
+          location == AppRoutes.editParentProfile ||
           location == AppRoutes.accountSettings ||
           location.startsWith('${AppRoutes.account}/')) {
         return 4;

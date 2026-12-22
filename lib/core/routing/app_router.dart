@@ -121,6 +121,7 @@ abstract final class AppRoutes {
   static const subscriptions = '/account/subscriptions';
   static const planSelection = '/account/plans';
   static const parentDashboard = '/account/parent-dashboard';
+  static const parentChildren = '/account/learners';
   static const becomeTeacher = '/account/become-teacher';
   static const parentProgressionNotifications =
       '/account/progression-notifications';
@@ -439,6 +440,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ).toString();
       }
 
+      // Strict asymmetric Parent identity separation:
+      // Parent-only accounts cannot access Teacher conversion or School Page
+      // creation/administration routes via normal navigation or deep links.
+      final isParentRestrictedRoute =
+          path == AppRoutes.becomeTeacher ||
+          path == AppRoutes.schoolPageCreate ||
+          path == AppRoutes.schoolApplications ||
+          path == AppRoutes.schoolApplicationForm ||
+          (path.endsWith('/manage') &&
+              path.startsWith('${AppRoutes.schoolPageDirectory}/'));
+      if (isSignedIn && isParentRestrictedRoute) {
+        final isTeacher = ref.read(isProvisionedTeacherProvider);
+        if (isTeacher == false) {
+          return AppRoutes.account;
+        }
+      }
+
       // Learner-scoped social surfaces authorize against a learner
       // identity, not the parent auth session. A signed-in parent with no
       // active learner landing here (e.g. a deep link or refresh) would see
@@ -596,6 +614,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.parentDashboard,
+            builder: (context, state) => const ParentDashboardScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.parentChildren,
             builder: (context, state) => const ParentDashboardScreen(),
           ),
           // Self-service teacher access application (Increment A1). Lives

@@ -895,9 +895,9 @@ class _LearnerHomeTab extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED),
+                    color: const Color(0xFFEAF2F9),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFFED7AA)),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -905,7 +905,7 @@ class _LearnerHomeTab extends StatelessWidget {
                       const Icon(
                         Icons.local_fire_department_rounded,
                         size: 16,
-                        color: Color(0xFFEA580C),
+                        color: Color(0xFF0F4C81),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -913,7 +913,7 @@ class _LearnerHomeTab extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF9A3412),
+                          color: Color(0xFF263445),
                         ),
                       ),
                     ],
@@ -3500,18 +3500,18 @@ class _RecommendationCardState extends ConsumerState<_RecommendationCard> {
     IconData badgeIcon;
 
     if (rec.recommendationType == 'remedial') {
-      badgeBg = Colors.orange.shade100;
-      badgeFg = Colors.orange.shade900;
+      badgeBg = const Color(0xFFF4F6F8);
+      badgeFg = const Color(0xFF263445);
       badgeText = l10n.remedialPill;
       badgeIcon = Icons.fitness_center;
     } else if (rec.recommendationType == 'advanced') {
-      badgeBg = Colors.purple.shade100;
-      badgeFg = Colors.purple.shade900;
+      badgeBg = const Color(0xFFEAF2F9);
+      badgeFg = const Color(0xFF0F4C81);
       badgeText = l10n.advancedPill;
       badgeIcon = Icons.trending_up;
     } else {
-      badgeBg = Colors.blue.shade100;
-      badgeFg = Colors.blue.shade900;
+      badgeBg = const Color(0xFFEAF2F9);
+      badgeFg = const Color(0xFF0F4C81);
       badgeText = l10n.spacedRepetitionPill;
       badgeIcon = Icons.update;
     }
