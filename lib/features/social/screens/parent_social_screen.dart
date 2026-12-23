@@ -641,7 +641,10 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                                                         ).showSnackBar(
                                                                           SnackBar(
                                                                             content: Text(
-                                                                              'Could not update follow: $e',
+                                                                              socialFollowErrorMessage(
+                                                                                e,
+                                                                                authorName: post.authorDisplayName,
+                                                                              ),
                                                                             ),
                                                                           ),
                                                                         );

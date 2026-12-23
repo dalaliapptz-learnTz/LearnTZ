@@ -152,9 +152,13 @@ class _SavedPostsScreenState extends ConsumerState<SavedPostsScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _followOverrides[key] = post.viewerIsFollowingAuthor);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              socialFollowErrorMessage(e, authorName: post.authorDisplayName),
+            ),
+          ),
+        );
       }
     }
   }

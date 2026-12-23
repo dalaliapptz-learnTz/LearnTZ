@@ -1075,9 +1075,18 @@ class _TeacherPostCard extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Action failed: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              val == 'follow'
+                  ? socialFollowErrorMessage(
+                      e,
+                      authorName: post.authorDisplayName,
+                    )
+                  : 'Action failed: $e',
+            ),
+          ),
+        );
       }
     }
   }

@@ -46,6 +46,30 @@ void main() {
       expect(socialAccountTypeLabel('learner'), 'Learner');
     });
 
+    test('socialFollowErrorMessage explains private non-followable users', () {
+      expect(
+        socialFollowErrorMessage(
+          'PostgrestException(message: Target learner does not accept follower requests, code: 42501)',
+          authorName: 'Amina',
+        ),
+        'Amina is private and cannot be followed.',
+      );
+      expect(
+        socialFollowErrorMessage(
+          'Target teacher does not accept follower requests',
+        ),
+        'This user is private and cannot be followed.',
+      );
+      expect(
+        socialFollowErrorMessage('Cannot follow self'),
+        'You cannot follow yourself.',
+      );
+      expect(
+        socialFollowErrorMessage('Network timeout'),
+        'Could not update follow: Network timeout',
+      );
+    });
+
     test('socialAuthorProfileRoute resolves canonical routes by identity', () {
       expect(
         socialAuthorProfileRoute(_samplePost(schoolPageId: 'school-9')),

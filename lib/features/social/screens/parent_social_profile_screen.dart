@@ -5,6 +5,7 @@ import '../../../core/design_system/components/app_avatar.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../social_providers.dart';
 import '../widgets/social_author_avatar.dart';
+import '../widgets/social_post_widgets.dart';
 
 class ParentSocialProfileScreen extends ConsumerWidget {
   const ParentSocialProfileScreen({
@@ -97,7 +98,15 @@ class ParentSocialProfileScreen extends ConsumerWidget {
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('$e')),
+                                  SnackBar(
+                                    content: Text(
+                                      socialFollowErrorMessage(
+                                        e,
+                                        authorName:
+                                            data['display_name']?.toString(),
+                                      ),
+                                    ),
+                                  ),
                                 );
                               }
                             }

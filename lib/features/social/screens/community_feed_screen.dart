@@ -1011,9 +1011,13 @@ class _PostCard extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              socialFollowErrorMessage(e, authorName: post.authorDisplayName),
+            ),
+          ),
+        );
       }
     }
   }

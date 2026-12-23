@@ -144,6 +144,29 @@ String socialAccountTypeLabel(String kind) => switch (kind) {
   _ => 'Learner',
 };
 
+/// Formats follow/unfollow errors into a clear user-facing message.
+///
+/// Explicitly tells the viewer when the target account is private or does not
+/// accept followers instead of leaking raw database exception text.
+String socialFollowErrorMessage(Object error, {String? authorName}) {
+  final raw = error.toString();
+  final lower = raw.toLowerCase();
+  final subject = (authorName != null && authorName.trim().isNotEmpty)
+      ? authorName.trim()
+      : 'This user';
+
+  if (lower.contains('does not accept follower') ||
+      lower.contains('private') ||
+      lower.contains('not accepting follower') ||
+      lower.contains('cannot follow this user')) {
+    return '$subject is private and cannot be followed.';
+  }
+  if (lower.contains('cannot follow self')) {
+    return 'You cannot follow yourself.';
+  }
+  return 'Could not update follow: $raw';
+}
+
 /// Resolves the canonical public profile route for a post author.
 String? socialAuthorProfileRoute(SocialPost post) {
   if (post.schoolPageId != null && post.schoolPageId!.isNotEmpty) {
@@ -355,9 +378,13 @@ Future<bool> toggleLearnerAuthorFollow({
       );
     }
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not update follow: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            socialFollowErrorMessage(e, authorName: post.authorDisplayName),
+          ),
+        ),
+      );
     }
     return post.viewerIsFollowingAuthor;
   }
