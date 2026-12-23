@@ -725,7 +725,7 @@ void main() {
     );
 
     testWidgets(
-      'TC-2B-02: verified teacher can save/submit, sees Teacher Authoring badge, has no staff-only actions',
+      'TC-2B-02: verified teacher sees 3-step Simple Lesson Builder, Teacher Authoring badge, and no staff-only actions',
       (tester) async {
         final repo = _FakeAuthoringRepository(capabilities: teacherCaps);
         await pumpAuthoring(tester, repo);
@@ -733,17 +733,38 @@ void main() {
         expect(find.byKey(const Key('authoring-mode-badge')), findsOneWidget);
         expect(find.text('Teacher Authoring'), findsOneWidget);
         expect(find.text('Staff Authoring'), findsNothing);
-        expect(find.byKey(const Key('author-save-draft-btn')), findsOneWidget);
+        // 3-step Simple Lesson Builder header and 4 content types
+        expect(find.byKey(const Key('simple-builder-step-0')), findsOneWidget);
+        expect(find.byKey(const Key('simple-builder-step-1')), findsOneWidget);
+        expect(find.byKey(const Key('simple-builder-step-2')), findsOneWidget);
+        expect(find.byKey(const Key('simple-add-video-block')), findsOneWidget);
         expect(
-          find.byKey(const Key('author-submit-review-btn')),
+          find.byKey(const Key('simple-add-presentation-block')),
           findsOneWidget,
         );
-        await openReviewTab(tester);
-        expect(find.text('Save Draft'), findsWidgets);
-        expect(find.text('Submit for Academic Review'), findsOneWidget);
+        expect(find.byKey(const Key('simple-add-image-block')), findsOneWidget);
+        expect(find.byKey(const Key('simple-add-text-block')), findsOneWidget);
+        expect(find.textContaining('E. Assessment'), findsNothing);
+        expect(find.byKey(const Key('simple-save-draft-btn')), findsOneWidget);
+        // Open Step 3: Preview & Submit
+        await tester.tap(find.byKey(const Key('simple-builder-step-2')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('simple-builder-status-badge')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('simple-preview-save-draft-btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('simple-submit-review-btn')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('request-revision-btn')), findsNothing);
         expect(find.byKey(const Key('approve-lesson-btn')), findsNothing);
         expect(find.byKey(const Key('publish-lesson-btn')), findsNothing);
+        expect(find.byKey(const Key('simple-publish-btn')), findsNothing);
       },
     );
 
@@ -903,18 +924,18 @@ void main() {
         await openStudio(tester);
 
         await tester.ensureVisible(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
         );
         await tester.enterText(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
           'Counting Objects Lesson',
         );
         await tester.pumpAndSettle();
 
         await tester.ensureVisible(
-          find.byKey(const Key('author-save-draft-btn')),
+          find.byKey(const Key('simple-save-draft-btn')),
         );
-        await tester.tap(find.byKey(const Key('author-save-draft-btn')));
+        await tester.tap(find.byKey(const Key('simple-save-draft-btn')));
         await tester.pumpAndSettle();
 
         expect(repo.saveCalls, greaterThanOrEqualTo(1));
@@ -931,10 +952,10 @@ void main() {
         await openStudio(tester);
 
         await tester.ensureVisible(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
         );
         await tester.enterText(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
           'Counting Objects Lesson',
         );
         await tester.pumpAndSettle();
@@ -1173,18 +1194,18 @@ void main() {
         final before = state.draftExecutions[0];
 
         await tester.ensureVisible(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
         );
         await tester.enterText(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
           'Workspace Refresh Lesson',
         );
         await tester.pumpAndSettle();
 
         await tester.ensureVisible(
-          find.byKey(const Key('author-save-draft-btn')),
+          find.byKey(const Key('simple-save-draft-btn')),
         );
-        await tester.tap(find.byKey(const Key('author-save-draft-btn')));
+        await tester.tap(find.byKey(const Key('simple-save-draft-btn')));
         await tester.pumpAndSettle();
 
         expect(repo.saveCalls, greaterThanOrEqualTo(1));
@@ -1203,10 +1224,10 @@ void main() {
         final before = state.draftExecutions[0];
 
         await tester.ensureVisible(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
         );
         await tester.enterText(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
           'Submit Refresh Lesson',
         );
         await tester.pumpAndSettle();
@@ -1232,9 +1253,17 @@ void main() {
     );
 
     testWidgets(
-      'TC-3C.1-03: saving a persisted assessment question refreshes the workspace',
+      'TC-3C.1-03: saving a persisted assessment question in staff 7-tab studio refreshes the workspace',
       (tester) async {
-        final repo = _FakeAuthoringRepository(capabilities: teacherCaps)
+        const staffCaps = LessonAuthoringCapabilities(
+          authenticated: true,
+          canAuthor: true,
+          canReview: true,
+          canApprove: true,
+          canPublish: true,
+          roles: ['content_author'],
+        );
+        final repo = _FakeAuthoringRepository(capabilities: staffCaps)
           ..presetOutcomeText = 'Outcome 1';
         final state = await pumpStudio(tester, repo, withLessonId: true);
         final before = state.draftExecutions[0];
@@ -1272,9 +1301,17 @@ void main() {
     );
 
     testWidgets(
-      'TC-3C.1-04: deleting a persisted question refreshes the workspace',
+      'TC-3C.1-04: deleting a persisted question in staff 7-tab studio refreshes the workspace',
       (tester) async {
-        final repo = _FakeAuthoringRepository(capabilities: teacherCaps)
+        const staffCaps = LessonAuthoringCapabilities(
+          authenticated: true,
+          canAuthor: true,
+          canReview: true,
+          canApprove: true,
+          canPublish: true,
+          roles: ['content_author'],
+        );
+        final repo = _FakeAuthoringRepository(capabilities: staffCaps)
           ..presetOutcomeText = 'Outcome 1'
           ..presetQuestions = [
             {
@@ -1339,7 +1376,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final titleField = tester.widget<TextField>(
-          find.byKey(const Key('studio-lesson-title-input')),
+          find.byKey(const Key('simple-lesson-title-input')),
         );
         expect(titleField.controller?.text, 'Recovered Lesson Title');
       },

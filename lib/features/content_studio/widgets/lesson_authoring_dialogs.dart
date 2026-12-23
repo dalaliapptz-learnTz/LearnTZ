@@ -10,16 +10,24 @@ import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 import '../lesson_authoring_models.dart';
 import '../lesson_authoring_providers.dart';
+import 'simple_lesson_builder_widgets.dart';
 
-/// Dialog for adding or editing a structured content block (all 12 types).
+/// Dialog for adding or editing a structured content block.
+/// When [simplifiedMode] is true, presents a focused editor for the chosen
+/// [initialType] (Video, Presentation, Images, or Text) without exposing
+/// the full 12-type staff dropdown.
 class LessonContentBlockDialog extends StatefulWidget {
   const LessonContentBlockDialog({
     super.key,
     this.existing,
+    this.initialType,
+    this.simplifiedMode = false,
     this.onPickMedia,
   });
 
   final LessonContentBlock? existing;
+  final LessonContentBlockType? initialType;
+  final bool simplifiedMode;
   final Future<MediaAssetItem?> Function()? onPickMedia;
 
   @override
@@ -41,13 +49,15 @@ class _LessonContentBlockDialogState extends State<LessonContentBlockDialog> {
       _type == LessonContentBlockType.image ||
       _type == LessonContentBlockType.audio ||
       _type == LessonContentBlockType.video ||
+      _type == LessonContentBlockType.presentation ||
       _type == LessonContentBlockType.diagram;
 
   @override
   void initState() {
     super.initState();
     final b = widget.existing;
-    _type = b?.type ?? LessonContentBlockType.textExplanation;
+    _type =
+        b?.type ?? widget.initialType ?? LessonContentBlockType.textExplanation;
     _titleCtrl = TextEditingController(text: b?.title ?? '');
     _contentCtrl = TextEditingController(text: b?.content ?? '');
     _mediaUrlCtrl = TextEditingController(text: b?.mediaUrl ?? '');
@@ -87,7 +97,13 @@ class _LessonContentBlockDialogState extends State<LessonContentBlockDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
-        widget.existing == null ? 'Add Content Section' : 'Edit Content Section',
+        widget.simplifiedMode
+            ? (widget.existing == null
+                  ? 'Add ${_type.label}'
+                  : 'Edit ${_type.label}')
+            : (widget.existing == null
+                  ? 'Add Content Section'
+                  : 'Edit Content Section'),
         style: LearnTzTypography.h3.copyWith(fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
@@ -99,35 +115,43 @@ class _LessonContentBlockDialogState extends State<LessonContentBlockDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DropdownButtonFormField<LessonContentBlockType>(
-                  key: const Key('content-block-type-dropdown'),
-                  initialValue: _type,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Content Block Type *',
-                    border: OutlineInputBorder(),
-                    isDense: true,
+                if (!widget.simplifiedMode) ...[
+                  DropdownButtonFormField<LessonContentBlockType>(
+                    key: const Key('content-block-type-dropdown'),
+                    initialValue: _type,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Content Block Type *',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: LessonContentBlockType.values
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(t.label),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _type = v);
+                    },
                   ),
-                  items: LessonContentBlockType.values
-                      .map(
-                        (t) => DropdownMenuItem(
-                          value: t,
-                          child: Text(t.label),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _type = v);
-                  },
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                ],
                 TextFormField(
                   key: const Key('content-block-title-input'),
                   controller: _titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Section Title *',
-                    hintText: 'e.g. Introduction to Consonant Blends',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: widget.simplifiedMode
+                        ? 'Title *'
+                        : 'Section Title *',
+                    hintText: _type == LessonContentBlockType.presentation
+                        ? 'e.g. Fractions Slides (PPTX / PDF)'
+                        : _type == LessonContentBlockType.video
+                            ? 'e.g. Introduction Video'
+                            : 'e.g. Introduction to Consonant Blends',
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                   validator: (v) => v == null || v.trim().isEmpty
@@ -135,6 +159,35 @@ class _LessonContentBlockDialogState extends State<LessonContentBlockDialog> {
                       : null,
                 ),
                 const SizedBox(height: 12),
+                if (_type == LessonContentBlockType.textExplanation) ...[
+                  SimpleTextFormattingToolbar(
+                    onInsert: (snippet) {
+                      final text = _contentCtrl.text;
+                      final sel = _contentCtrl.selection;
+                      if (sel.start >= 0 && sel.end >= 0) {
+                        final updated = text.replaceRange(
+                          sel.start,
+                          sel.end,
+                          snippet,
+                        );
+                        _contentCtrl.value = TextEditingValue(
+                          text: updated,
+                          selection: TextSelection.collapsed(
+                            offset: sel.start + snippet.length,
+                          ),
+                        );
+                      } else {
+                        _contentCtrl.value = TextEditingValue(
+                          text: text + snippet,
+                          selection: TextSelection.collapsed(
+                            offset: text.length + snippet.length,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 TextFormField(
                   key: const Key('content-block-body-input'),
                   controller: _contentCtrl,
@@ -824,6 +877,8 @@ class _LessonMediaLibraryPickerDialogState
         'mp4',
         'webm',
         'pdf',
+        'ppt',
+        'pptx',
       ],
     );
     final file = await openFile(acceptedTypeGroups: [typeGroup]);

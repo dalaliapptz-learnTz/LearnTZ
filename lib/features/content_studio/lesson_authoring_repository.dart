@@ -61,6 +61,8 @@ class LessonAuthoringRepository {
     'mp4',
     'webm',
     'pdf',
+    'ppt',
+    'pptx',
   };
 
   /// Fetches authoring capabilities from the backend.
@@ -573,6 +575,9 @@ class LessonAuthoringRepository {
       'mp4' => 'video/mp4',
       'webm' => 'video/webm',
       'pdf' => 'application/pdf',
+      'ppt' => 'application/vnd.ms-powerpoint',
+      'pptx' =>
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       _ => 'application/octet-stream',
     };
   }

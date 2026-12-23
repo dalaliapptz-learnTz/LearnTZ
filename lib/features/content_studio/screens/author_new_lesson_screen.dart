@@ -12,6 +12,7 @@ import '../../teachers/teacher_providers.dart';
 import '../widgets/lesson_authoring_dialogs.dart';
 import '../widgets/lesson_preview_pane.dart';
 import '../widgets/searchable_curriculum_dropdown.dart';
+import '../widgets/simple_lesson_builder_widgets.dart';
 
 /// Production-ready Curriculum-Driven Lesson Authoring Workflow:
 /// Step 1: Inherited Curriculum Context + Four Cascading Dropdowns
@@ -847,6 +848,32 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     }
   }
 
+  Future<void> _addOrEditSimpleBlock({
+    LessonContentBlockType? initialType,
+    int? editIndex,
+  }) async {
+    final existing = editIndex != null ? _contentBlocks[editIndex] : null;
+    final result = await showDialog<LessonContentBlock>(
+      context: context,
+      builder: (_) => LessonContentBlockDialog(
+        existing: existing,
+        initialType: initialType,
+        simplifiedMode: true,
+        onPickMedia: _openMediaLibraryPicker,
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        if (editIndex != null) {
+          _contentBlocks[editIndex] = result;
+        } else {
+          _contentBlocks.add(result);
+        }
+      });
+      await _autoBackupLocalDraft();
+    }
+  }
+
   Future<void> _addOrEditActivity([int? editIndex]) async {
     final existing = editIndex != null ? _teachingActivities[editIndex] : null;
     final result = await showDialog<LessonTeachingActivity>(
@@ -1075,6 +1102,16 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
               children: [
                 // Inherited Curriculum Breadcrumb Strip
                 _buildBreadcrumbStrip(),
+                if (capabilities.isTeacherAuthor)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                    child: SimpleLessonStepHeader(
+                      currentStep: _phase.clamp(0, 2),
+                      canOpenStep2: _selectedSpecificCompetenceId != null,
+                      canOpenStep3: _selectedSpecificCompetenceId != null,
+                      onStepSelected: (step) => setState(() => _phase = step),
+                    ),
+                  ),
                 if (_phase == 1 && isNarrow)
                   Container(
                     width: double.infinity,
@@ -1134,7 +1171,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                 Expanded(
                   child: _phase == 0
                       ? _buildCurriculumSelectionStep()
-                      : _buildLessonStudioWorkspace(capabilities),
+                      : capabilities.isTeacherAuthor
+                          ? (_phase == 2
+                                ? _buildSimplePreviewSubmitStep(capabilities)
+                                : _buildSimpleCreateLessonStep())
+                          : _buildLessonStudioWorkspace(capabilities),
                 ),
               ],
             ),
@@ -1847,6 +1888,320 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
           ),
         ),
       ],
+    );
+  }
+
+  /// Simple Lesson Builder — Step 2 (Create Lesson) for teachers.
+  /// Exposes only four primary content types: Video, Presentation (PPT/PPTX/PDF),
+  /// Images, and Text, while preserving any legacy blocks on existing lessons.
+  Widget _buildSimpleCreateLessonStep() {
+    return _studioScrollContainer(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: LearnTzColors.surface,
+              borderRadius: BorderRadius.circular(LearnTzRadii.md),
+              border: Border.all(color: LearnTzColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Lesson Details',
+                  style: LearnTzTypography.h3.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: LearnTzColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('simple-lesson-title-input'),
+                  controller: _titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Lesson Title *',
+                    hintText: 'e.g. Introduction to Fractions',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('simple-lesson-description-input'),
+                  controller: _shortDescCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Short Description (optional)',
+                    hintText: 'What will learners understand after this lesson?',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule_outlined,
+                      size: 18,
+                      color: LearnTzColors.textSecondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Estimated duration: $_estimatedMinutes min',
+                      style: LearnTzTypography.bodySmall.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: _estimatedMinutes.clamp(5, 120).toDouble(),
+                        min: 5,
+                        max: 120,
+                        divisions: 23,
+                        activeColor: LearnTzColors.deepBlue,
+                        label: '$_estimatedMinutes min',
+                        onChanged: (v) =>
+                            setState(() => _estimatedMinutes = v.round()),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Add Lesson Content',
+            style: LearnTzTypography.h3.copyWith(
+              fontWeight: FontWeight.w700,
+              color: LearnTzColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Choose from Video, Presentation (PPT, PPTX, PDF), Images, or Text. You can combine and reorder blocks.',
+            style: LearnTzTypography.bodySmall.copyWith(
+              color: LearnTzColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SimpleBlockAddBar(
+            isBusy: _isSaving,
+            onAddBlock: (type) => _addOrEditSimpleBlock(initialType: type),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Text(
+                'Lesson Content (${_contentBlocks.length})',
+                style: LearnTzTypography.bodyLarge.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_contentBlocks.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: LearnTzColors.surface,
+                borderRadius: BorderRadius.circular(LearnTzRadii.md),
+                border: Border.all(color: LearnTzColors.border),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.upload_file_outlined,
+                    size: 36,
+                    color: LearnTzColors.deepBlue,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No lesson content yet',
+                    style: LearnTzTypography.bodyRegular.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tap Video, Presentation, Images, or Text above to add your first teaching material.',
+                    textAlign: TextAlign.center,
+                    style: LearnTzTypography.bodySmall.copyWith(
+                      color: LearnTzColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (var i = 0; i < _contentBlocks.length; i++)
+              SimpleLessonContentBlockCard(
+                key: ValueKey(_contentBlocks[i].id),
+                block: _contentBlocks[i],
+                index: i,
+                totalCount: _contentBlocks.length,
+                onMoveUp: () async {
+                  setState(() {
+                    final item = _contentBlocks.removeAt(i);
+                    _contentBlocks.insert(i - 1, item);
+                  });
+                  await _autoBackupLocalDraft();
+                },
+                onMoveDown: () async {
+                  setState(() {
+                    final item = _contentBlocks.removeAt(i);
+                    _contentBlocks.insert(i + 1, item);
+                  });
+                  await _autoBackupLocalDraft();
+                },
+                onEdit: () => _addOrEditSimpleBlock(editIndex: i),
+                onDelete: () async {
+                  setState(() => _contentBlocks.removeAt(i));
+                  await _autoBackupLocalDraft();
+                },
+              ),
+          const SizedBox(height: 20),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              AppButton(
+                label: 'Back to Curriculum',
+                variant: AppButtonVariant.outlined,
+                icon: Icons.arrow_back_rounded,
+                onPressed: () => setState(() => _phase = 0),
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  AppButton(
+                    key: const Key('simple-save-draft-btn'),
+                    label: 'Save Draft',
+                    variant: AppButtonVariant.outlined,
+                    icon: Icons.save_outlined,
+                    isLoading: _isSaving,
+                    onPressed: _isSaving ? null : _saveDraft,
+                  ),
+                  AppButton(
+                    key: const Key('simple-continue-preview-btn'),
+                    label: 'Preview & Submit',
+                    variant: AppButtonVariant.primary,
+                    icon: Icons.arrow_forward_rounded,
+                    onPressed: () => setState(() => _phase = 2),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Simple Lesson Builder — Step 3 (Preview & Submit) for teachers.
+  Widget _buildSimplePreviewSubmitStep(
+    LessonAuthoringCapabilities capabilities,
+  ) {
+    final hasCurriculum = _selectedSpecificCompetenceId != null;
+    final hasTitle = _titleCtrl.text.trim().isNotEmpty;
+    final hasContent = _contentBlocks.isNotEmpty;
+    final canSubmit = hasCurriculum && hasTitle && hasContent && !_isSaving;
+
+    return _studioScrollContainer(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SimpleLessonValidationSummary(
+            hasCurriculum: hasCurriculum,
+            hasTitle: hasTitle,
+            hasContent: hasContent,
+            workflowStatus: _workflowStatus,
+            isPublished: _isPublished,
+          ),
+          const SizedBox(height: 16),
+          LessonPreviewPane(
+            title: _titleCtrl.text,
+            shortDescription: _shortDescCtrl.text,
+            breadcrumb: _breadcrumbText,
+            estimatedMinutes: _estimatedMinutes,
+            languageCode: _languageCode,
+            difficultyLevel: _difficultyLevel,
+            lessonType: _lessonType,
+            learningObjectives: _learningObjectives,
+            learningOutcomes: _learningOutcomes,
+            contentBlocks: _contentBlocks,
+            activities: _teachingActivities,
+            questions: _questions,
+            mainCompetenceLabel: _selectedMainCompObj?.title,
+            specificCompetenceLabel: _selectedSpecCompObj?.title,
+          ),
+          const SizedBox(height: 20),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              AppButton(
+                label: 'Back to Editor',
+                variant: AppButtonVariant.outlined,
+                icon: Icons.arrow_back_rounded,
+                onPressed: () => setState(() => _phase = 1),
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  if (capabilities.canAuthorContent &&
+                      (_workflowStatus == 'draft' ||
+                          _workflowStatus == 'revision_requested'))
+                    AppButton(
+                      key: const Key('simple-preview-save-draft-btn'),
+                      label: 'Save Draft',
+                      variant: AppButtonVariant.outlined,
+                      icon: Icons.save_outlined,
+                      isLoading: _isSaving,
+                      onPressed: _isSaving ? null : _saveDraft,
+                    ),
+                  if (capabilities.canAuthorContent &&
+                      (_workflowStatus == 'draft' ||
+                          _workflowStatus == 'revision_requested'))
+                    AppButton(
+                      key: const Key('simple-submit-review-btn'),
+                      label: 'Submit for Review',
+                      variant: AppButtonVariant.primary,
+                      icon: Icons.send_outlined,
+                      isLoading: _isSaving,
+                      onPressed: canSubmit
+                          ? () => _transitionWorkflow('submit_for_review')
+                          : null,
+                    ),
+                  if (capabilities.canPublish &&
+                      _workflowStatus == 'approved' &&
+                      !_isPublished)
+                    AppButton(
+                      key: const Key('simple-publish-btn'),
+                      label: 'Publish Lesson',
+                      variant: AppButtonVariant.primary,
+                      icon: Icons.publish_outlined,
+                      isLoading: _isSaving,
+                      onPressed: _isSaving
+                          ? null
+                          : () => _transitionWorkflow('publish'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

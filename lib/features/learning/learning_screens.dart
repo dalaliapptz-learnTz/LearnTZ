@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' show ClientException;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/state/app_providers.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
@@ -2035,6 +2037,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                   ],
                   _InteractiveLessonBlocksView(
                     blocks: lesson.effectiveContentBlocks,
+                    lessonId: lesson.id,
+                    learnerId: activeLearner.id,
                   ),
                   const SizedBox(height: 16),
                   AppCard(
@@ -2825,9 +2829,15 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
 }
 
 class _InteractiveLessonBlocksView extends StatelessWidget {
-  const _InteractiveLessonBlocksView({required this.blocks});
+  const _InteractiveLessonBlocksView({
+    required this.blocks,
+    this.lessonId,
+    this.learnerId,
+  });
 
   final List<LessonContentBlock> blocks;
+  final String? lessonId;
+  final String? learnerId;
 
   @override
   Widget build(BuildContext context) {
@@ -2852,6 +2862,12 @@ class _InteractiveLessonBlocksView extends StatelessWidget {
         return _ExampleBlockWidget(block: block);
       case 'diagram':
         return _DiagramBlockWidget(block: block);
+      case 'presentation':
+        return _PresentationBlockWidget(
+          block: block,
+          lessonId: lessonId,
+          learnerId: learnerId,
+        );
       case 'checkpoint':
         return _InlineCheckpointWidget(block: block);
       case 'markdown':
@@ -2881,6 +2897,272 @@ class _InteractiveLessonBlocksView extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+class _PresentationBlockWidget extends ConsumerStatefulWidget {
+  const _PresentationBlockWidget({
+    required this.block,
+    this.lessonId,
+    this.learnerId,
+  });
+
+  final LessonContentBlock block;
+  final String? lessonId;
+  final String? learnerId;
+
+  /// Delegates to [classifyPresentationMediaRef] for unit-testable HTTPS checks.
+  static Uri? classifyPresentationRef(String raw) =>
+      classifyPresentationMediaRef(raw);
+
+  @override
+  ConsumerState<_PresentationBlockWidget> createState() =>
+      _PresentationBlockWidgetState();
+}
+
+class _PresentationBlockWidgetState
+    extends ConsumerState<_PresentationBlockWidget> {
+  bool _opening = false;
+  String? _error;
+
+  String get _rawRef => (widget.block.mediaUrl ?? '').trim();
+
+  String get _formatLabel {
+    final lower = _rawRef.toLowerCase();
+    if (lower.endsWith('.pptx')) return 'PPTX';
+    if (lower.endsWith('.ppt')) return 'PPT';
+    if (lower.endsWith('.pdf')) return 'PDF';
+    return 'SLIDES';
+  }
+
+  bool get _isPowerPoint => _formatLabel == 'PPT' || _formatLabel == 'PPTX';
+
+  String _storageObjectPath(String ref) {
+    if (ref.startsWith('lesson-media/')) {
+      return ref.substring('lesson-media/'.length);
+    }
+    return ref;
+  }
+
+  Future<void> _openPresentation() async {
+    final raw = _rawRef;
+    if (raw.isEmpty || _opening) return;
+    setState(() {
+      _opening = true;
+      _error = null;
+    });
+    try {
+      final Uri? externalUri =
+          _PresentationBlockWidget.classifyPresentationRef(raw);
+      final Uri targetUri;
+      if (externalUri == null) {
+        final objectPath = _storageObjectPath(raw);
+        final lessonId = widget.lessonId;
+        final learnerId = widget.learnerId;
+        if (lessonId == null ||
+            lessonId.isEmpty ||
+            learnerId == null ||
+            learnerId.isEmpty) {
+          throw StateError('Active learner context required to open this file.');
+        }
+        final client = ref.read(supabaseClientProvider);
+        if (client == null) {
+          throw StateError('Signed-in session required to open this file.');
+        }
+        final session = ref.read(activeLearnerSessionProvider).value;
+        final sessionToken =
+            (session != null && session.learner.id == learnerId)
+                ? session.sessionToken
+                : null;
+        // Exact-learner server-side authorization + 300s signed URL minting.
+        final response = await client.functions.invoke(
+          'issue-learner-lesson-media-url',
+          body: {
+            'lesson_id': lessonId,
+            'learner_id': learnerId,
+            'storage_path': objectPath,
+            if (sessionToken != null && sessionToken.isNotEmpty)
+              'session_token': sessionToken,
+          },
+        );
+        final data = response.data;
+        final signedUrl = data is Map ? data['signed_url']?.toString() : null;
+        if (signedUrl == null || signedUrl.isEmpty) {
+          throw StateError('You are not authorized to open this presentation.');
+        }
+        final parsed = Uri.tryParse(signedUrl);
+        if (parsed == null || parsed.scheme.toLowerCase() != 'https') {
+          throw StateError('Could not obtain a secure presentation link.');
+        }
+        targetUri = parsed;
+      } else {
+        targetUri = externalUri;
+      }
+      if (!await launchUrl(targetUri, mode: LaunchMode.externalApplication)) {
+        throw StateError('Could not open presentation file.');
+      }
+    } on FormatException catch (e) {
+      if (mounted) {
+        setState(() => _error = e.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Could not open this presentation. Your access link may have expired — tap Retry.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _opening = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.block.title?.trim().isNotEmpty == true
+        ? widget.block.title!.trim()
+        : 'Presentation Slides';
+    final description = (widget.block.content?.trim().isNotEmpty == true
+            ? widget.block.content!.trim()
+            : widget.block.body?.trim()) ??
+        '';
+    final caption = widget.block.caption?.trim() ?? '';
+    final hasFile = _rawRef.isNotEmpty;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: LearnTzColors.deepBlue.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.slideshow_outlined,
+                  color: LearnTzColors.deepBlue,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Container(
+                          key: const Key('presentation-format-badge'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: LearnTzColors.deepBlue.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            _formatLabel,
+                            style: LearnTzTypography.caption.copyWith(
+                              color: LearnTzColors.deepBlue,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (caption.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        caption,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: LearnTzColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if (description.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        description,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                    if (_isPowerPoint) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Opens in an external viewer or downloads. Slide-by-slide preview is not supported in-app.',
+                        style: LearnTzTypography.caption.copyWith(
+                          color: LearnTzColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!hasFile)
+            Text(
+              'Presentation file unavailable.',
+              style: LearnTzTypography.caption.copyWith(
+                color: LearnTzColors.textSecondary,
+                fontStyle: FontStyle.italic,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton.icon(
+                  key: const Key('open-presentation-btn'),
+                  onPressed: _opening ? null : _openPresentation,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: LearnTzColors.deepBlue,
+                  ),
+                  icon: _opening
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: Text(_error != null ? 'Retry' : 'Open / Download'),
+                ),
+              ],
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: LearnTzTypography.caption.copyWith(
+                color: LearnTzColors.errorText,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

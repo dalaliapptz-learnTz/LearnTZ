@@ -79,6 +79,8 @@ class LessonContentBlock {
     this.steps = const [],
     this.takeaway,
     this.imageUrl,
+    this.mediaUrl,
+    this.mediaAssetId,
     this.caption,
     this.altText,
     this.question,
@@ -100,6 +102,8 @@ class LessonContentBlock {
   final List<String> steps;
   final String? takeaway;
   final String? imageUrl;
+  final String? mediaUrl;
+  final String? mediaAssetId;
   final String? caption;
   final String? altText;
   final String? question;
@@ -124,6 +128,8 @@ class LessonContentBlock {
       steps: rawSteps.map((s) => s.toString()).toList(growable: false),
       takeaway: json['takeaway'] as String?,
       imageUrl: json['image_url'] as String?,
+      mediaUrl: json['media_url'] as String?,
+      mediaAssetId: json['media_asset_id'] as String?,
       caption: json['caption'] as String?,
       altText: json['alt_text'] as String?,
       question: json['question'] as String?,
@@ -132,6 +138,36 @@ class LessonContentBlock {
       explanation: json['explanation'] as String?,
     );
   }
+}
+
+/// Distinguishes internal `lesson-media` Storage object paths from external
+/// presentation URLs.
+///
+/// - Returns `null` for internal Storage paths (`lesson-media/<path>` or any
+///   relative path with no URI scheme).
+/// - Returns a validated `Uri` only for external `https://` URLs with a
+///   non-empty host.
+/// - Throws [FormatException] for `http://`, unsupported schemes, or malformed
+///   external URLs.
+Uri? classifyPresentationMediaRef(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) {
+    throw const FormatException('Presentation file reference is empty.');
+  }
+  if (trimmed.startsWith('lesson-media/')) {
+    return null;
+  }
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null) {
+    throw const FormatException('Invalid presentation link.');
+  }
+  if (!uri.hasScheme) {
+    return null;
+  }
+  if (uri.scheme.toLowerCase() != 'https' || uri.host.trim().isEmpty) {
+    throw const FormatException('External presentation links must use HTTPS.');
+  }
+  return uri;
 }
 
 class LearningLesson {

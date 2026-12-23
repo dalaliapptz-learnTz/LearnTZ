@@ -539,6 +539,7 @@ enum LessonContentBlockType {
   image('image', 'Image'),
   audio('audio', 'Audio'),
   video('video', 'Video'),
+  presentation('presentation', 'Presentation'),
   diagram('diagram', 'Diagram / Illustration'),
   example('example', 'Example'),
   workedExample('worked_example', 'Worked Example'),
