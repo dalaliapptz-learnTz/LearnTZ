@@ -302,9 +302,10 @@ class AccountScreen extends ConsumerWidget {
                         ),
                       ],
 
-                      // 3c. Public School Pages discovery only (no Teacher
-                      // conversion or School administration for Parent accounts).
-                      if (!isSchoolAccount) ...[
+                      // 3c. School Page management workspace (Teachers only —
+                      // public School Pages discovery now lives in the
+                      // Community Feed alongside Trending and Shorts).
+                      if (!isSchoolAccount && isProvisionedTeacher) ...[
                         const SizedBox(height: 18),
                         _buildSchoolWorkspaceSection(
                           context,

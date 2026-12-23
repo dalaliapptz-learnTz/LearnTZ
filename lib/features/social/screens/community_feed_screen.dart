@@ -452,13 +452,49 @@ class _DiscoveryTabs extends StatelessWidget {
           index: 0,
           key: const Key('discovery-tab-trending'),
           icon: Icons.trending_up,
-          label: 'Trending posts',
+          label: 'Trending',
         ),
         segment(
           index: 1,
           key: const Key('discovery-tab-shorts'),
           icon: Icons.play_circle_outline,
           label: 'Shorts',
+        ),
+        Expanded(
+          child: InkWell(
+            key: const Key('discovery-tab-pages'),
+            onTap: () => context.push(AppRoutes.schoolPageDirectory),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Colors.transparent, width: 3),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.layers_outlined,
+                    size: 20,
+                    color: Colors.grey.shade600,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Pages',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );

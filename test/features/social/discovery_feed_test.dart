@@ -203,8 +203,10 @@ void main() {
 
       expect(find.byKey(const Key('discovery-tab-trending')), findsOneWidget);
       expect(find.byKey(const Key('discovery-tab-shorts')), findsOneWidget);
-      expect(find.text('Trending posts'), findsOneWidget);
+      expect(find.byKey(const Key('discovery-tab-pages')), findsOneWidget);
+      expect(find.text('Trending'), findsOneWidget);
       expect(find.text('Shorts'), findsOneWidget);
+      expect(find.text('Pages'), findsOneWidget);
 
       // Every removed filter surface is gone.
       for (final label in [
