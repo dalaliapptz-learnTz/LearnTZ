@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/state/app_providers.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
@@ -1961,7 +1962,7 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
           }
         }
       } else if (mounted) {
-        setState(() => _statusMessage = error.toString());
+        setState(() => _statusMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -2177,7 +2178,7 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _errorMessage = error.toString());
+        setState(() => _errorMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -2238,7 +2239,7 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _errorMessage = error.toString());
+        setState(() => _errorMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -3764,7 +3765,7 @@ class _RecommendationCardState extends ConsumerState<_RecommendationCard> {
       if (mounted) {
         setState(() {
           _isDismissing = false;
-          _errorMessage = error.toString();
+          _errorMessage = formatUserFriendlyError(error);
         });
       }
     }

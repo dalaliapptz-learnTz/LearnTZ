@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
@@ -51,7 +52,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _statusMessage = error.toString());
+        setState(() => _statusMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) {
@@ -72,7 +73,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       ref.invalidate(parentSubscriptionsProvider);
     } catch (error) {
       if (mounted) {
-        setState(() => _statusMessage = error.toString());
+        setState(() => _statusMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) {

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 
@@ -415,7 +416,6 @@ class _AddMediaAssetDialogState extends ConsumerState<_AddMediaAssetDialog> {
         altText: _altTextController.text.trim().isEmpty
             ? null
             : _altTextController.text.trim(),
-        fileSizeBytes: 102400, // placeholder size
       );
 
       widget.onSaved();
@@ -423,7 +423,7 @@ class _AddMediaAssetDialogState extends ConsumerState<_AddMediaAssetDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage = formatUserFriendlyError(e);
           _isSaving = false;
         });
       }

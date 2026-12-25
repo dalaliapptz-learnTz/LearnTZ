@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../comments/comment_models.dart';
 import '../../comments/widgets/comments_section.dart';
 import '../../../core/widgets/media/learntz_media.dart';
@@ -76,7 +77,7 @@ class _SchoolPageDirectoryScreenState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = formatUserFriendlyError(error);
         _loading = false;
       });
     }
@@ -468,7 +469,11 @@ class _SchoolPublicPageScreenState
                             } catch (error) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(error.toString())),
+                                  SnackBar(
+                                    content: Text(
+                                      formatUserFriendlyError(error),
+                                    ),
+                                  ),
                                 );
                               }
                             }

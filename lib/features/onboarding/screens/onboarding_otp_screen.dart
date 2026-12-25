@@ -402,14 +402,19 @@ class _OnboardingOtpScreenState extends ConsumerState<OnboardingOtpScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'STEP $currentStep OF $totalSteps: PHONE VERIFICATION',
-              style: LearnTzTypography.caption.copyWith(
-                color: LearnTzColors.primary,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.1,
+            Flexible(
+              child: Text(
+                'STEP $currentStep OF $totalSteps: PHONE VERIFICATION',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: LearnTzTypography.caption.copyWith(
+                  color: LearnTzColors.primary,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${((currentStep / totalSteps) * 100).toInt()}% Complete',
               style: LearnTzTypography.caption.copyWith(

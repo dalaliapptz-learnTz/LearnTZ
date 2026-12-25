@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/geography/models/geography_selection.dart';
 import '../../core/geography/providers/geography_providers.dart';
 import '../../core/geography/widgets/geography_selector.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../social/social_providers.dart';
 import '../social/social_repository.dart';
@@ -628,7 +629,7 @@ class _SchoolApplicationFormScreenState
   void _showError(Object error) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(error.toString())));
+    ).showSnackBar(SnackBar(content: Text(formatUserFriendlyError(error))));
   }
 
   Widget _sectionHeader(String title) => Padding(

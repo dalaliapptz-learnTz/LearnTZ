@@ -7,16 +7,16 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   group('Cool Blue Design 2.0 Color Tokens & Aliases', () {
     test('match exact approved hex values and preserve aliases', () {
-      expect(AppColors.primary, const Color(0xFF1877F2));
+      expect(AppColors.primary, const Color(0xFF0F4C81));
       expect(LearnTzColors.primary, AppColors.primary);
       expect(AppColors.deepBlue, const Color(0xFF0F4C81));
-      expect(AppColors.accent, const Color(0xFF42A5F5));
-      expect(AppColors.background, const Color(0xFFF0F2F5));
+      expect(AppColors.accent, const Color(0xFFF59E0B));
+      expect(AppColors.background, const Color(0xFFF8FAFC));
       expect(AppColors.surface, const Color(0xFFFFFFFF));
-      expect(AppColors.success, const Color(0xFF28A745));
-      expect(AppColors.warning, const Color(0xFFF59E0B));
-      expect(AppColors.error, const Color(0xFFEF4444));
-      expect(AppColors.textPrimary, const Color(0xFF1C1E21));
+      expect(AppColors.success, const Color(0xFF15803D));
+      expect(AppColors.warning, const Color(0xFFD97706));
+      expect(AppColors.error, const Color(0xFFDC2626));
+      expect(AppColors.textPrimary, const Color(0xFF0F172A));
       expect(AppColors.textSecondary, const Color(0xFF64748B));
     });
   });
@@ -52,10 +52,10 @@ void main() {
         isDefault: true,
       );
       final theme = AppTheme.lightTheme(tz);
-      expect(theme.colorScheme.primary, const Color(0xFF1877F2));
-      expect(theme.scaffoldBackgroundColor, const Color(0xFFF0F2F5));
+      expect(theme.colorScheme.primary, const Color(0xFF0F4C81));
+      expect(theme.scaffoldBackgroundColor, const Color(0xFFF8FAFC));
       expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
-      expect(theme.colorScheme.onSurface, const Color(0xFF1C1E21));
+      expect(theme.colorScheme.onSurface, const Color(0xFF0F172A));
     });
   });
 }

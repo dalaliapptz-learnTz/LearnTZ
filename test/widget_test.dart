@@ -175,7 +175,7 @@ void main() {
     expect(find.byKey(const Key('hero-official-brand-logo')), findsOneWidget);
     expect(find.text('Learning, rooted in Kenya'), findsNothing);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.theme!.colorScheme.primary, const Color(0xFF6A1B9A));
+    expect(app.theme!.colorScheme.primary, const Color(0xFF0F4C81));
 
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();

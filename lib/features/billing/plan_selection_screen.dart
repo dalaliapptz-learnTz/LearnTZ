@@ -227,14 +227,7 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
                   : LearnTzColors.primary200,
               width: isSelected ? 2.2 : 1.2,
             ),
-            gradient: highlight
-                ? const LinearGradient(
-                    colors: [Color(0xFF0F4C81), Color(0xFF0D9488)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            color: highlight ? null : Colors.white,
+            color: highlight ? LearnTzColors.primary : LearnTzColors.surface,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,7 +310,7 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
                     backgroundColor:
                         highlight ? Colors.white : LearnTzColors.primary,
                     foregroundColor: highlight
-                        ? const Color(0xFF0F4C81)
+                        ? LearnTzColors.primary
                         : Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(

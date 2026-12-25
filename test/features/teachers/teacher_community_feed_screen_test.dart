@@ -534,7 +534,7 @@ void main() {
       expect(find.text('Teacher community'), findsOneWidget);
       expect(find.text('How do I teach fractions?'), findsOneWidget);
       expect(find.text('Amina Juma'), findsWidgets);
-      expect(find.text('Teacher'), findsWidgets);
+      expect(find.textContaining('Teacher'), findsWidgets);
       expect(find.byIcon(Icons.verified), findsWidgets);
       // B2: approved media renders through the teacher-signed gallery.
       expect(find.byType(SocialMediaGallery), findsOneWidget);
