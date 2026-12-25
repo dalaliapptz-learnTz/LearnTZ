@@ -562,6 +562,40 @@ void main() {
     expect(find.text('Total Schools'), findsOneWidget);
   });
 
+  testWidgets(
+    'SchoolVerificationAdminScreen caches application documents future across rebuilds',
+    (tester) async {
+      final repository = _CountingAdminSchoolRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SchoolVerificationAdminScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Verification Queue'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('View details'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kilimanjaro Academy'), findsWidgets);
+      expect(repository.documentCalls, 1);
+
+      // Force a parent rebuild (e.g. MediaQuery/frame) while dialog is open.
+      tester.view.physicalSize = const Size(1280, 900);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpAndSettle();
+
+      expect(repository.documentCalls, 1);
+    },
+  );
+
   testWidgets('SchoolPageManageScreen renders 6 owner management tabs', (
     tester,
   ) async {
@@ -585,6 +619,32 @@ void main() {
     expect(find.text('Analytics'), findsOneWidget);
     expect(find.text('Create School Post'), findsOneWidget);
   });
+
+  testWidgets(
+    'SchoolPageManageScreen formats action errors without exposing raw exceptions',
+    (tester) async {
+      final repository = _FailingDraftSchoolRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [socialRepositoryProvider.overrideWithValue(repository)],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SchoolPageManageScreen(schoolPageId: 'page-1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.textContaining('PostgrestException'), findsNothing);
+      expect(find.textContaining('42501'), findsNothing);
+      expect(find.textContaining('row-level security'), findsNothing);
+    },
+  );
 
   test('SocialPost parses school_page_id and FeedVideoPlaybackCoordinator allows only one active video', () {
     final post = SocialPost.fromJson({
@@ -611,4 +671,58 @@ void main() {
     FeedVideoPlaybackCoordinator.release('post-2');
     expect(FeedVideoPlaybackCoordinator.activePostId.value, isNull);
   });
+}
+
+class _FailingDraftSchoolRepository extends _SchoolRepository {
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolPagePosts(
+    String schoolPageId, {
+    int limit = 20,
+    int offset = 0,
+  }) async => [
+    {
+      'id': 'draft-1',
+      'title': 'Draft Notice',
+      'content': 'Pending publish',
+      'author_name': 'Headteacher',
+      'status': 'draft',
+    },
+  ];
+
+  @override
+  Future<Map<String, dynamic>> publishSchoolPageDraft(String postId) async {
+    throw Exception(
+      'PostgrestException(message: row-level security violation, code: 42501)',
+    );
+  }
+}
+
+class _CountingAdminSchoolRepository extends _SchoolRepository {
+  int documentCalls = 0;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolVerificationQueue({
+    String? status,
+    String? search,
+    String? countryCode,
+  }) async => [
+    {
+      'id': 'app-1',
+      'official_school_name': 'Kilimanjaro Academy',
+      'display_name': 'Kilimanjaro Academy',
+      'country_code': 'TZ',
+      'status': 'submitted',
+      'applicant_user_id': 'user-1',
+      'public_details': {'region': 'Kilimanjaro'},
+      'applicant_details': {'full_name': 'Jane Doe', 'designation': 'Principal'},
+    },
+  ];
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolApplicationDocuments(
+    String applicationId,
+  ) async {
+    documentCalls += 1;
+    return const [];
+  }
 }

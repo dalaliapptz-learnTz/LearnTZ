@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/routing/app_router.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../core/widgets/post_timestamp.dart';
 import '../social/social_models.dart';
 import '../social/social_providers.dart';
@@ -196,7 +197,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       });
       _snack('${mediaKind == 'video' ? 'Video' : 'Image'} attached.');
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -223,7 +224,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack(status == 'draft' ? 'Draft saved!' : 'Post published!');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -264,7 +265,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('Post updated.');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -277,7 +278,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('Post removed.');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -329,7 +330,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('${mediaKind.toUpperCase()} uploaded!');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -353,7 +354,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('School profile updated.');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -366,7 +367,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('Publication status updated to $nextStatus.');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -385,7 +386,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('Verification submitted (${res['application_reference']}).');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -409,7 +410,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('Staff role $_staffRole assigned.');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -427,7 +428,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       _snack('Staff access revoked.');
       await _loadAll();
     } catch (e) {
-      _snack('$e');
+      _snack(formatUserFriendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -621,7 +622,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                                     _snack('Draft published!');
                                     await _loadAll();
                                   } catch (e) {
-                                    _snack('$e');
+                                    _snack(formatUserFriendlyError(e));
                                   } finally {
                                     if (mounted) setState(() => _busy = false);
                                   }
@@ -734,7 +735,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                               _snack('Media deleted.');
                               await _loadAll();
                             } catch (e) {
-                              _snack('$e');
+                              _snack(formatUserFriendlyError(e));
                             } finally {
                               if (mounted) setState(() => _busy = false);
                             }
@@ -877,7 +878,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                           );
                           await _loadAll();
                         } catch (e) {
-                          _snack('$e');
+                          _snack(formatUserFriendlyError(e));
                         } finally {
                           if (mounted) setState(() => _busy = false);
                         }

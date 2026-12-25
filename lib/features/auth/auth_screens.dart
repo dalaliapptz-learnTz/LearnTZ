@@ -7,6 +7,7 @@ import '../../core/auth/auth_providers.dart';
 import '../../core/config/country_configuration.dart';
 import '../../core/config/country_providers.dart';
 import '../../core/design_system/components/app_brand_logo.dart';
+import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/state/app_providers.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -63,26 +64,26 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, size: 20, color: const Color(0xFF64748B)),
+      prefixIcon: Icon(icon, size: 20, color: LearnTzColors.textSecondary),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: LearnTzColors.background,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: const BorderSide(color: LearnTzColors.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: const BorderSide(color: LearnTzColors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF0F4C81), width: 1.6),
+        borderSide: const BorderSide(color: LearnTzColors.primary, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFDC2626)),
+        borderSide: const BorderSide(color: LearnTzColors.error),
       ),
     );
   }
@@ -130,7 +131,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
                       size: 20,
-                      color: const Color(0xFF64748B),
+                      color: LearnTzColors.textSecondary,
                     ),
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
@@ -147,7 +148,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 child: TextButton(
                   onPressed: () => context.go(AppRoutes.forgotPassword),
                   style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF0F4C81),
+                    foregroundColor: LearnTzColors.primary,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 4,
                       vertical: 8,
@@ -170,7 +171,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           child: FilledButton(
             onPressed: _isSubmitting ? null : _submit,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF0F4C81),
+              backgroundColor: LearnTzColors.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -195,7 +196,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         const SizedBox(height: 20),
         Row(
           children: [
-            const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+            const Expanded(child: Divider(color: LearnTzColors.border)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(
@@ -204,16 +205,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
-                  color: const Color(0xFF94A3B8),
+                  color: LearnTzColors.neutral400,
                 ),
               ),
             ),
-            const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+            const Expanded(child: Divider(color: LearnTzColors.border)),
           ],
         ),
         const SizedBox(height: 18),
         Material(
-          color: const Color(0xFFF0F9FF),
+          color: LearnTzColors.infoBg,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             key: const Key('student-learner-sign-in-button'),
@@ -223,7 +224,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFBAE6FD)),
+                border: Border.all(color: LearnTzColors.infoBorder),
               ),
               child: Row(
                 children: [
@@ -231,7 +232,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F4C81),
+                      color: LearnTzColors.primary,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
@@ -250,7 +251,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
+                            color: LearnTzColors.textPrimary,
                           ),
                         ),
                         SizedBox(height: 2),
@@ -258,7 +259,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           'Sign in with your Learner ID & PIN',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF475569),
+                            color: LearnTzColors.neutral600,
                           ),
                         ),
                       ],
@@ -267,7 +268,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   const Icon(
                     Icons.arrow_forward_ios_rounded,
                     size: 15,
-                    color: Color(0xFF0F4C81),
+                    color: LearnTzColors.primary,
                   ),
                 ],
               ),
@@ -462,7 +463,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
+            color: LearnTzColors.textPrimary,
           ),
         ),
         const SizedBox(height: 10),
@@ -609,12 +610,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+              color: isSelected ? LearnTzColors.primary50 : Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected
-                    ? const Color(0xFF0F4C81)
-                    : const Color(0xFFE2E8F0),
+                    ? LearnTzColors.primary
+                    : LearnTzColors.border,
                 width: isSelected ? 2 : 1.5,
               ),
             ),
@@ -627,8 +628,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       icon,
                       size: 18,
                       color: isSelected
-                          ? const Color(0xFF0F4C81)
-                          : const Color(0xFF64748B),
+                          ? LearnTzColors.primary
+                          : LearnTzColors.textSecondary,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -640,8 +641,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: isSelected
-                              ? const Color(0xFF0F4C81)
-                              : const Color(0xFF0F172A),
+                              ? LearnTzColors.primary
+                              : LearnTzColors.textPrimary,
                         ),
                       ),
                     ),
@@ -652,8 +653,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                           : Icons.radio_button_off_outlined,
                       size: 16,
                       color: isSelected
-                          ? const Color(0xFF0F4C81)
-                          : const Color(0xFF94A3B8),
+                          ? LearnTzColors.primary
+                          : LearnTzColors.neutral400,
                     ),
                   ],
                 ),
@@ -663,7 +664,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   style: const TextStyle(
                     fontSize: 12,
                     height: 1.3,
-                    color: Color(0xFF64748B),
+                    color: LearnTzColors.textSecondary,
                   ),
                 ),
               ],
@@ -1015,13 +1016,7 @@ class AuthFormFrame extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFF8FAFC), Color(0xFFEFF6FF)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
+      color: LearnTzColors.background,
       child: SingleChildScrollView(
         padding: EdgeInsets.symmetric(
           horizontal: isMobile ? 16 : 24,
@@ -1035,10 +1030,10 @@ class AuthFormFrame extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: LearnTzColors.border),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+                    color: LearnTzColors.textPrimary.withValues(alpha: 0.06),
                     blurRadius: 24,
                     offset: const Offset(0, 10),
                   ),
@@ -1050,11 +1045,7 @@ class AuthFormFrame extends StatelessWidget {
                   // Top brand accent strip
                   Container(
                     height: 5,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF0F4C81), Color(0xFF15803D)],
-                      ),
-                    ),
+                    color: LearnTzColors.primary,
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(
@@ -1077,7 +1068,7 @@ class AuthFormFrame extends StatelessWidget {
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F172A),
+                                color: LearnTzColors.textPrimary,
                                 letterSpacing: -0.3,
                               ),
                           textAlign: TextAlign.center,
@@ -1087,7 +1078,7 @@ class AuthFormFrame extends StatelessWidget {
                           description,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
-                                color: const Color(0xFF64748B),
+                                color: LearnTzColors.textSecondary,
                                 height: 1.4,
                               ),
                           textAlign: TextAlign.center,
@@ -1136,11 +1127,11 @@ class AuthInlineMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? const Color(0xFFB91C1C) : const Color(0xFF15803D);
-    final bgColor = isError ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4);
+    final color = isError ? LearnTzColors.error : LearnTzColors.success;
+    final bgColor = isError ? LearnTzColors.errorBg : LearnTzColors.secondary50;
     final borderColor = isError
-        ? const Color(0xFFFECACA)
-        : const Color(0xFFBBF7D0);
+        ? LearnTzColors.errorBorder
+        : LearnTzColors.successBorder;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Semantics(

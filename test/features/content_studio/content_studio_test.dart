@@ -352,5 +352,48 @@ void main() {
 
       expect(find.text('Add Media / Diagram Asset'), findsNothing);
     });
+
+    testWidgets(
+        'ContentMediaLibraryScreen displays known size in KB and Unknown when size is 0',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final mockAssets = [
+        const MediaAssetItem(
+          id: 'a-known',
+          title: 'Known Size Diagram',
+          countryCode: 'TZ',
+          mediaType: 'diagram',
+          fileUrl: 'https://assets.learntz.org/diagrams/known.png',
+          fileSizeBytes: 20480,
+        ),
+        const MediaAssetItem(
+          id: 'a-unknown',
+          title: 'Remote Unknown Size',
+          countryCode: 'KE',
+          mediaType: 'image',
+          fileUrl: 'https://assets.learntz.org/diagrams/unknown.png',
+          fileSizeBytes: 0,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            contentMediaAssetsProvider.overrideWith((ref) async => mockAssets),
+          ],
+          child: const MaterialApp(
+            home: ContentMediaLibraryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Size: 20.0 KB'), findsOneWidget);
+      expect(find.text('Size: Unknown'), findsOneWidget);
+      expect(find.text('Size: 0.0 KB'), findsNothing);
+    });
   });
 }

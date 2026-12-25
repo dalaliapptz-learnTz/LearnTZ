@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../../core/widgets/post_timestamp.dart';
 
 import '../social_models.dart';
@@ -30,12 +32,20 @@ class ParentSocialScreen extends ConsumerStatefulWidget {
 
 class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
   SocialRepository get _repo => ref.read(socialRepositoryProvider);
+  String? get _currentUserId {
+    try {
+      return Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
   final _scroll = ScrollController();
   SocialFeedPage? _page;
   List<SocialPost> _pendingNewPosts = const [];
   bool _busy = true;
   bool _isRefreshing = false;
   bool _loadingMore = false;
+  int _selectedTab = 0;
   String? _error;
   RealtimeChannel? _realtimeChannel;
   Timer? _realtimeDebounce;
@@ -221,7 +231,7 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = formatUserFriendlyError(e);
           _busy = false;
         });
       }
@@ -362,10 +372,26 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
     );
   }
 
+  List<SocialPost> _visiblePosts(List<SocialPost> posts) {
+    if (_selectedTab != 1) return posts;
+    return posts
+        .where(
+          (p) => p.media.any(
+            (m) =>
+                m.isVideo &&
+                m.durationSeconds != null &&
+                m.durationSeconds! > 0 &&
+                m.durationSeconds! <= 60,
+          ),
+        )
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final posts = _page?.posts ?? const <SocialPost>[];
+    final allPosts = _page?.posts ?? const <SocialPost>[];
+    final posts = _visiblePosts(allPosts);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 44,
@@ -374,11 +400,6 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
-          IconButton(
-            tooltip: l10n.schoolPagesDiscoverAction,
-            onPressed: () => context.push(AppRoutes.schoolPageDirectory),
-            icon: const Icon(Icons.account_balance_outlined),
-          ),
           IconButton(
             tooltip: l10n.parentSocialDiscover,
             onPressed: _discoverPeople,
@@ -396,30 +417,94 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
         icon: const Icon(Icons.add),
         label: Text(l10n.parentSocialCreatePost),
       ),
-      body: _busy
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  '${l10n.parentSocialAccountOnly}\n$_error',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : Stack(
-              children: [
-                RefreshIndicator(
-                  onRefresh: _pullRefresh,
-                  child: posts.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 150),
-                            Center(child: Text(l10n.parentSocialEmpty)),
-                          ],
-                        )
-                      : ListView.builder(
+      body: Column(
+        children: [
+          _ParentDiscoveryTabs(
+            selectedIndex: _selectedTab,
+            onSelect: (index) {
+              if (index == _selectedTab) return;
+              setState(() => _selectedTab = index);
+            },
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: _busy
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: LearnTzColors.error,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : Stack(
+                    children: [
+                      RefreshIndicator(
+                        onRefresh: _pullRefresh,
+                        child: posts.isEmpty
+                            ? ListView(
+                                children: [
+                                  const SizedBox(height: 120),
+                                  if (_selectedTab == 1)
+                                    Column(
+                                      key: const Key('parent-shorts-empty'),
+                                      children: [
+                                        const Icon(
+                                          Icons.play_circle_outline,
+                                          size: 48,
+                                          color: LearnTzColors.primary,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        const Text(
+                                          'No Shorts yet',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        const Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 32,
+                                          ),
+                                          child: Text(
+                                            'Short educational videos (60s or less) will appear here.',
+                                            textAlign: TextAlign.center,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        OutlinedButton(
+                                          onPressed: () =>
+                                              setState(() => _selectedTab = 0),
+                                          child: const Text('Back to Trending'),
+                                        ),
+                                      ],
+                                    )
+                                  else
+                                    Center(child: Text(l10n.parentSocialEmpty)),
+                                ],
+                              )
+                            : ListView.builder(
                           controller: _scroll,
                           padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
                           itemCount: posts.length + (_loadingMore ? 1 : 0),
@@ -445,12 +530,7 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                             socialAuthorProfileRoute(post);
                                         final followersRoute =
                                             socialAuthorFollowersRoute(post);
-                                        final currentUserId = Supabase
-                                            .instance
-                                            .client
-                                            .auth
-                                            .currentUser
-                                            ?.id;
+                                        final currentUserId = _currentUserId;
                                         final tKind =
                                             GlobalFollowState.targetKindForPost(
                                               post,
@@ -834,6 +914,126 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                   ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ParentDiscoveryTabs extends StatelessWidget {
+  const _ParentDiscoveryTabs({
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selectedColor = theme.colorScheme.primary;
+    Widget segment({
+      required int index,
+      required Key key,
+      required IconData icon,
+      required String label,
+    }) {
+      final selected = selectedIndex == index;
+      return Expanded(
+        child: InkWell(
+          key: key,
+          onTap: () => onSelect(index),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? selectedColor : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? selectedColor : LearnTzColors.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                      color:
+                          selected ? selectedColor : LearnTzColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        segment(
+          index: 0,
+          key: const Key('discovery-tab-trending'),
+          icon: Icons.trending_up,
+          label: 'Trending',
+        ),
+        segment(
+          index: 1,
+          key: const Key('discovery-tab-shorts'),
+          icon: Icons.play_circle_outline,
+          label: 'Shorts',
+        ),
+        Expanded(
+          child: InkWell(
+            key: const Key('discovery-tab-pages'),
+            onTap: () => context.push(AppRoutes.schoolPageDirectory),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Colors.transparent, width: 3),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.layers_outlined,
+                    size: 20,
+                    color: LearnTzColors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Pages',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: LearnTzColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

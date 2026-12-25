@@ -268,6 +268,9 @@ class _SchoolVerificationAdminScreenState
     final applicantDetails = Map<String, dynamic>.from(
       application['applicant_details'] as Map? ?? const {},
     );
+    final documentsFuture = _repository.getSchoolApplicationDocuments(
+      application['id'].toString(),
+    );
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -288,9 +291,7 @@ class _SchoolVerificationAdminScreenState
                 ),
                 const SizedBox(height: 12),
                 FutureBuilder<List<Map<String, dynamic>>>(
-                  future: _repository.getSchoolApplicationDocuments(
-                    application['id'].toString(),
-                  ),
+                  future: documentsFuture,
                   builder: (context, snapshot) => Column(
                     children: (snapshot.data ?? const [])
                         .map(

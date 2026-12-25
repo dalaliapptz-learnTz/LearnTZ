@@ -242,7 +242,9 @@ class _ContentMediaLibraryScreenState
   }
 
   Widget _buildAssetCard(BuildContext context, MediaAssetItem asset) {
-    final sizeKb = (asset.fileSizeBytes / 1024).toStringAsFixed(1);
+    final sizeLabel = asset.fileSizeBytes > 0
+        ? '${(asset.fileSizeBytes / 1024).toStringAsFixed(1)} KB'
+        : 'Unknown';
     final markdownSnippet =
         '![${asset.title.replaceAll('"', '')}](${asset.fileUrl})';
 
@@ -316,7 +318,7 @@ class _ContentMediaLibraryScreenState
               overflow: TextOverflow.ellipsis,
             ),
           Text(
-            'Size: $sizeKb KB',
+            'Size: $sizeLabel',
             style: LearnTzTypography.caption,
           ),
           const Spacer(),

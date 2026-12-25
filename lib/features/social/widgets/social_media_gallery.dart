@@ -1205,12 +1205,21 @@ class _SocialMediaViewer extends StatefulWidget {
 class _SocialMediaViewerState extends State<_SocialMediaViewer> {
   late final PageController _controller;
   late int _page;
+  final Map<String, Future<String?>> _signedUrlFutures = {};
 
   @override
   void initState() {
     super.initState();
     _page = widget.initialIndex;
     _controller = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SocialMediaViewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.signedUrlFor != widget.signedUrlFor) {
+      _signedUrlFutures.clear();
+    }
   }
 
   @override
@@ -1239,8 +1248,12 @@ class _SocialMediaViewerState extends State<_SocialMediaViewer> {
         onPageChanged: (i) => setState(() => _page = i),
         itemBuilder: (context, index) {
           final item = widget.media[index];
+          final signedUrlFuture = _signedUrlFutures.putIfAbsent(
+            item.storagePath,
+            () => widget.signedUrlFor(item.storagePath),
+          );
           return FutureBuilder<String?>(
-            future: widget.signedUrlFor(item.storagePath),
+            future: signedUrlFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(
@@ -1352,7 +1365,10 @@ class _FeedVideoAutoplayGateState extends State<FeedVideoAutoplayGate> {
   @override
   void dispose() {
     _scrollPosition?.removeListener(_checkVisibility);
-    FeedVideoPlaybackCoordinator.release(widget.postId);
+    final postId = widget.postId;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => FeedVideoPlaybackCoordinator.release(postId),
+    );
     super.dispose();
   }
 
