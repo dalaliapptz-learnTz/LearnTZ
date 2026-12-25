@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/state/app_providers.dart';
 import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'social_models.dart';
@@ -1742,3 +1743,17 @@ final globalFollowStateProvider =
     NotifierProvider<GlobalFollowNotifier, GlobalFollowState>(
       GlobalFollowNotifier.new,
     );
+
+/// Cached list of School Pages managed by the signed-in user so dashboard
+/// rebuilds do not re-fire `get_my_managed_school_pages`.
+final myManagedSchoolPagesProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      final client = ref.watch(supabaseClientProvider);
+      if (client?.auth.currentSession == null) {
+        return const <Map<String, dynamic>>[];
+      }
+      return ref
+          .read(socialRepositoryProvider)
+          .getMyManagedSchoolPages()
+          .catchError((_) => <Map<String, dynamic>>[]);
+    });

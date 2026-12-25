@@ -23,15 +23,14 @@ import '../gamification/gamification_models.dart';
 import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
 import '../learning/learning_models.dart';
-import '../social/social_providers.dart';
 import '../learning/learning_providers.dart';
+import '../social/social_providers.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
 import '../learners/learner_models.dart';
 import '../learners/learner_providers.dart';
 import '../auth/auth_screens.dart';
-import '../teachers/teacher_providers.dart';
 import 'account_providers.dart';
 import 'account_repository.dart';
 
@@ -76,10 +75,6 @@ class AccountScreen extends ConsumerWidget {
     final adminAccess = ref.watch(adminCapabilitiesProvider);
     final curriculumAccess = ref.watch(curriculumStaffCapabilitiesProvider);
     final incomingInvitations = ref.watch(incomingGuardianInvitationsProvider);
-    // Teacher workspace shortcut (Increment 3A.3): shown only when a
-    // provisioned teacher profile row exists for this same account.
-    final teacherProfile = ref.watch(myTeacherProfileProvider).asData?.value;
-    final isProvisionedTeacher = teacherProfile != null;
     final accountRole = profile.asData?.value.accountRole;
     final isSchoolAccount = accountRole == 'school';
 
@@ -135,9 +130,13 @@ class AccountScreen extends ConsumerWidget {
                               ),
                       ),
 
-                      // 1b. Official School Workspace (highlighted at top when accountRole == 'school')
+                      // 1b. Official School Workspace (highlighted at top only when accountRole == 'school')
                       if (isSchoolAccount) ...[
-                        _buildSchoolWorkspaceSection(context, l10n),
+                        _buildSchoolWorkspaceSection(
+                          context,
+                          l10n,
+                          canManageSchools: true,
+                        ),
                         const SizedBox(height: 18),
                       ],
 
@@ -228,91 +227,8 @@ class AccountScreen extends ConsumerWidget {
                         ),
                       ],
 
-                      // 3b. Teacher workspace (only shown to provisioned teachers)
-                      if (isProvisionedTeacher) ...[
-                        const SizedBox(height: 18),
-                        Container(
-                          key: const ValueKey('account-teacher-workspace'),
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: const Color(
-                                0xFF0F4C81,
-                              ).withValues(alpha: 0.35),
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 32,
-                                    height: 32,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF0F4C81),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Icon(
-                                      Icons.school_outlined,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          l10n.teacherWorkspaceTitle,
-                                          style: LearnTzTypography.bodyRegular
-                                              .copyWith(
-                                                fontWeight: FontWeight.w800,
-                                                color: const Color(0xFF0F4C81),
-                                              ),
-                                        ),
-                                        Text(
-                                          l10n.teacherWorkspaceSubtitle,
-                                          style: LearnTzTypography.caption
-                                              .copyWith(
-                                                color:
-                                                    LearnTzColors.textSecondary,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 14),
-                              _WorkspaceShortcutTile(
-                                icon: Icons.school_outlined,
-                                title: l10n.teacherWorkspaceTitle,
-                                subtitle: l10n.teacherWorkspaceSubtitle,
-                                onTap: () => context.push(AppRoutes.teacher),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-
-                      // 3c. School Page management workspace (Teachers only —
-                      // public School Pages discovery now lives in the
-                      // Community Feed alongside Trending and Shorts).
-                      if (!isSchoolAccount && isProvisionedTeacher) ...[
-                        const SizedBox(height: 18),
-                        _buildSchoolWorkspaceSection(
-                          context,
-                          l10n,
-                          canManageSchools: isProvisionedTeacher,
-                        ),
-                      ],
+                      // 3b. [REMOVED] Teacher workspace and School Pages shortcuts
+                      // Removed from Parent Dashboard as per requirements.
 
                       // 4. Role-Gated Staff & Academic Workspaces (only shown to staff/admins)
                       if (hasStaffWorkspaces) ...[
@@ -702,7 +618,6 @@ class AccountScreen extends ConsumerWidget {
     bool canManageSchools = false,
   }) {
     return Container(
-      key: const ValueKey('account-school-pages'),
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -764,51 +679,50 @@ class AccountScreen extends ConsumerWidget {
           if (canManageSchools) ...[
             const SizedBox(height: 8),
             Consumer(
-              builder: (context, ref, _) => FutureBuilder<List<Map<String, dynamic>>>(
-                future: ref.read(supabaseClientProvider)?.auth.currentSession == null
-                    ? Future.value(const <Map<String, dynamic>>[])
-                    : ref
-                        .read(socialRepositoryProvider)
-                        .getMyManagedSchoolPages()
-                        .catchError((_) => <Map<String, dynamic>>[]),
-                builder: (context, snapshot) {
-                  final pages = snapshot.data ?? const <Map<String, dynamic>>[];
-                  if (pages.isNotEmpty) {
-                    return Column(
-                      children: pages.map((page) {
-                        final pageId = page['id']?.toString() ?? '';
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _WorkspaceShortcutTile(
-                            icon: Icons.school_outlined,
-                            title: page['display_name']?.toString() ?? l10n.schoolPagesTitle,
-                            subtitle:
-                                '${page['publication_status'] ?? 'published'} · ${page['verification_status'] ?? 'unverified'}',
-                            onTap: () => context.push('${AppRoutes.schoolPageDirectory}/$pageId'),
-                          ),
-                        );
-                      }).toList(),
-                    );
-                  }
+              builder: (context, ref, _) {
+                final pages =
+                    ref.watch(myManagedSchoolPagesProvider).asData?.value ??
+                    const <Map<String, dynamic>>[];
+                if (pages.isNotEmpty) {
                   return Column(
-                    children: [
-                      _WorkspaceShortcutTile(
-                        icon: Icons.add_business_outlined,
-                        title: l10n.schoolPagesApply,
-                        subtitle: l10n.schoolPagesInstitutionalDetails,
-                        onTap: () => context.push(AppRoutes.schoolApplicationForm),
-                      ),
-                      const SizedBox(height: 8),
-                      _WorkspaceShortcutTile(
-                        icon: Icons.assignment_outlined,
-                        title: l10n.schoolPagesApplications,
-                        subtitle: l10n.schoolPagesVerificationCentre,
-                        onTap: () => context.push(AppRoutes.schoolApplications),
-                      ),
-                    ],
+                    children: pages.map((page) {
+                      final pageId = page['id']?.toString() ?? '';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _WorkspaceShortcutTile(
+                          icon: Icons.school_outlined,
+                          title:
+                              page['display_name']?.toString() ??
+                              l10n.schoolPagesTitle,
+                          subtitle:
+                              '${page['publication_status'] ?? 'published'} · ${page['verification_status'] ?? 'unverified'}',
+                          onTap: () => context.push(
+                            '${AppRoutes.schoolPageDirectory}/$pageId',
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   );
-                },
-              ),
+                }
+                return Column(
+                  children: [
+                    _WorkspaceShortcutTile(
+                      icon: Icons.add_business_outlined,
+                      title: l10n.schoolPagesApply,
+                      subtitle: l10n.schoolPagesInstitutionalDetails,
+                      onTap: () =>
+                          context.push(AppRoutes.schoolApplicationForm),
+                    ),
+                    const SizedBox(height: 8),
+                    _WorkspaceShortcutTile(
+                      icon: Icons.assignment_outlined,
+                      title: l10n.schoolPagesApplications,
+                      subtitle: l10n.schoolPagesVerificationCentre,
+                      onTap: () => context.push(AppRoutes.schoolApplications),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ],

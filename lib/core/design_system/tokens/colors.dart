@@ -3,16 +3,16 @@ import 'package:material_ui/material_ui.dart';
 /// LearnTZ Design System 2.0 — Canonical Color Tokens
 /// Single Source of Truth: tokens/learntz_design_tokens.json
 abstract final class LearnTzColors {
-  // Brand Foundation — Cool Blue Design 2.0
-  static const primary = Color(0xFF1877F2);
+  // Brand Foundation — Canonical tokens (tokens/learntz_design_tokens.json)
+  static const primary = Color(0xFF0F4C81);
   static const deepBlue = Color(0xFF0F4C81);
-  static const primaryVariant = Color(0xFF0F4C81);
-  static const secondary = Color(0xFF28A745);
-  static const accent = Color(0xFF42A5F5);
-  static const background = Color(0xFFF0F2F5);
+  static const primaryVariant = Color(0xFF1E3A8A);
+  static const secondary = Color(0xFF15803D);
+  static const accent = Color(0xFFF59E0B);
+  static const background = Color(0xFFF8FAFC);
   static const surface = Color(0xFFFFFFFF);
   static const border = Color(0xFFE2E8F0);
-  static const textPrimary = Color(0xFF1C1E21);
+  static const textPrimary = Color(0xFF0F172A);
   static const textSecondary = Color(0xFF64748B);
 
   // Legacy AppColors compatibility aliases
@@ -68,22 +68,22 @@ abstract final class LearnTzColors {
   static const neutral800 = Color(0xFF1E293B);
   static const neutral900 = Color(0xFF0F172A);
 
-  // Semantic: Success
-  static const success = Color(0xFF28A745);
+  // Semantic: Success (canonical: main #15803D)
+  static const success = Color(0xFF15803D);
   static const successBg = Color(0xFFDCFCE7);
   static const successBorder = Color(0xFF86EFAC);
   static const successText = Color(0xFF14532D);
 
-  // Semantic: Warning
-  static const warning = Color(0xFFF59E0B);
+  // Semantic: Warning (canonical: main #D97706)
+  static const warning = Color(0xFFD97706);
   static const warningBg = Color(0xFFFEF3C7);
   static const warningBorder = Color(0xFFFCD34D);
   static const warningText = Color(0xFF78350F);
 
-  // Semantic: Error
-  static const error = Color(0xFFEF4444);
+  // Semantic: Error (canonical: main #DC2626, border #FCA5A5)
+  static const error = Color(0xFFDC2626);
   static const errorBg = Color(0xFFFEE2E2);
-  static const errorBorder = Color(0xFFFCA5A5);
+  static const errorBorder = Color(0xFFFAC5A5);
   static const errorText = Color(0xFF7F1D1D);
 
   // Semantic: Information

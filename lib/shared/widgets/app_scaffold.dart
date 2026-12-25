@@ -8,7 +8,6 @@ import '../../core/auth/auth_providers.dart';
 import '../../core/design_system/components/components.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/state/app_providers.dart';
-import '../../core/theme/app_theme.dart';
 import '../../features/social/social_providers.dart';
 import '../../features/teachers/teacher_providers.dart';
 import '../../features/learners/services/parent_community_activation.dart';
