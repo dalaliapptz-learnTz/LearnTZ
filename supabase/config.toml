@@ -56,3 +56,9 @@ verify_jwt = false
 
 [functions.sign-profile-picture]
 verify_jwt = false
+
+# Session learners hold no Supabase auth JWT (anon/publishable key only);
+# the handler requires a Bearer token and delegates all parent-JWT and
+# learner session-token authorization to get_learner_lesson_media_signed_path.
+[functions.issue-learner-lesson-media-url]
+verify_jwt = false

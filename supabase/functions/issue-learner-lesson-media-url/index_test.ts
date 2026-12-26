@@ -230,3 +230,24 @@ Deno.test("13b. valid independent learner session token mints 300s signed URL fo
   assertEquals(tracker.mintedPaths.length, 1);
   assertEquals(tracker.mintedPaths[0].path, "teachers/t1/l2.pdf");
 });
+
+Deno.test("14. non-POST methods return 405 and OPTIONS returns 200 without minting", async () => {
+  const tracker = makeFakeDeps();
+  const getRes = await handleIssueLearnerLessonMediaUrl(
+    new Request("https://edge.local/issue-learner-lesson-media-url", {
+      method: "GET",
+      headers: { Authorization: "Bearer valid-parent-jwt" },
+    }),
+    tracker.deps,
+  );
+  assertEquals(getRes.status, 405);
+
+  const optRes = await handleIssueLearnerLessonMediaUrl(
+    new Request("https://edge.local/issue-learner-lesson-media-url", {
+      method: "OPTIONS",
+    }),
+    tracker.deps,
+  );
+  assertEquals(optRes.status, 200);
+  assertEquals(tracker.mintedPaths.length, 0);
+});
