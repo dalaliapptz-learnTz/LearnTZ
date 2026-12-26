@@ -78,18 +78,16 @@ class WelcomeHeader extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      if (isDesktop || width >= 600) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          selectedCountry.productName,
-                          style: TextStyle(
-                            fontSize: isDesktop ? 18 : 15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
-                            color: LearnTzColors.textPrimary,
-                          ),
+                      SizedBox(width: isNarrow ? 6 : 8),
+                      Text(
+                        selectedCountry.productName,
+                        style: TextStyle(
+                          fontSize: isDesktop ? 18 : (isNarrow ? 14 : 16),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: LearnTzColors.textPrimary,
                         ),
-                      ],
+                      ),
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
