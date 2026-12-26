@@ -306,7 +306,12 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                     Center(
                       child: Column(
                         children: [
-                          const AppBrandLogo(height: 48),
+                          AppBrandLogo(
+                            height: 48,
+                            countryCode: ref
+                                .watch(selectedCountryProvider)
+                                .countryCode,
+                          ),
                           const SizedBox(height: 12),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

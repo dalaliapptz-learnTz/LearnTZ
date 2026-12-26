@@ -995,7 +995,7 @@ class AuthCallbackScreen extends ConsumerWidget {
   }
 }
 
-class AuthFormFrame extends StatelessWidget {
+class AuthFormFrame extends ConsumerWidget {
   const AuthFormFrame({
     required this.title,
     required this.description,
@@ -1010,7 +1010,8 @@ class AuthFormFrame extends StatelessWidget {
   final double maxWidth;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final countryCode = ref.watch(selectedCountryProvider).countryCode;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isMobile = screenWidth < 600;
 
@@ -1057,10 +1058,13 @@ class AuthFormFrame extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Center(
+                        Center(
                           child: Padding(
-                            padding: EdgeInsets.only(bottom: 18),
-                            child: AppBrandLogo(height: 46),
+                            padding: const EdgeInsets.only(bottom: 18),
+                            child: AppBrandLogo(
+                              height: 46,
+                              countryCode: countryCode,
+                            ),
                           ),
                         ),
                         Text(

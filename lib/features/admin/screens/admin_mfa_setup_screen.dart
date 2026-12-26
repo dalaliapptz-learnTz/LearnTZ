@@ -126,7 +126,10 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
     return Scaffold(
       backgroundColor: LearnTzColors.background,
       appBar: AppBar(
-        title: const AppBrandLogo(height: 32),
+        title: AppBrandLogo(
+          height: 32,
+          countryCode: ref.watch(selectedCountryProvider).countryCode,
+        ),
         centerTitle: false,
         actions: [
           Container(

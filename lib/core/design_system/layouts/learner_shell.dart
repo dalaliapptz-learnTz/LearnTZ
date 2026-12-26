@@ -33,6 +33,7 @@ class LearnerShell extends StatefulWidget {
     this.streakDays,
     this.avatarPreset,
     this.onProfileTap,
+    this.countryCode,
   });
 
   final String currentPath;
@@ -43,6 +44,7 @@ class LearnerShell extends StatefulWidget {
   final int? streakDays;
   final String? avatarPreset;
   final VoidCallback? onProfileTap;
+  final String? countryCode;
 
   /// Canonical six-item learner navigation destinations mapped to existing routes.
   static List<LearnerNavDestination> defaultDestinations({
@@ -169,7 +171,7 @@ class _LearnerShellState extends State<LearnerShell> {
             preferredSize: Size.fromHeight(1),
             child: Divider(height: 1, thickness: 1, color: AppColors.border),
           ),
-          title: const AppBrandLogo(height: 30),
+          title: AppBrandLogo(height: 30, countryCode: widget.countryCode),
           actions: [
             if (widget.streakDays != null && widget.streakDays! > 0)
               Padding(
@@ -221,7 +223,7 @@ class _LearnerShellState extends State<LearnerShell> {
               leading: Column(
                 children: [
                   const SizedBox(height: 12),
-                  const AppBrandLogo(height: 34),
+                  AppBrandLogo(height: 34, countryCode: widget.countryCode),
                   const SizedBox(height: 8),
                   IconButton(
                     tooltip: _isSidebarExtended

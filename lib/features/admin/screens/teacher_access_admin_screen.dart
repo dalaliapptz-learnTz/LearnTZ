@@ -6,6 +6,7 @@ import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/layouts/admin_portal_shell.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/state/app_providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/auth_screens.dart';
 import '../../teachers/teacher_models.dart';
@@ -136,6 +137,7 @@ class _TeacherAccessAdminScreenState
         : 'ADMINISTRATOR';
     return AdminPortalShell(
       currentPath: '/admin/teacher-access',
+      countryCode: ref.watch(selectedCountryProvider).countryCode,
       roleBadge: roleBadge,
       breadcrumbs: const ['Admin', 'Become a Teacher'],
       groups: const [

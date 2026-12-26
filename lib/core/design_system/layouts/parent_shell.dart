@@ -44,6 +44,7 @@ class ParentShell extends StatelessWidget {
     this.selectedChildId,
     this.onSelectChild,
     this.onAddChild,
+    this.countryCode,
   });
 
   final String currentPath;
@@ -54,6 +55,7 @@ class ParentShell extends StatelessWidget {
   final String? selectedChildId;
   final ValueChanged<String>? onSelectChild;
   final VoidCallback? onAddChild;
+  final String? countryCode;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +67,7 @@ class ParentShell extends StatelessWidget {
     return Scaffold(
       backgroundColor: LearnTzColors.background,
       appBar: AppBar(
-        title: const AppBrandLogo(height: 34),
+        title: AppBrandLogo(height: 34, countryCode: countryCode),
         actions: [
           if (children.isNotEmpty) ...[
             Padding(

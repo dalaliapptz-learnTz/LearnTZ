@@ -338,6 +338,7 @@ class _SuperAdminControlCentreScreenState
 
         return AdminPortalShell(
           currentPath: _activeModule,
+          countryCode: ref.watch(selectedCountryProvider).countryCode,
           roleBadge: roleBadge,
           staffEmail: adminEmail,
           breadcrumbs: ['Control Centre', breadcrumbModule],
