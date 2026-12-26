@@ -160,47 +160,113 @@ class AdminRepository {
     return result;
   }
 
-  Future<bool> setupMfa({
-    required String totpSecret,
+  Future<AdminMfaSetupData> enrollTotpMfa(String email) async {
+    _requireUser();
+    final existing = await _client.auth.mfa.listFactors();
+    for (final factor in existing.all) {
+      if (factor.factorType == FactorType.totp &&
+          factor.status == FactorStatus.unverified) {
+        await _client.auth.mfa.unenroll(factor.id);
+      }
+    }
+
+    final enrolled = await _client.auth.mfa.enroll(
+      factorType: FactorType.totp,
+      issuer: 'LearnTZ',
+      friendlyName: 'LearnTZ Admin ($email)',
+    );
+    final totp = enrolled.totp;
+    if (totp == null) {
+      throw Exception('TOTP enrollment did not return authenticator details.');
+    }
+
+    final recoveryCodes = _generateRecoveryCodes();
+    return AdminMfaSetupData(
+      factorId: enrolled.id,
+      secretKey: totp.secret,
+      otpAuthUri: totp.uri,
+      qrCodeSvgDataUri: totp.qrCode,
+      recoveryCodes: recoveryCodes,
+    );
+  }
+
+  Future<bool> completeTotpMfaEnrollment({
+    required String factorId,
+    required String code,
     required List<String> recoveryCodes,
   }) async {
     _requireUser();
-    final result = await _client.rpc<bool>(
-      'setup_admin_mfa',
-      params: {
-        'p_totp_secret': totpSecret,
-        'p_recovery_codes': recoveryCodes,
-      },
+    await _client.auth.mfa.challengeAndVerify(
+      factorId: factorId,
+      code: code.trim(),
     );
-    return result;
+    await _client.rpc<bool>(
+      'replace_admin_recovery_codes',
+      params: {'p_recovery_codes': recoveryCodes},
+    );
+    final verified = await _client.rpc<bool>(
+      'verify_admin_mfa_code',
+      params: {'p_code': ''},
+    );
+    return verified;
   }
 
   Future<bool> verifyMfaCode(String code) async {
     _requireUser();
-    final result = await _client.rpc<bool>(
+    final trimmed = code.trim();
+    if (RegExp(r'^\d{6}$').hasMatch(trimmed)) {
+      final factors = await _client.auth.mfa.listFactors();
+      if (factors.totp.isEmpty) {
+        throw Exception(
+          'No verified TOTP authenticator factor is enrolled. Complete MFA setup first.',
+        );
+      }
+      await _client.auth.mfa.challengeAndVerify(
+        factorId: factors.totp.first.id,
+        code: trimmed,
+      );
+      return await _client.rpc<bool>(
+        'verify_admin_mfa_code',
+        params: {'p_code': ''},
+      );
+    }
+
+    if (trimmed.length < 8) {
+      throw Exception('Enter a valid 6-digit TOTP code or 8+ character recovery code.');
+    }
+    return await _client.rpc<bool>(
       'verify_admin_mfa_code',
-      params: {'p_code': code.trim()},
+      params: {'p_code': trimmed},
     );
+  }
+
+  Future<int> revokeAdminSessions() async {
+    _requireUser();
+    final result = await _client.rpc<int>('revoke_admin_sessions');
     return result;
   }
 
-  AdminMfaSetupData generateMfaSetupData(String email) {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  Future<void> unenrollTotpFactor(String factorId) async {
+    _requireUser();
+    await _client.auth.mfa.unenroll(factorId);
+    await revokeAdminSessions();
+  }
+
+  Future<void> signOutAdmin() async {
+    if (_client.auth.currentUser != null) {
+      await revokeAdminSessions();
+    }
+    await _client.auth.signOut();
+  }
+
+  List<String> _generateRecoveryCodes() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final random = Random.secure();
-    final secret = List.generate(24, (_) => chars[random.nextInt(chars.length)]).join();
-    final recoveryCodes = List.generate(8, (_) {
+    return List.generate(8, (_) {
       final p1 = List.generate(4, (_) => chars[random.nextInt(chars.length)]).join();
       final p2 = List.generate(4, (_) => chars[random.nextInt(chars.length)]).join();
       return '$p1-$p2';
     });
-
-    final otpAuthUri = 'otpauth://totp/LearnTZ:${Uri.encodeComponent(email)}?secret=$secret&issuer=LearnTZ&algorithm=SHA1&digits=6&period=30';
-
-    return AdminMfaSetupData(
-      secretKey: secret,
-      otpAuthUri: otpAuthUri,
-      recoveryCodes: recoveryCodes,
-    );
   }
 
   Future<List<AdminProfile>> listAdminProfiles() async {

@@ -21,17 +21,12 @@ class AppEnvironment {
       'SUPABASE_AUTH_REDIRECT_URL',
     );
 
-    // Default development to hosted remote Supabase if not explicitly overridden
-    final effectiveUrl = supabaseUrl.isNotEmpty
-        ? supabaseUrl
-        : (rawName == 'development'
-              ? 'https://jmllsuohmllklzhmhiva.supabase.co'
-              : null);
-    final effectiveKey = supabasePublishableKey.isNotEmpty
-        ? supabasePublishableKey
-        : (rawName == 'development'
-              ? 'sb_publishable_bicPB5xPkjcNeKpuG4fVjg_GnpVQtXp'
-              : null);
+    // Never silently default development to production Supabase.
+    // Developers must pass explicit --dart-define / --dart-define-from-file
+    // values (e.g. config/staging.json or local Supabase).
+    final effectiveUrl = supabaseUrl.isNotEmpty ? supabaseUrl : null;
+    final effectiveKey =
+        supabasePublishableKey.isNotEmpty ? supabasePublishableKey : null;
     final effectiveRedirect = authRedirectUrl.isNotEmpty
         ? authRedirectUrl
         : (rawName == 'development'
@@ -66,6 +61,11 @@ class AppEnvironment {
     if (hasUrl != hasKey) {
       throw const FormatException(
         'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together.',
+      );
+    }
+    if (name == AppEnvironmentName.production && (!hasUrl || !hasKey)) {
+      throw const FormatException(
+        'Production builds require both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.',
       );
     }
 

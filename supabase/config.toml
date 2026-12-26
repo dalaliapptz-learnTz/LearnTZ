@@ -31,6 +31,13 @@ sign_in_sign_ups = 30
 token_verifications = 30
 token_refresh = 150
 
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [functions.mobile-money-webhook]
 verify_jwt = false
 

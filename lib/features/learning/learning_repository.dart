@@ -183,6 +183,18 @@ class LearningRepository {
     }
 
     _requireUser();
+    if (learnerId != null) {
+      try {
+        final result = await _client.rpc(
+          'get_lesson_interactive_content_for_learner',
+          params: {'p_learner_id': learnerId, 'p_lesson_id': lessonId},
+        );
+        return LearningLesson.fromJson(Map<String, dynamic>.from(result as Map));
+      } on PostgrestException catch (error) {
+        if (error.code != 'PGRST202') rethrow;
+      }
+    }
+
     try {
       final result = await _client.rpc(
         'get_lesson_interactive_content',

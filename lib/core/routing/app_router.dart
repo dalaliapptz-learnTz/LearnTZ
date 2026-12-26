@@ -388,11 +388,52 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               path != AppRoutes.adminMfaSetup) {
             return AppRoutes.adminMfaSetup;
           }
+          if (adminCapabilities != null &&
+              adminCapabilities.isMfaEnrolled &&
+              path != AppRoutes.adminMfaSetup) {
+            final isMfaVerified = ref.read(adminSessionMfaVerifiedProvider);
+            var isAal2 = false;
+            try {
+              isAal2 =
+                  client?.auth.mfa
+                      .getAuthenticatorAssuranceLevel()
+                      .currentLevel
+                      ?.name ==
+                  'aal2';
+            } catch (_) {
+              isAal2 = false;
+            }
+            if (!isMfaVerified && !isAal2) {
+              return AppRoutes.adminLogin;
+            }
+          }
         }
       }
 
       if (isSignedIn && path == AppRoutes.adminLogin) {
-        return AppRoutes.adminDashboard;
+        final adminCapabilities = ref
+            .read(adminCapabilitiesProvider)
+            .asData
+            ?.value;
+        final isMfaVerified = ref.read(adminSessionMfaVerifiedProvider);
+        var isAal2 = false;
+        try {
+          isAal2 =
+              client?.auth.mfa
+                  .getAuthenticatorAssuranceLevel()
+                  .currentLevel
+                  ?.name ==
+              'aal2';
+        } catch (_) {
+          isAal2 = false;
+        }
+        if (adminCapabilities != null &&
+            adminCapabilities.canAccessAdmin &&
+            (!adminCapabilities.isMfaEnrolled || isMfaVerified || isAal2)) {
+          return adminCapabilities.isMfaEnrolled
+              ? AppRoutes.adminDashboard
+              : AppRoutes.adminMfaSetup;
+        }
       }
 
       // Onboarding progression guards

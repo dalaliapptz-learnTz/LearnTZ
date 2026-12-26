@@ -250,10 +250,23 @@ class _SuperAdminControlCentreScreenState
 
   Future<void> _handleSignOut() async {
     final authRepo = ref.read(authRepositoryProvider);
-    ref.read(adminSessionMfaVerifiedProvider.notifier).setVerified(false);
-    await authRepo?.signOut();
-    if (!mounted) return;
-    context.go('/admin/login');
+    final adminRepo = ref.read(adminRepositoryProvider);
+    try {
+      if (adminRepo != null) {
+        await adminRepo.revokeAdminSessions();
+      }
+      ref.read(adminSessionMfaVerifiedProvider.notifier).setVerified(false);
+      await authRepo?.signOut();
+      if (!mounted) return;
+      context.go('/admin/login');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to revoke admin session: $e'),
+        ),
+      );
+    }
   }
 
   @override

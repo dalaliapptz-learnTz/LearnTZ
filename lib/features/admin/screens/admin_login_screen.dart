@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/state/app_providers.dart';
 import '../admin_providers.dart';
 
 /// LearnTZ — Enterprise Admin Login Screen (`/admin/login`)
@@ -63,9 +64,14 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
         );
       }
 
-      // Check MFA requirement
-      if (!capabilities.isMfaEnrolled) {
-        // Must complete initial MFA setup
+      // Check MFA requirement (both admin profile flag and Supabase Auth TOTP factor)
+      final supabase = ref.read(supabaseClientProvider);
+      final factors = supabase != null
+          ? await supabase.auth.mfa.listFactors()
+          : null;
+      final hasTotpFactor = factors == null || factors.totp.isNotEmpty;
+      if (!capabilities.isMfaEnrolled || !hasTotpFactor) {
+        // Must complete initial Supabase Auth TOTP MFA setup
         if (!mounted) return;
         context.go('/admin/mfa-setup');
         return;
@@ -87,8 +93,11 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
 
   Future<void> _handleMfaVerification() async {
     final code = _mfaCodeController.text.trim();
-    if (code.length < 6) {
-      setState(() => _errorMessage = 'Please enter the 6-digit verification code.');
+    final isSixDigitTotp = RegExp(r'^\d{6}$').hasMatch(code);
+    if (!isSixDigitTotp && code.length < 8) {
+      setState(() {
+        _errorMessage = 'Please enter a valid 6-digit TOTP code or recovery code.';
+      });
       return;
     }
 
@@ -411,10 +420,10 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                       const SizedBox(height: 20),
                       AppTextField(
                         key: const Key('admin-mfa-code-field'),
-                        label: '6-Digit TOTP Code',
-                        hint: '123456',
+                        label: '6-Digit TOTP or Recovery Code',
+                        hint: '123456 or XXXX-XXXX',
                         controller: _mfaCodeController,
-                        keyboardType: TextInputType.number,
+                        keyboardType: TextInputType.text,
                         prefixIcon: Icons.security,
                       ),
                       const SizedBox(height: 20),

@@ -63,13 +63,40 @@ void main() {
       );
     });
 
+    test('requires both URL and key in production', () {
+      expect(
+        () => AppEnvironment.fromValues(environment: 'production'),
+        throwsFormatException,
+      );
+      expect(
+        () => AppEnvironment.fromValues(
+          environment: 'production',
+          supabaseUrl: 'https://project.supabase.co',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('fromCompileTime does not silently default development to production', () {
+      final env = AppEnvironment.fromCompileTime();
+      expect(env.name, AppEnvironmentName.development);
+      expect(
+        env.supabaseUrl,
+        isNot(contains('jmllsuohmllklzhmhiva.supabase.co')),
+      );
+    });
+
     test('validates email redirect URLs', () {
       final appLink = AppEnvironment.fromValues(
         environment: 'production',
+        supabaseUrl: 'https://project.supabase.co',
+        supabasePublishableKey: 'client-key',
         authRedirectUrl: 'learntz://login-callback/',
       );
       final webLink = AppEnvironment.fromValues(
         environment: 'production',
+        supabaseUrl: 'https://project.supabase.co',
+        supabasePublishableKey: 'client-key',
         authRedirectUrl: 'https://learn.example.com/auth/callback',
       );
 

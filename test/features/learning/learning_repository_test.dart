@@ -1110,4 +1110,44 @@ void main() {
       await server.close();
     },
   );
+
+  test(
+    'getLesson with learnerId uses get_lesson_interactive_content_for_learner',
+    () async {
+      final server = await _FakeSupabaseServer.start((request, body) async {
+        final path = request.uri.path;
+        if (path == '/auth/v1/token') {
+          _writeJson(request, 200, _sessionPayload());
+          return;
+        }
+        if (path == '/rest/v1/rpc/get_lesson_interactive_content_for_learner') {
+          expect(body['p_learner_id'], 'learner-401');
+          expect(body['p_lesson_id'], 'lesson-202');
+          _writeJson(request, 200, {
+            'id': 'lesson-202',
+            'topic_id': 'topic-101',
+            'title': 'Somo la Pili',
+            'summary': 'Muhtasari',
+            'estimated_minutes': 10,
+            'is_free_preview': false,
+            'body_markdown': '# Somo la Pili',
+            'content_blocks': [
+              {'type': 'markdown', 'body': 'Maudhui'},
+            ],
+          });
+          return;
+        }
+        _writeJson(request, 404, {'message': 'Not found'});
+      });
+
+      final client = await _signedInClient(server);
+      final repo = LearningRepository(client);
+      final lesson = await repo.getLesson('lesson-202', learnerId: 'learner-401');
+      expect(lesson.id, 'lesson-202');
+      expect(lesson.title, 'Somo la Pili');
+
+      await client.dispose();
+      await server.close();
+    },
+  );
 }

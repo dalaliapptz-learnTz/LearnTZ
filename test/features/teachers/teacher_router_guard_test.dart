@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:learntz/app.dart';
 import 'package:learntz/core/routing/app_router.dart';
 import 'package:learntz/core/state/app_providers.dart';
+import 'package:learntz/features/admin/admin_models.dart';
+import 'package:learntz/features/admin/admin_providers.dart';
 import 'package:learntz/features/learners/models/learner_access_models.dart';
 import 'package:learntz/features/learners/providers/learner_auth_providers.dart';
 import 'package:learntz/features/social/social_providers.dart';
@@ -281,6 +283,58 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'admin routes require verified MFA state, not merely enrollment',
+    (tester) async {
+      final fakeClient = _FakeSupabaseClient(accountRole: 'parent');
+      final enrolledCaps = const AdminCapabilities(
+        canAccessAdmin: true,
+        isSuperAdmin: true,
+        isCountryAdmin: false,
+        isSupportAdmin: false,
+        isCurriculumStaff: false,
+        isMfaEnrolled: true,
+        roles: [],
+      );
+
+      final unverifiedContainer = ProviderContainer(
+        overrides: [
+          supabaseClientProvider.overrideWithValue(fakeClient),
+          socialRepositoryProvider.overrideWithValue(_FakeSocialRepository()),
+          activeLearnerSessionProvider.overrideWith(_NoSessionNotifier.new),
+          adminCapabilitiesProvider.overrideWith((ref) async => enrolledCaps),
+          adminSessionMfaVerifiedProvider.overrideWith(
+            () => _FixedMfaNotifier(false),
+          ),
+        ],
+      );
+      addTearDown(unverifiedContainer.dispose);
+      await unverifiedContainer.read(adminCapabilitiesProvider.future);
+      await _pumpRouter(tester, unverifiedContainer);
+
+      unverifiedContainer.read(appRouterProvider).go(AppRoutes.adminDashboard);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        unverifiedContainer
+            .read(appRouterProvider)
+            .routeInformationProvider
+            .value
+            .uri
+            .path,
+        AppRoutes.adminLogin,
+      );
+    },
+  );
+}
+
+class _FixedMfaNotifier extends AdminSessionMfaNotifier {
+  _FixedMfaNotifier(this._verified);
+  final bool _verified;
+
+  @override
+  bool build() => _verified;
 }
 
 class _FakeSupabaseClient extends Fake implements SupabaseClient {
