@@ -5,13 +5,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/state/app_providers.dart';
 import '../admin_models.dart';
 import '../admin_providers.dart';
 
 /// LearnTZ — Mandatory Administrator MFA Enrolment (`/admin/mfa-setup`)
 class AdminMfaSetupScreen extends ConsumerStatefulWidget {
-  const AdminMfaSetupScreen({super.key});
+  const AdminMfaSetupScreen({super.key, this.next});
+
+  final String? next;
 
   @override
   ConsumerState<AdminMfaSetupScreen> createState() => _AdminMfaSetupScreenState();
@@ -97,7 +100,8 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
       ref.invalidate(adminCapabilitiesProvider);
 
       if (!mounted) return;
-      context.go('/admin/dashboard');
+      final safeNext = sanitizeInternalRedirectPath(widget.next);
+      context.go(safeNext ?? AppRoutes.adminDashboard);
     } catch (e) {
       if (!mounted) return;
       setState(() {

@@ -5,13 +5,16 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/state/app_providers.dart';
 import '../admin_providers.dart';
 
 /// LearnTZ — Enterprise Admin Login Screen (`/admin/login`)
 /// Isolated from learner/parent authentication with mandatory MFA challenge.
 class AdminLoginScreen extends ConsumerStatefulWidget {
-  const AdminLoginScreen({super.key});
+  const AdminLoginScreen({super.key, this.next});
+
+  final String? next;
 
   @override
   ConsumerState<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -26,6 +29,28 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
   bool _isMfaStep = false;
   bool _isLoading = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final client = ref.read(supabaseClientProvider);
+      final currentUser = client?.auth.currentUser;
+      final caps = ref.read(adminCapabilitiesProvider).asData?.value;
+      if (currentUser != null &&
+          caps != null &&
+          caps.canAccessAdmin &&
+          caps.isMfaEnrolled) {
+        setState(() {
+          if ((currentUser.email ?? '').isNotEmpty) {
+            _emailController.text = currentUser.email!;
+          }
+          _isMfaStep = true;
+        });
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -73,7 +98,15 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       if (!capabilities.isMfaEnrolled || !hasTotpFactor) {
         // Must complete initial Supabase Auth TOTP MFA setup
         if (!mounted) return;
-        context.go('/admin/mfa-setup');
+        final safeNext = sanitizeInternalRedirectPath(widget.next);
+        context.go(
+          safeNext != null
+              ? Uri(
+                  path: AppRoutes.adminMfaSetup,
+                  queryParameters: {'next': safeNext},
+                ).toString()
+              : AppRoutes.adminMfaSetup,
+        );
         return;
       }
 
@@ -115,7 +148,8 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       ref.read(adminSessionMfaVerifiedProvider.notifier).setVerified(true);
 
       if (!mounted) return;
-      context.go('/admin/dashboard');
+      final safeNext = sanitizeInternalRedirectPath(widget.next);
+      context.go(safeNext ?? AppRoutes.adminDashboard);
     } catch (e) {
       if (!mounted) return;
       setState(() {

@@ -87,6 +87,7 @@ import '../../features/social/screens/followers_screen.dart';
 import '../../features/social/screens/notifications_center_screen.dart';
 import '../../features/social/screens/blocked_muted_learners_screen.dart';
 import '../../features/teachers/screens/become_teacher_screen.dart';
+import '../../features/admin/admin_models.dart';
 import '../../features/teachers/screens/teacher_community_feed_screen.dart';
 import '../../features/teachers/screens/teacher_home_screen.dart';
 import '../../features/teachers/screens/teacher_lessons_screen.dart';
@@ -96,6 +97,30 @@ import '../../features/teacher_economy/teacher_economy_screen.dart';
 import '../../features/teachers/teacher_providers.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
+
+const Set<String> _adminMfaProtectedStaffRoutes = {
+  AppRoutes.curriculumAdmin,
+  AppRoutes.contentStudio,
+  AppRoutes.academicReviewQueue,
+  AppRoutes.examCentreV2,
+  AppRoutes.examQuestionReview,
+};
+
+String? sanitizeInternalRedirectPath(String? candidate) {
+  if (candidate == null || candidate.isEmpty) return null;
+  final trimmed = candidate.trim();
+  if (!trimmed.startsWith('/') ||
+      trimmed.startsWith('//') ||
+      trimmed.contains('\\')) {
+    return null;
+  }
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+  if (uri.path == AppRoutes.adminLogin || uri.path == AppRoutes.adminMfaSetup) {
+    return null;
+  }
+  return trimmed;
+}
 
 abstract final class AppRoutes {
   static const welcome = '/';
@@ -360,53 +385,112 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path == AppRoutes.admin ||
           path == AppRoutes.curriculumAdmin ||
           path.startsWith('/admin/');
+      String? adminMfaRedirectFor(
+        AdminCapabilities adminCapabilities, {
+        String? nextDestination,
+      }) {
+        final safeNext = sanitizeInternalRedirectPath(nextDestination);
+        if (!adminCapabilities.isMfaEnrolled &&
+            path != AppRoutes.adminMfaSetup) {
+          return safeNext != null
+              ? Uri(
+                  path: AppRoutes.adminMfaSetup,
+                  queryParameters: {'next': safeNext},
+                ).toString()
+              : AppRoutes.adminMfaSetup;
+        }
+        if (adminCapabilities.isMfaEnrolled &&
+            path != AppRoutes.adminMfaSetup) {
+          final isMfaVerified = ref.read(adminSessionMfaVerifiedProvider);
+          var isAal2 = false;
+          try {
+            isAal2 =
+                client?.auth.mfa
+                    .getAuthenticatorAssuranceLevel()
+                    .currentLevel
+                    ?.name ==
+                'aal2';
+          } catch (_) {
+            isAal2 = false;
+          }
+          if (!isMfaVerified && !isAal2) {
+            return safeNext != null
+                ? Uri(
+                    path: AppRoutes.adminLogin,
+                    queryParameters: {'next': safeNext},
+                  ).toString()
+                : AppRoutes.adminLogin;
+          }
+        }
+        return null;
+      }
+
       if (isAdminRoute && !isAdminPublicRoute) {
         if (!isSignedIn) {
           return Uri(
             path: AppRoutes.signIn,
-            queryParameters: {'next': path},
+            queryParameters: {'next': state.uri.toString()},
           ).toString();
         }
+        final adminCapabilities = ref
+            .read(adminCapabilitiesProvider)
+            .asData
+            ?.value;
         if (path == AppRoutes.curriculumAdmin) {
           final staffCapabilities = ref
               .read(curriculumStaffCapabilitiesProvider)
               .asData
               ?.value;
-          if (staffCapabilities != null && !staffCapabilities.canAccess) {
+          final isAdmin = adminCapabilities?.canAccessAdmin == true;
+          if (!isAdmin &&
+              staffCapabilities != null &&
+              !staffCapabilities.canAccess) {
             return AppRoutes.account;
           }
+          if (isAdmin) {
+            final mfaRedirect = adminMfaRedirectFor(
+              adminCapabilities!,
+              nextDestination: state.uri.toString(),
+            );
+            if (mfaRedirect != null) return mfaRedirect;
+          }
         } else {
-          final adminCapabilities = ref
-              .read(adminCapabilitiesProvider)
-              .asData
-              ?.value;
           if (adminCapabilities != null && !adminCapabilities.canAccessAdmin) {
             return AppRoutes.account;
           }
-          if (adminCapabilities != null &&
-              !adminCapabilities.isMfaEnrolled &&
-              path != AppRoutes.adminMfaSetup) {
-            return AppRoutes.adminMfaSetup;
+          if (adminCapabilities != null) {
+            final mfaRedirect = adminMfaRedirectFor(
+              adminCapabilities,
+              nextDestination: state.uri.toString(),
+            );
+            if (mfaRedirect != null) return mfaRedirect;
           }
-          if (adminCapabilities != null &&
-              adminCapabilities.isMfaEnrolled &&
-              path != AppRoutes.adminMfaSetup) {
-            final isMfaVerified = ref.read(adminSessionMfaVerifiedProvider);
-            var isAal2 = false;
-            try {
-              isAal2 =
-                  client?.auth.mfa
-                      .getAuthenticatorAssuranceLevel()
-                      .currentLevel
-                      ?.name ==
-                  'aal2';
-            } catch (_) {
-              isAal2 = false;
-            }
-            if (!isMfaVerified && !isAal2) {
-              return AppRoutes.adminLogin;
-            }
-          }
+        }
+      }
+
+      final isStaffReviewRoute =
+          _adminMfaProtectedStaffRoutes.contains(path) &&
+          path != AppRoutes.curriculumAdmin;
+      if (isStaffReviewRoute) {
+        if (isChildMode && !isSignedIn) {
+          return AppRoutes.learnerDashboard;
+        }
+        if (!isSignedIn) {
+          return Uri(
+            path: AppRoutes.signIn,
+            queryParameters: {'next': state.uri.toString()},
+          ).toString();
+        }
+        final adminCapabilities = ref
+            .read(adminCapabilitiesProvider)
+            .asData
+            ?.value;
+        if (adminCapabilities != null && adminCapabilities.canAccessAdmin) {
+          final mfaRedirect = adminMfaRedirectFor(
+            adminCapabilities,
+            nextDestination: state.uri.toString(),
+          );
+          if (mfaRedirect != null) return mfaRedirect;
         }
       }
 
@@ -430,8 +514,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (adminCapabilities != null &&
             adminCapabilities.canAccessAdmin &&
             (!adminCapabilities.isMfaEnrolled || isMfaVerified || isAal2)) {
-          return adminCapabilities.isMfaEnrolled
-              ? AppRoutes.adminDashboard
+          final safeNext = sanitizeInternalRedirectPath(
+            state.uri.queryParameters['next'],
+          );
+          if (adminCapabilities.isMfaEnrolled) {
+            return safeNext ?? AppRoutes.adminDashboard;
+          }
+          return safeNext != null
+              ? Uri(
+                  path: AppRoutes.adminMfaSetup,
+                  queryParameters: {'next': safeNext},
+                ).toString()
               : AppRoutes.adminMfaSetup;
         }
       }
@@ -726,11 +819,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.adminLogin,
-            builder: (context, state) => const AdminLoginScreen(),
+            builder: (context, state) =>
+                AdminLoginScreen(next: state.uri.queryParameters['next']),
           ),
           GoRoute(
             path: AppRoutes.adminMfaSetup,
-            builder: (context, state) => const AdminMfaSetupScreen(),
+            builder: (context, state) =>
+                AdminMfaSetupScreen(next: state.uri.queryParameters['next']),
           ),
           GoRoute(
             path: AppRoutes.adminInvitations,
