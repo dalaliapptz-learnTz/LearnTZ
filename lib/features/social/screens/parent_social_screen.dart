@@ -220,8 +220,14 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
       // Also provisions the independent social profile. Server authenticates
       // auth.uid() and verifies the account is a Parent.
       await _repo.getMyParentSocialProfile();
-      ref.invalidate(parentSocialFeedProvider(null));
-      final page = await ref.read(parentSocialFeedProvider(null).future);
+      final scope = _selectedTab == 1 ? 'shorts' : 'trending_posts';
+      SocialFeedPage page;
+      if (scope == 'trending_posts') {
+        ref.invalidate(parentSocialFeedProvider(null));
+        page = await ref.read(parentSocialFeedProvider(null).future);
+      } else {
+        page = await _repo.getParentSocialFeed(scope: scope);
+      }
       if (mounted) {
         setState(() {
           _page = page;
@@ -248,19 +254,34 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
     }
     setState(() => _loadingMore = true);
     try {
-      final next = await _repo.getParentSocialFeed(cursor: page.nextCursor);
+      final scope = _selectedTab == 1 ? 'shorts' : 'trending_posts';
+      final next = await _repo.getParentSocialFeed(
+        cursor: page.nextCursor,
+        scope: scope,
+      );
       if (mounted) {
+        final seen = {for (final p in page.posts) p.id};
+        final deduped = [
+          ...page.posts,
+          for (final p in next.posts)
+            if (seen.add(p.id)) p,
+        ];
         setState(() {
           _page = SocialFeedPage(
-            posts: [...page.posts, ...next.posts],
+            posts: deduped,
             hasMore: next.hasMore,
             nextCursor: next.nextCursor,
           );
           _loadingMore = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loadingMore = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingMore = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(formatUserFriendlyError(e))),
+        );
+      }
     }
   }
 
@@ -424,6 +445,7 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
             onSelect: (index) {
               if (index == _selectedTab) return;
               setState(() => _selectedTab = index);
+              _load();
             },
           ),
           const Divider(height: 1),
@@ -858,11 +880,40 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                   children: [
                                     TextButton.icon(
                                       onPressed: () async {
-                                        await _repo.toggleParentReaction(
-                                          postId: post.id,
-                                          reactionType: 'helpful',
-                                        );
-                                        await _load();
+                                        final wasReacted = post.viewerHasReacted;
+                                        setState(() {
+                                          final cur = _page;
+                                          if (cur == null) return;
+                                          _page = SocialFeedPage(
+                                            posts: [
+                                              for (final p in cur.posts)
+                                                if (p.id == post.id)
+                                                  p.copyWith(
+                                                    viewerHasReacted:
+                                                        !wasReacted,
+                                                    likesCount:
+                                                        (p.likesCount +
+                                                                (wasReacted
+                                                                    ? -1
+                                                                    : 1))
+                                                            .clamp(0, 1 << 30),
+                                                  )
+                                                else
+                                                  p,
+                                            ],
+                                            hasMore: cur.hasMore,
+                                            nextCursor: cur.nextCursor,
+                                          );
+                                        });
+                                        try {
+                                          await _repo.toggleParentReaction(
+                                            postId: post.id,
+                                            reactionType: 'helpful',
+                                          );
+                                        } catch (e) {
+                                          if (!mounted) return;
+                                          await _load();
+                                        }
                                       },
                                       icon: Icon(
                                         post.viewerHasReacted
@@ -880,10 +931,39 @@ class _ParentSocialScreenState extends ConsumerState<ParentSocialScreen> {
                                     ),
                                     TextButton.icon(
                                       onPressed: () async {
-                                        await _repo.toggleParentSocialShare(
-                                          post.id,
-                                        );
-                                        await _load();
+                                        final wasShared = post.viewerHasShared;
+                                        setState(() {
+                                          final cur = _page;
+                                          if (cur == null) return;
+                                          _page = SocialFeedPage(
+                                            posts: [
+                                              for (final p in cur.posts)
+                                                if (p.id == post.id)
+                                                  p.copyWith(
+                                                    viewerHasShared:
+                                                        !wasShared,
+                                                    sharesCount:
+                                                        (p.sharesCount +
+                                                                (wasShared
+                                                                    ? -1
+                                                                    : 1))
+                                                            .clamp(0, 1 << 30),
+                                                  )
+                                                else
+                                                  p,
+                                            ],
+                                            hasMore: cur.hasMore,
+                                            nextCursor: cur.nextCursor,
+                                          );
+                                        });
+                                        try {
+                                          await _repo.toggleParentSocialShare(
+                                            post.id,
+                                          );
+                                        } catch (e) {
+                                          if (!mounted) return;
+                                          await _load();
+                                        }
                                       },
                                       icon: const Icon(Icons.share_outlined),
                                       label: Text('${post.sharesCount}'),

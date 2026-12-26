@@ -432,10 +432,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             queryParameters: {'next': state.uri.toString()},
           ).toString();
         }
-        final adminCapabilities = ref
-            .read(adminCapabilitiesProvider)
-            .asData
-            ?.value;
+        final adminCapabilitiesAsync = ref.read(adminCapabilitiesProvider);
+        if (adminCapabilitiesAsync.isLoading) {
+          return null;
+        }
+        final adminCapabilities = adminCapabilitiesAsync.asData?.value;
         if (path == AppRoutes.curriculumAdmin) {
           final staffCapabilities = ref
               .read(curriculumStaffCapabilitiesProvider)
@@ -481,10 +482,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             queryParameters: {'next': state.uri.toString()},
           ).toString();
         }
-        final adminCapabilities = ref
-            .read(adminCapabilitiesProvider)
-            .asData
-            ?.value;
+        final adminCapabilitiesAsync = ref.read(adminCapabilitiesProvider);
+        if (adminCapabilitiesAsync.isLoading) {
+          return null;
+        }
+        final adminCapabilities = adminCapabilitiesAsync.asData?.value;
         if (adminCapabilities != null && adminCapabilities.canAccessAdmin) {
           final mfaRedirect = adminMfaRedirectFor(
             adminCapabilities,
@@ -495,10 +497,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (isSignedIn && path == AppRoutes.adminLogin) {
-        final adminCapabilities = ref
-            .read(adminCapabilitiesProvider)
-            .asData
-            ?.value;
+        final adminCapabilitiesAsync = ref.read(adminCapabilitiesProvider);
+        if (adminCapabilitiesAsync.isLoading) {
+          return null;
+        }
+        final adminCapabilities = adminCapabilitiesAsync.asData?.value;
         final isMfaVerified = ref.read(adminSessionMfaVerifiedProvider);
         var isAal2 = false;
         try {
@@ -652,10 +655,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.learnerDashboard;
       }
       if (isSignedIn && (path == AppRoutes.welcome || path == AppRoutes.home)) {
-        final adminCapabilities = ref
-            .read(adminCapabilitiesProvider)
-            .asData
-            ?.value;
+        final adminCapabilitiesAsync = ref.read(adminCapabilitiesProvider);
+        if (adminCapabilitiesAsync.isLoading) {
+          return null;
+        }
+        final adminCapabilities = adminCapabilitiesAsync.asData?.value;
         if (adminCapabilities != null && adminCapabilities.canAccessAdmin) {
           return AppRoutes.adminDashboard;
         }
@@ -767,7 +771,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.parentChildren,
-            builder: (context, state) => const ParentDashboardScreen(),
+            redirect: (_, _) => AppRoutes.parentDashboard,
           ),
           // Self-service teacher access application (Increment A1). Lives
           // under /account (signed-in protected, child-mode blocked by the

@@ -15,12 +15,13 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/utils/user_friendly_error.dart';
 import '../../../core/widgets/post_timestamp.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../comments/comment_models.dart';
+import '../../comments/widgets/comments_section.dart';
 import '../../learning/learning_models.dart';
 import '../../learning/learning_providers.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import '../video_thumbnail_extractor.dart';
-import '../widgets/social_comments_sheet.dart';
 import '../widgets/social_feed_layout.dart';
 import '../widgets/social_media_gallery.dart';
 import '../widgets/social_shorts_feed.dart';
@@ -1063,12 +1064,19 @@ class _PostCard extends ConsumerWidget {
     showSocialSheet<void>(
       context: context,
       title: 'Academic Discussion & Answers',
-      builder: (_) => SocialCommentsSheet(
-        postId: post.id,
-        viewerLearnerId: viewerLearnerId,
-        sessionToken: sessionToken,
-        isReadOnly: isReadOnly,
-        onCommentAdded: onReactionChanged,
+      builder: (_) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: CommentsSection(
+          target: CommentTarget(
+            type: CommentTargetType.socialPost,
+            id: post.id,
+          ),
+          actorRole: 'learner',
+          actorLearnerId: viewerLearnerId,
+          sessionToken: sessionToken,
+          shrinkWrap: true,
+          onCommentCountChanged: onReactionChanged,
+        ),
       ),
     );
   }

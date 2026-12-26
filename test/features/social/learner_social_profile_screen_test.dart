@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:learntz/core/config/app_environment.dart';
+import 'package:learntz/features/comments/comment_models.dart';
+import 'package:learntz/features/comments/comments_providers.dart';
+import 'package:learntz/features/comments/comments_repository.dart';
 import 'package:learntz/features/learners/models/learner_access_models.dart';
 import 'package:learntz/features/learners/providers/learner_auth_providers.dart';
 import 'package:learntz/features/social/screens/community_feed_screen.dart';
@@ -225,6 +228,9 @@ void main() {
                 [post],
               ),
             ),
+            commentsRepositoryProvider.overrideWithValue(
+              _FakeLearnerCommentsRepo(),
+            ),
             postCommentsProvider((
               postId: 'post-1',
               viewerId: 'learner-1',
@@ -263,6 +269,28 @@ void main() {
       );
     },
   );
+}
+
+class _FakeLearnerCommentsRepo extends CommentsRepository {
+  _FakeLearnerCommentsRepo()
+    : super(
+        supabase: SupabaseClient(
+          'https://example.supabase.co',
+          'anon-key',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        ),
+      );
+
+  @override
+  Future<CommentsPage> getComments({
+    required CommentTarget target,
+    String sort = 'newest',
+    DateTime? cursorCreatedAt,
+    String? cursorId,
+    int limit = 20,
+    String? viewerLearnerId,
+    String? sessionToken,
+  }) async => const CommentsPage(comments: [], hasMore: false);
 }
 
 class _UnavailableProfileRepository extends _ProfileRepository {

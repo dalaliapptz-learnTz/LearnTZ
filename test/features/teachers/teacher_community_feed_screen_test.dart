@@ -8,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:learntz/core/routing/app_router.dart';
+import 'package:learntz/features/comments/comment_models.dart';
+import 'package:learntz/features/comments/comments_providers.dart';
+import 'package:learntz/features/comments/comments_repository.dart';
 import 'package:learntz/features/social/social_models.dart';
 import 'package:learntz/features/social/social_providers.dart';
 import 'package:learntz/features/social/social_repository.dart';
@@ -368,10 +371,77 @@ GoRouter _router() => GoRouter(
   ],
 );
 
+class _FakeTeacherCommentsRepo extends CommentsRepository {
+  _FakeTeacherCommentsRepo() : super(supabase: _fakeClient());
+
+  final List<UnifiedComment> store = [
+    UnifiedComment(
+      id: 'c-1',
+      targetType: 'social_post',
+      targetId: 'post-1',
+      authorKind: 'learner',
+      authorDisplayName: 'Baraka',
+      authorLearnerId: 'learner-9',
+      content: 'Try fraction walls first.',
+      createdAt: DateTime(2026, 12, 13, 9, 30),
+    ),
+  ];
+
+  final List<Map<String, dynamic>> created = [];
+
+  @override
+  Future<CommentsPage> getComments({
+    required CommentTarget target,
+    String sort = 'newest',
+    DateTime? cursorCreatedAt,
+    String? cursorId,
+    int limit = 20,
+    String? viewerLearnerId,
+    String? sessionToken,
+  }) async {
+    return CommentsPage(
+      comments: List<UnifiedComment>.from(store),
+      hasMore: false,
+    );
+  }
+
+  @override
+  Future<UnifiedComment> createComment({
+    required CommentTarget target,
+    required String content,
+    required String actorRole,
+    String? parentCommentId,
+    String? actorLearnerId,
+    String? actorSchoolPageId,
+    String? sessionToken,
+    List<CommentAttachment> attachments = const [],
+  }) async {
+    created.add({
+      'targetId': target.id,
+      'content': content,
+      'actorRole': actorRole,
+      'parentCommentId': parentCommentId,
+    });
+    final c = UnifiedComment(
+      id: 'c-${store.length + 1}',
+      targetType: target.type.wire,
+      targetId: target.id,
+      parentCommentId: parentCommentId,
+      authorKind: actorRole,
+      authorDisplayName: 'Amina Juma',
+      content: content,
+      createdAt: DateTime.now().toUtc(),
+    );
+    store.insert(0, c);
+    return c;
+  }
+}
+
 Future<ProviderContainer> _pump(
   WidgetTester tester,
   _StubSocialRepository social, {
   TeacherProfile? teacherProfile,
+  _FakeTeacherCommentsRepo? commentsRepo,
   Locale locale = const Locale('en'),
   Size size = const Size(1280, 900),
 }) async {
@@ -380,6 +450,9 @@ Future<ProviderContainer> _pump(
   final container = ProviderContainer(
     overrides: [
       socialRepositoryProvider.overrideWithValue(social),
+      commentsRepositoryProvider.overrideWithValue(
+        commentsRepo ?? _FakeTeacherCommentsRepo(),
+      ),
       teacherRepositoryProvider.overrideWithValue(teacherRepo),
       myTeacherProfileProvider.overrideWith((ref) async {
         return teacherRepo.getMyTeacherProfile();
@@ -666,20 +739,9 @@ void main() {
       tester,
     ) async {
       final social = _StubSocialRepository()
-        ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false)
-        ..comments = [
-          PostComment(
-            id: 'c-1',
-            postId: 'post-1',
-            authorLearnerId: 'learner-9',
-            authorKind: 'learner',
-            authorDisplayName: 'Baraka',
-            authorAvatarPreset: 'owl_scholar',
-            content: 'Try fraction walls first.',
-            createdAt: DateTime(2026, 12, 13, 9, 30),
-          ),
-        ];
-      await _pump(tester, social);
+        ..feedPage = SocialFeedPage(posts: [_post()], hasMore: false);
+      final commentsRepo = _FakeTeacherCommentsRepo();
+      await _pump(tester, social, commentsRepo: commentsRepo);
       await tester.ensureVisible(find.byIcon(Icons.chat_bubble_outline));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.chat_bubble_outline));
@@ -687,18 +749,16 @@ void main() {
       expect(find.text('Try fraction walls first.'), findsOneWidget);
 
       await tester.enterText(
-        find.widgetWithText(
-          TextField,
-          'Write a helpful academic answer or tip...',
-        ),
+        find.widgetWithText(TextField, 'Write a comment...'),
         'Great suggestion — visuals first, then symbols.',
       );
       await tester.tap(find.byIcon(Icons.send));
       await tester.pumpAndSettle();
-      expect(social.addCommentCalls, hasLength(1));
-      expect(social.addCommentCalls.first['parentCommentId'], isNull);
+      expect(commentsRepo.created, hasLength(1));
+      expect(commentsRepo.created.first['actorRole'], 'teacher');
+      expect(commentsRepo.created.first['parentCommentId'], isNull);
       expect(
-        (social.addCommentCalls.first['content'] as String?)?.contains(
+        (commentsRepo.created.first['content'] as String?)?.contains(
           'visuals first',
         ),
         isTrue,

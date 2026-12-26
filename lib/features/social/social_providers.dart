@@ -597,6 +597,8 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
   bool applyAuthorFollowState({
     String? authorLearnerId,
     String? authorTeacherUserId,
+    String? authorParentUserId,
+    String? schoolPageId,
     required bool isFollowing,
   }) {
     final current = state.asData?.value;
@@ -607,7 +609,10 @@ class SocialFeedNotifier extends AsyncNotifier<SocialFeedState> {
         if ((authorTeacherUserId != null &&
                 p.authorTeacherUserId == authorTeacherUserId) ||
             (authorLearnerId != null &&
-                p.authorLearnerId == authorLearnerId)) ...[
+                p.authorLearnerId == authorLearnerId) ||
+            (authorParentUserId != null &&
+                p.authorParentUserId == authorParentUserId) ||
+            (schoolPageId != null && p.schoolPageId == schoolPageId)) ...[
           () {
             matched = true;
             final delta = isFollowing == p.viewerIsFollowingAuthor
@@ -1314,6 +1319,8 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
   bool applyAuthorFollowState({
     String? authorLearnerId,
     String? authorTeacherUserId,
+    String? authorParentUserId,
+    String? schoolPageId,
     required bool isFollowing,
   }) {
     final current = state.asData?.value;
@@ -1324,7 +1331,10 @@ class TeacherFeedNotifier extends AsyncNotifier<TeacherFeedState> {
         if ((authorTeacherUserId != null &&
                 p.authorTeacherUserId == authorTeacherUserId) ||
             (authorLearnerId != null &&
-                p.authorLearnerId == authorLearnerId)) ...[
+                p.authorLearnerId == authorLearnerId) ||
+            (authorParentUserId != null &&
+                p.authorParentUserId == authorParentUserId) ||
+            (schoolPageId != null && p.schoolPageId == schoolPageId)) ...[
           () {
             matched = true;
             final delta = isFollowing == p.viewerIsFollowingAuthor

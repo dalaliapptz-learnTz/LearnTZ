@@ -18,6 +18,8 @@ import '../../../core/storage/profile_picture_service.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/utils/user_friendly_error.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../comments/comment_models.dart';
+import '../../comments/widgets/comments_section.dart';
 import '../../social/social_models.dart';
 import '../../social/social_providers.dart';
 import '../../social/video_thumbnail_extractor.dart';
@@ -27,7 +29,6 @@ import '../../social/widgets/social_author_avatar.dart';
 import '../../social/widgets/social_post_widgets.dart';
 import '../../social/widgets/teacher_shorts_feed.dart';
 import '../../social/widgets/social_sheet_chrome.dart';
-import '../../social/widgets/teacher_comments_sheet.dart';
 import '../teacher_models.dart';
 import '../teacher_providers.dart';
 import '../widgets/teacher_workspace_state_widgets.dart';
@@ -643,10 +644,17 @@ class _TeacherPostCard extends ConsumerWidget {
     showSocialSheet<void>(
       context: context,
       title: 'Academic Discussion & Answers',
-      builder: (_) => TeacherCommentsSheet(
-        postId: post.id,
-        isReadOnly: !isInteractive,
-        onCommentAdded: onChanged,
+      builder: (_) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: CommentsSection(
+          target: CommentTarget(
+            type: CommentTargetType.socialPost,
+            id: post.id,
+          ),
+          actorRole: 'teacher',
+          shrinkWrap: true,
+          onCommentCountChanged: onChanged,
+        ),
       ),
     );
   }

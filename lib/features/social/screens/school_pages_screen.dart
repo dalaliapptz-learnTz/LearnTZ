@@ -86,20 +86,30 @@ class _SchoolPageDirectoryScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final session = ref.watch(supabaseClientProvider)?.auth.currentSession;
+    final accountRole =
+        (session?.user.userMetadata?['account_role'] as String?)
+            ?.trim()
+            .toLowerCase();
+    final canCreateSchoolPage = accountRole == 'teacher';
+    final canViewApplications =
+        accountRole == 'teacher' || accountRole == 'school';
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.schoolPagesTitle),
         actions: [
-          IconButton(
-            tooltip: 'Create School Page',
-            onPressed: () => context.push('/schools/create'),
-            icon: const Icon(Icons.add_business_outlined),
-          ),
-          IconButton(
-            tooltip: l10n.schoolPagesApplications,
-            onPressed: () => context.push('/schools/applications'),
-            icon: const Icon(Icons.assignment_outlined),
-          ),
+          if (canCreateSchoolPage)
+            IconButton(
+              tooltip: 'Create School Page',
+              onPressed: () => context.push('/schools/create'),
+              icon: const Icon(Icons.add_business_outlined),
+            ),
+          if (canViewApplications)
+            IconButton(
+              tooltip: l10n.schoolPagesApplications,
+              onPressed: () => context.push('/schools/applications'),
+              icon: const Icon(Icons.assignment_outlined),
+            ),
         ],
       ),
       body: Column(
@@ -216,10 +226,16 @@ class _SchoolPageDirectoryScreenState
                                     color: Color(0xff0f4c81),
                                   ),
                                 )
-                              : const Chip(
+                              : Chip(
                                   label: Text(
-                                    'Pending verification',
-                                    style: TextStyle(fontSize: 11),
+                                    switch (page['verification_status']
+                                        ?.toString()) {
+                                      'pending' => 'Pending verification',
+                                      'rejected' => 'Verification rejected',
+                                      'revoked' => 'Verification revoked',
+                                      _ => 'Unverified',
+                                    },
+                                    style: const TextStyle(fontSize: 11),
                                   ),
                                   visualDensity: VisualDensity.compact,
                                 ),
@@ -258,6 +274,93 @@ class _SchoolPublicPageScreenState
     _page = repo.getSchoolPagePublicProfile(widget.schoolPageId);
     _posts = repo.getSchoolPagePosts(widget.schoolPageId);
     _media = repo.getSchoolPageMedia(widget.schoolPageId);
+  }
+
+  Future<void> _reportSchoolPage(BuildContext context) async {
+    String reason = 'inappropriate_content';
+    final detailsController = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Report School Page'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: reason,
+                decoration: const InputDecoration(
+                  labelText: 'Reason',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'inappropriate_content',
+                    child: Text('Inappropriate content'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'misinformation',
+                    child: Text('Misinformation'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'impersonation',
+                    child: Text('Impersonation'),
+                  ),
+                  DropdownMenuItem(value: 'spam', child: Text('Spam')),
+                  DropdownMenuItem(
+                    value: 'safety_concern',
+                    child: Text('Safety concern'),
+                  ),
+                  DropdownMenuItem(value: 'other', child: Text('Other')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => reason = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: detailsController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Additional details (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Submit Report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final details = detailsController.text.trim();
+    detailsController.dispose();
+    if (submitted != true || !mounted) return;
+    try {
+      await ref.read(socialRepositoryProvider).reportSchoolContentOrPage(
+            targetType: 'school_page',
+            targetId: widget.schoolPageId,
+            reasonCategory: reason,
+            details: details.isEmpty ? null : details,
+          );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report submitted for review.')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(formatUserFriendlyError(error))),
+      );
+    }
   }
 
   @override
@@ -439,6 +542,20 @@ class _SchoolPublicPageScreenState
                       null)
                     Builder(
                       builder: (context) {
+                        final session = ref
+                            .watch(supabaseClientProvider)
+                            ?.auth
+                            .currentSession;
+                        final accountRole =
+                            (session?.user.userMetadata?['account_role']
+                                    as String?)
+                                ?.trim()
+                                .toLowerCase();
+                        final viewerRole = accountRole == 'teacher'
+                            ? 'teacher'
+                            : accountRole == 'learner'
+                                ? 'learner'
+                                : 'parent';
                         final followState = ref.watch(
                           globalFollowStateProvider,
                         );
@@ -453,7 +570,7 @@ class _SchoolPublicPageScreenState
                               await ref
                                   .read(globalFollowStateProvider.notifier)
                                   .toggleFollow(
-                                    viewerRole: 'parent',
+                                    viewerRole: viewerRole,
                                     targetKind: 'school',
                                     targetId: widget.schoolPageId,
                                     currentFollowing: isFollowing,
@@ -508,6 +625,14 @@ class _SchoolPublicPageScreenState
                       ),
                       icon: const Icon(Icons.edit_outlined),
                       label: const Text('Manage'),
+                    ),
+                  if (ref.watch(supabaseClientProvider)?.auth.currentSession !=
+                          null &&
+                      school['viewer_is_manager'] != true)
+                    OutlinedButton.icon(
+                      onPressed: () => _reportSchoolPage(context),
+                      icon: const Icon(Icons.flag_outlined),
+                      label: const Text('Report'),
                     ),
                 ],
               ),
@@ -683,16 +808,35 @@ class _SchoolPublicPageScreenState
                   margin: const EdgeInsets.only(top: 12),
                   child: Padding(
                     padding: const EdgeInsets.all(8),
-                    child: CommentsSection(
-                      target: CommentTarget(
-                        type: school['is_official_platform_page'] == true
-                            ? CommentTargetType.countryPage
-                            : CommentTargetType.schoolPage,
-                        id: widget.schoolPageId,
-                      ),
-                      actorRole: 'parent',
-                      canModerateTarget: school['can_manage'] == true,
-                      shrinkWrap: true,
+                    child: Builder(
+                      builder: (context) {
+                        final session = ref
+                            .watch(supabaseClientProvider)
+                            ?.auth
+                            .currentSession;
+                        final accountRole =
+                            (session?.user.userMetadata?['account_role']
+                                    as String?)
+                                ?.trim()
+                                .toLowerCase();
+                        final actorRole = accountRole == 'teacher'
+                            ? 'teacher'
+                            : accountRole == 'learner'
+                                ? 'learner'
+                                : 'parent';
+                        return CommentsSection(
+                          target: CommentTarget(
+                            type: school['is_official_platform_page'] == true
+                                ? CommentTargetType.countryPage
+                                : CommentTargetType.schoolPage,
+                            id: widget.schoolPageId,
+                          ),
+                          actorRole: actorRole,
+                          canModerateTarget:
+                              school['viewer_is_manager'] == true,
+                          shrinkWrap: true,
+                        );
+                      },
                     ),
                   ),
                 ),

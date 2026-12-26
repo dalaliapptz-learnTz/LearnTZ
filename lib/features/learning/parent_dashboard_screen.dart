@@ -117,9 +117,17 @@ class ParentDashboardScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
+                      Flexible(
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                          OutlinedButton.icon(
+                            onPressed: () => _openFamilyNotifications(context, ref),
+                            icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                            label: const Text('Family Alerts'),
+                          ),
                           OutlinedButton.icon(
                             onPressed: () =>
                                 context.push(AppRoutes.accountSettings),
@@ -145,6 +153,7 @@ class ParentDashboardScreen extends ConsumerWidget {
                             label: const Text('+ Add Child'),
                           ),
                         ],
+                        ),
                       ),
                     ],
                   );
@@ -556,6 +565,19 @@ class _ParentLearnerCard extends ConsumerWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  builder: (_) => _ParentLearnerControlsSheet(
+                    learnerId: learner.learnerId,
+                    learnerName: learner.fullName,
+                  ),
+                ),
+                icon: const Icon(Icons.insights_outlined, size: 16),
+                label: const Text('Academic & Privacy'),
+              ),
+              OutlinedButton.icon(
                 onPressed: () =>
                     context.push(AppRoutes.childDevices(learner.learnerId)),
                 icon: const Icon(Icons.devices_outlined, size: 16),
@@ -607,6 +629,377 @@ class _ParentLearnerCard extends ConsumerWidget {
                 label: Text(l10n.openLearningHubAction),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _openFamilyNotifications(BuildContext context, WidgetRef ref) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => const _ParentNotificationsSheet(),
+  );
+}
+
+class _ParentNotificationsSheet extends ConsumerStatefulWidget {
+  const _ParentNotificationsSheet();
+
+  @override
+  ConsumerState<_ParentNotificationsSheet> createState() =>
+      _ParentNotificationsSheetState();
+}
+
+class _ParentNotificationsSheetState
+    extends ConsumerState<_ParentNotificationsSheet> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    final repo = ref.read(learningRepositoryProvider);
+    _future = repo == null
+        ? Future.value(const [])
+        : repo.listParentNotifications().catchError((_) => <Map<String, dynamic>>[]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = ref.read(learningRepositoryProvider);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Family Alerts & Notifications',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              TextButton(
+                onPressed: repo == null
+                    ? null
+                    : () async {
+                        await repo.markParentNotificationsRead();
+                        if (mounted) setState(_reload);
+                      },
+                child: const Text('Mark All Read'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Flexible(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final items = snapshot.data ?? const [];
+                if (items.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: Text('No family alerts yet.')),
+                  );
+                }
+                return ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  itemBuilder: (_, i) {
+                    final n = items[i];
+                    final isRead = n['is_read'] == true;
+                    return ListTile(
+                      leading: Icon(
+                        isRead
+                            ? Icons.notifications_none
+                            : Icons.notifications_active,
+                        color: isRead ? null : const Color(0xFF0F4C81),
+                      ),
+                      title: Text(n['title']?.toString() ?? ''),
+                      subtitle: Text(n['body']?.toString() ?? ''),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ParentLearnerControlsSheet extends ConsumerStatefulWidget {
+  const _ParentLearnerControlsSheet({
+    required this.learnerId,
+    required this.learnerName,
+  });
+
+  final String learnerId;
+  final String learnerName;
+
+  @override
+  ConsumerState<_ParentLearnerControlsSheet> createState() =>
+      _ParentLearnerControlsSheetState();
+}
+
+class _ParentLearnerControlsSheetState
+    extends ConsumerState<_ParentLearnerControlsSheet> {
+  late Future<Map<String, dynamic>> _detailsFuture;
+  late Future<List<Map<String, dynamic>>> _remindersFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    final repo = ref.read(learningRepositoryProvider);
+    _detailsFuture = repo == null
+        ? Future.value(const {})
+        : repo
+            .getParentLearnerAcademicDetails(widget.learnerId)
+            .catchError((_) => <String, dynamic>{});
+    _remindersFuture = repo == null
+        ? Future.value(const [])
+        : repo
+            .listLearnerStudyReminders(learnerId: widget.learnerId)
+            .catchError((_) => <Map<String, dynamic>>[]);
+  }
+
+  Future<void> _addReminder() async {
+    final repo = ref.read(learningRepositoryProvider);
+    if (repo == null) return;
+    final titleCtrl = TextEditingController(text: 'Daily Study Time');
+    final timeCtrl = TextEditingController(text: '16:30');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Add Study Reminder'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Reminder Title',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: timeCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Time (HH:MM)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final title = titleCtrl.text.trim();
+    final time = timeCtrl.text.trim();
+    titleCtrl.dispose();
+    timeCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+    await repo.upsertLearnerStudyReminder(
+      learnerId: widget.learnerId,
+      title: title,
+      reminderTime: time,
+    );
+    if (mounted) setState(_reload);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = ref.read(learningRepositoryProvider);
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.78,
+      maxChildSize: 0.95,
+      builder: (context, scrollCtrl) => ListView(
+        controller: scrollCtrl,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            '${widget.learnerName} · Academic & Privacy',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _detailsFuture,
+            builder: (context, snapshot) {
+              final data = snapshot.data ?? const {};
+              final allowSharing =
+                  data['allow_classmate_achievement_sharing'] == true;
+              final assessments =
+                  (data['recent_assessments'] as List<dynamic>? ?? const [])
+                      .whereType<Map>()
+                      .toList();
+              final pending =
+                  (data['pending_lessons'] as List<dynamic>? ?? const [])
+                      .whereType<Map>()
+                      .toList();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Allow Score-Free Achievement Sharing'),
+                    subtitle: const Text(
+                      'Guardian-only control. Never shares numeric grades or quiz percentages.',
+                    ),
+                    value: allowSharing,
+                    onChanged: repo == null
+                        ? null
+                        : (val) async {
+                            await repo.setLearnerAchievementSharing(
+                              learnerId: widget.learnerId,
+                              allow: val,
+                            );
+                            if (mounted) setState(_reload);
+                          },
+                  ),
+                  if (allowSharing && repo != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          await repo.shareAchievementToCommunity(
+                            learnerId: widget.learnerId,
+                            achievementTitle: 'Consistent Learning Streak',
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Score-free milestone shared to Community.',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.share_outlined, size: 16),
+                        label: const Text('Share Milestone (Score-Free)'),
+                      ),
+                    ),
+                  const Divider(height: 24),
+                  Text(
+                    'Recent Assessments (${assessments.length})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  if (assessments.isEmpty)
+                    const Text('No assessment attempts recorded yet.')
+                  else
+                    ...assessments.map(
+                      (a) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          a['passed'] == true
+                              ? Icons.check_circle_outline
+                              : Icons.pending_outlined,
+                        ),
+                        title: Text(
+                          a['topic_title']?.toString() ?? 'Topic Assessment',
+                        ),
+                        trailing: Text('${a['score_percent'] ?? 0}%'),
+                      ),
+                    ),
+                  const Divider(height: 24),
+                  Text(
+                    'Pending Lessons (${pending.length})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  if (pending.isEmpty)
+                    const Text('No in-progress lessons right now.')
+                  else
+                    ...pending.map(
+                      (l) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l['lesson_title']?.toString() ?? 'Lesson'),
+                        subtitle: Text(l['topic_title']?.toString() ?? ''),
+                        trailing: Text('${l['reading_progress_percent'] ?? 0}%'),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const Divider(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Study Reminders',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _addReminder,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add'),
+              ),
+            ],
+          ),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _remindersFuture,
+            builder: (context, snapshot) {
+              final reminders = snapshot.data ?? const [];
+              if (reminders.isEmpty) {
+                return const Text('No study reminders scheduled.');
+              }
+              return Column(
+                children: reminders
+                    .map(
+                      (r) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.alarm_outlined),
+                        title: Text(r['title']?.toString() ?? ''),
+                        subtitle: Text(r['reminder_time']?.toString() ?? ''),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: repo == null
+                              ? null
+                              : () async {
+                                  await repo.deleteLearnerStudyReminder(
+                                    r['id'].toString(),
+                                  );
+                                  if (mounted) setState(_reload);
+                                },
+                        ),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
           ),
         ],
       ),

@@ -344,6 +344,15 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
                 showCatalogueNotice: catalogueAsync.hasError,
               ),
               const SizedBox(height: 14),
+              if (profile.verificationStatus ==
+                  TeacherVerificationStatus.verified) ...[
+                _TeacherSchoolAssociationCard(
+                  countryCode: profile.countryCode,
+                  currentSchoolName: schoolName,
+                  isSuspended: isSuspended,
+                ),
+                const SizedBox(height: 14),
+              ],
               _buildSpecialisations(l10n, catalogue, isSuspended: isSuspended),
             ],
           ),
@@ -715,6 +724,171 @@ class _ReadOnlyField extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _TeacherSchoolAssociationCard extends ConsumerStatefulWidget {
+  const _TeacherSchoolAssociationCard({
+    required this.countryCode,
+    required this.currentSchoolName,
+    required this.isSuspended,
+  });
+
+  final String countryCode;
+  final String currentSchoolName;
+  final bool isSuspended;
+
+  @override
+  ConsumerState<_TeacherSchoolAssociationCard> createState() =>
+      _TeacherSchoolAssociationCardState();
+}
+
+class _TeacherSchoolAssociationCardState
+    extends ConsumerState<_TeacherSchoolAssociationCard> {
+  bool _busy = false;
+  late Future<List<Map<String, dynamic>>> _associationsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _associationsFuture = ref
+        .read(socialRepositoryProvider)
+        .getMyTeacherSchoolAssociations()
+        .catchError((_) => <Map<String, dynamic>>[]);
+  }
+
+  Future<void> _requestAssociation() async {
+    final repo = ref.read(socialRepositoryProvider);
+    final pages = await repo.searchSchoolPages(
+      countryCode: widget.countryCode,
+      pageSize: 30,
+    );
+    if (!mounted) return;
+    final candidates = pages
+        .where((p) => p['school_id'] != null)
+        .toList();
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No active school pages found in your country.'),
+        ),
+      );
+      return;
+    }
+    String selectedSchoolId = candidates.first['school_id'].toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Request School Association'),
+          content: DropdownButtonFormField<String>(
+            initialValue: selectedSchoolId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'School',
+              border: OutlineInputBorder(),
+            ),
+            items: candidates
+                .map(
+                  (p) => DropdownMenuItem(
+                    value: p['school_id'].toString(),
+                    child: Text(
+                      p['display_name']?.toString() ?? 'School',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (v) {
+              if (v != null) setDialogState(() => selectedSchoolId = v);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Send Request'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await repo.requestSchoolTeacherAssociation(selectedSchoolId);
+      if (!mounted) return;
+      setState(() {
+        _reload();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('School association request sent.')),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(formatUserFriendlyError(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _associationsFuture,
+        builder: (context, snapshot) {
+          final items = snapshot.data ?? const [];
+          final active = items
+              .where((a) => a['status'] == 'active')
+              .firstOrNull;
+          final pending = items
+              .where((a) => a['status'] == 'pending')
+              .firstOrNull;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'School Association',
+                style: LearnTzTypography.h4.copyWith(
+                  color: LearnTzColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: LearnTzSpacing.xs),
+              Text(
+                active != null
+                    ? 'Associated with ${widget.currentSchoolName}'
+                    : pending != null
+                        ? 'Association request pending school approval'
+                        : 'Not associated with a school page yet.',
+                style: LearnTzTypography.bodyRegular.copyWith(
+                  color: LearnTzColors.textSecondary,
+                ),
+              ),
+              if (!widget.isSuspended && active == null && pending == null) ...[
+                const SizedBox(height: LearnTzSpacing.sm),
+                AppButton(
+                  label: 'Request School Association',
+                  variant: AppButtonVariant.outlined,
+                  icon: Icons.account_balance_outlined,
+                  onPressed: _busy ? null : _requestAssociation,
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

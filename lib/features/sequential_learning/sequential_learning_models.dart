@@ -335,4 +335,30 @@ class PendingOfflineEvidence {
   final int completionPercent;
   final String payloadHash;
   final DateTime recordedAt;
+
+  Map<String, dynamic> toJson() => {
+        'learner_id': learnerId,
+        'lesson_id': lessonId,
+        'stage_code': stageCode.wireValue,
+        'dwell_seconds': dwellSeconds,
+        'completion_percent': completionPercent,
+        'payload_hash': payloadHash,
+        'recorded_at': recordedAt.toIso8601String(),
+      };
+
+  factory PendingOfflineEvidence.fromJson(Map<String, dynamic> json) {
+    return PendingOfflineEvidence(
+      learnerId: json['learner_id']?.toString() ?? '',
+      lessonId: json['lesson_id']?.toString() ?? '',
+      stageCode: LessonStageCode.fromWire(
+        json['stage_code']?.toString() ?? 'content',
+      ),
+      dwellSeconds: (json['dwell_seconds'] as num?)?.toInt() ?? 0,
+      completionPercent: (json['completion_percent'] as num?)?.toInt() ?? 0,
+      payloadHash: json['payload_hash']?.toString() ?? '',
+      recordedAt:
+          DateTime.tryParse(json['recorded_at']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
 }

@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design_system/components/components.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../learning/learning_providers.dart';
+import '../learning/learning_screens.dart' show LessonContentBlocksView;
 import 'sequential_learning_models.dart';
 import 'sequential_learning_providers.dart';
 
@@ -60,6 +62,7 @@ class _SequentialLessonScreenState
   @override
   Widget build(BuildContext context) {
     final lesson = widget.lesson;
+    final detailAsync = ref.watch(lessonDetailProvider(lesson.lessonId));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -71,6 +74,26 @@ class _SequentialLessonScreenState
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          detailAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(),
+            ),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (detail) {
+              if (detail.contentBlocks.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: LessonContentBlocksView(
+                  blocks: detail.contentBlocks,
+                  lessonId: lesson.lessonId,
+                  learnerId: widget.learnerId,
+                ),
+              );
+            },
+          ),
           if (_statusMessage != null) ...[
             AppCard(
               child: Text(_statusMessage!, style: LearnTzTypography.bodyRegular),

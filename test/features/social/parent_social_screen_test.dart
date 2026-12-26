@@ -37,7 +37,23 @@ class _ParentSocialRepo extends SocialRepository {
   Future<SocialFeedPage> getParentSocialFeed({
     SocialFeedCursor? cursor,
     int limit = 20,
-  }) async => SocialFeedPage(posts: feedPosts, hasMore: false);
+    String scope = 'trending_posts',
+  }) async => SocialFeedPage(
+    posts: scope == 'shorts'
+        ? feedPosts
+            .where(
+              (p) => p.effectiveMedia.any(
+                (m) =>
+                    m.isVideo &&
+                    m.durationSeconds != null &&
+                    m.durationSeconds! > 0 &&
+                    m.durationSeconds! <= 60,
+              ),
+            )
+            .toList()
+        : feedPosts,
+    hasMore: false,
+  );
 
   @override
   Future<Map<String, dynamic>?> getParentSocialPublicProfile({

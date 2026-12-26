@@ -63,6 +63,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
   List<Map<String, dynamic>> _media = const [];
   List<Map<String, dynamic>> _comments = const [];
   List<Map<String, dynamic>> _staff = const [];
+  List<Map<String, dynamic>> _teacherAssociations = const [];
   Map<String, dynamic> _analytics = const {};
   SocialFeedPage? _globalFeed;
   bool _globalFeedLoading = false;
@@ -125,6 +126,12 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
         _repo.getSchoolPageStaff(widget.schoolPageId).catchError((_) => <Map<String, dynamic>>[]),
         _repo.getSchoolPageComments(widget.schoolPageId).catchError((_) => <Map<String, dynamic>>[]),
         _repo.getSchoolPageAnalytics(widget.schoolPageId).catchError((_) => <String, dynamic>{}),
+        if (profile['school_id'] != null)
+          _repo
+              .getSchoolTeacherAssociations(profile['school_id'].toString())
+              .catchError((_) => <Map<String, dynamic>>[])
+        else
+          Future.value(<Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
       _displayName.text = profile['display_name']?.toString() ?? '';
@@ -146,6 +153,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
         _staff = results[2] as List<Map<String, dynamic>>;
         _comments = results[3] as List<Map<String, dynamic>>;
         _analytics = results[4] as Map<String, dynamic>;
+        _teacherAssociations = results[5] as List<Map<String, dynamic>>;
         _loading = false;
       });
     } catch (e) {
@@ -917,7 +925,10 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
                   DropdownMenuItem(value: 'administrator', child: Text('Administrator')),
                   DropdownMenuItem(value: 'editor', child: Text('Editor')),
                   DropdownMenuItem(value: 'moderator', child: Text('Moderator')),
-                  DropdownMenuItem(value: 'analyst', child: Text('Analyst')),
+                  DropdownMenuItem(
+                    value: 'communications_manager',
+                    child: Text('Communications Manager'),
+                  ),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _staffRole = v);
@@ -949,6 +960,74 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
           ),
         ),
       ),
+      const SizedBox(height: 20),
+      Text(
+        'Associated Teachers (${_teacherAssociations.length})',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      if (_teacherAssociations.isEmpty)
+        const Card(
+          child: ListTile(
+            title: Text('No teacher association requests yet.'),
+          ),
+        )
+      else
+        ..._teacherAssociations.map((assoc) {
+          final status = assoc['status']?.toString() ?? 'pending';
+          final assocId = assoc['id']?.toString() ?? '';
+          return Card(
+            child: ListTile(
+              title: Text('Teacher ${assoc['teacher_user_id'] ?? ''}'),
+              subtitle: Text('Status: $status'),
+              trailing: status == 'pending'
+                  ? Wrap(
+                      spacing: 4,
+                      children: [
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  await _repo.reviewSchoolTeacherAssociation(
+                                    assocId,
+                                    approve: true,
+                                  );
+                                  await _loadAll();
+                                },
+                          child: const Text('Approve'),
+                        ),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  await _repo.reviewSchoolTeacherAssociation(
+                                    assocId,
+                                    approve: false,
+                                    reason: 'Declined by school manager',
+                                  );
+                                  await _loadAll();
+                                },
+                          child: const Text('Reject'),
+                        ),
+                      ],
+                    )
+                  : status == 'active'
+                      ? TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  await _repo.terminateSchoolTeacherAssociation(
+                                    assocId,
+                                    'Terminated by school manager',
+                                  );
+                                  await _loadAll();
+                                },
+                          child: const Text('Terminate'),
+                        )
+                      : Chip(label: Text(status)),
+            ),
+          );
+        }),
     ],
   );
 

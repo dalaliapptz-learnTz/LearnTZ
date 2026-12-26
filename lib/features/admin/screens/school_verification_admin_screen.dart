@@ -369,6 +369,30 @@ class _SchoolVerificationAdminScreenState
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Manage LearnEA Official Page',
+            icon: const Icon(Icons.public),
+            onPressed: () async {
+              try {
+                final page = await _repository.getLearnEAProfile();
+                if (!context.mounted) return;
+                final id = page?['id']?.toString();
+                if (id != null && id.isNotEmpty) {
+                  context.push('/schools/$id/manage');
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('LearnEA Official Page not found.')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(formatUserFriendlyError(e))),
+                  );
+                }
+              }
+            },
+          ),
           DropdownButtonHideUnderline(
             child: DropdownButton<String?>(
               value: _countryFilter,

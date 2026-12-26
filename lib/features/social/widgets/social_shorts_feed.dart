@@ -5,10 +5,11 @@ import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_navigator.dart';
 import '../../../core/routing/app_router.dart';
+import '../../comments/comment_models.dart';
+import '../../comments/widgets/comments_section.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import '../screens/moderation_report_dialog.dart';
-import 'social_comments_sheet.dart';
 import 'social_media_gallery.dart';
 import 'social_author_avatar.dart';
 import 'social_post_widgets.dart';
@@ -428,12 +429,19 @@ class _ShortPage extends ConsumerWidget {
     showSocialSheet<void>(
       context: context,
       title: 'Academic Discussion & Answers',
-      builder: (_) => SocialCommentsSheet(
-        postId: post.id,
-        viewerLearnerId: viewerLearnerId,
-        sessionToken: sessionToken,
-        isReadOnly: false,
-        onCommentAdded: feedNotifier.refresh,
+      builder: (_) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: CommentsSection(
+          target: CommentTarget(
+            type: CommentTargetType.socialPost,
+            id: post.id,
+          ),
+          actorRole: 'learner',
+          actorLearnerId: viewerLearnerId,
+          sessionToken: sessionToken,
+          shrinkWrap: true,
+          onCommentCountChanged: feedNotifier.refresh,
+        ),
       ),
     );
   }

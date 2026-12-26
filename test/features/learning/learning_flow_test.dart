@@ -49,6 +49,52 @@ class _StubLearningRepository implements LearningRepository {
   Object? progressError;
 
   @override
+  Future<List<Map<String, dynamic>>> listParentNotifications({
+    bool unreadOnly = false,
+  }) async => const [];
+
+  @override
+  Future<void> markParentNotificationsRead({
+    List<String>? notificationIds,
+  }) async {}
+
+  @override
+  Future<List<Map<String, dynamic>>> listLearnerStudyReminders({
+    String? learnerId,
+  }) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> upsertLearnerStudyReminder({
+    required String learnerId,
+    required String title,
+    required String reminderTime,
+    List<String> daysOfWeek = const ['mon', 'tue', 'wed', 'thu', 'fri'],
+    bool isEnabled = true,
+    String? reminderId,
+  }) async => const {};
+
+  @override
+  Future<void> deleteLearnerStudyReminder(String reminderId) async {}
+
+  @override
+  Future<bool> setLearnerAchievementSharing({
+    required String learnerId,
+    required bool allow,
+  }) async => allow;
+
+  @override
+  Future<Map<String, dynamic>> shareAchievementToCommunity({
+    required String learnerId,
+    required String achievementTitle,
+    String? subjectName,
+  }) async => const {'shared': true};
+
+  @override
+  Future<Map<String, dynamic>> getParentLearnerAcademicDetails(
+    String learnerId,
+  ) async => const {};
+
+  @override
   Future<LearningCatalogBundle> loadCatalogForLearner(Learner learner) async =>
       bundle;
 

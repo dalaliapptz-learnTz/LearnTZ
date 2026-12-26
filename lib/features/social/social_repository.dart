@@ -331,11 +331,13 @@ class SocialRepository {
   Future<SocialFeedPage> getParentSocialFeed({
     SocialFeedCursor? cursor,
     int limit = 20,
+    String scope = 'trending_posts',
   }) async {
     final response = await _supabase.rpc(
       'get_parent_social_feed',
       params: {
         'p_limit': limit,
+        'p_scope': scope,
         'p_cursor_created_at': ?cursor?.createdAt.toUtc().toIso8601String(),
         'p_cursor_id': ?cursor?.id,
       },
@@ -344,6 +346,90 @@ class SocialRepository {
       return SocialFeedPage.fromJson(Map<String, dynamic>.from(response));
     }
     throw StateError('Invalid parent social feed response');
+  }
+
+  Future<Map<String, dynamic>> reportSchoolContentOrPage({
+    required String targetType,
+    required String targetId,
+    required String reasonCategory,
+    String? details,
+  }) async {
+    final response = await _supabase.rpc(
+      'report_school_content_or_page',
+      params: {
+        'p_target_type': targetType,
+        'p_target_id': targetId,
+        'p_reason_category': reasonCategory,
+        'p_details': details,
+      },
+    );
+    if (response is Map) {
+      return Map<String, dynamic>.from(response);
+    }
+    throw StateError('Invalid school report response');
+  }
+
+  Future<String> requestSchoolTeacherAssociation(String schoolId) async {
+    final response = await _supabase.rpc(
+      'request_school_teacher_association',
+      params: {'p_school_id': schoolId},
+    );
+    return response.toString();
+  }
+
+  Future<void> reviewSchoolTeacherAssociation(
+    String associationId, {
+    required bool approve,
+    String? reason,
+  }) async {
+    await _supabase.rpc(
+      'review_school_teacher_association',
+      params: {
+        'p_association_id': associationId,
+        'p_approve': approve,
+        'p_reason': reason,
+      },
+    );
+  }
+
+  Future<void> terminateSchoolTeacherAssociation(
+    String associationId,
+    String reason,
+  ) async {
+    await _supabase.rpc(
+      'terminate_school_teacher_association',
+      params: {
+        'p_association_id': associationId,
+        'p_reason': reason,
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getMyTeacherSchoolAssociations() async {
+    final response = await _supabase
+        .from('school_teacher_associations')
+        .select('id,school_id,status,decision_reason,created_at,decided_at')
+        .order('created_at', ascending: false);
+    return (response as List)
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getSchoolTeacherAssociations(
+    String schoolId,
+  ) async {
+    final response = await _supabase
+        .from('school_teacher_associations')
+        .select(
+          'id,school_id,teacher_user_id,status,decision_reason,created_at,decided_at',
+        )
+        .eq('school_id', schoolId)
+        .order('created_at', ascending: false);
+    return (response as List)
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
   }
 
   Future<Map<String, dynamic>> getMyParentSocialProfile() async {

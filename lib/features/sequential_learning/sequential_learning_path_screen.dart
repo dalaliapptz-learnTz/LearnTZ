@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design_system/components/components.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../learning/learning_screens.dart' show PracticeQuizScreen;
 import 'sequential_learning_models.dart';
 import 'sequential_learning_providers.dart';
 import 'sequential_lesson_screen.dart';
@@ -243,6 +244,16 @@ class SequentialLearningPathScreen extends ConsumerWidget {
           subjectId: subjectId,
           lesson: lesson,
           sessionToken: sessionToken,
+          onLaunchAssessment: () async {
+            return Navigator.of(context).push<String?>(
+              MaterialPageRoute<String?>(
+                builder: (_) => PracticeQuizScreen(
+                  lessonId: lesson.lessonId,
+                  returnAttemptId: true,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

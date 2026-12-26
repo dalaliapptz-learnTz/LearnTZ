@@ -1242,6 +1242,7 @@ class AssessmentSubmissionResult {
     required this.correctCount,
     required this.masteryStatus,
     required this.results,
+    this.assessmentAttemptId,
   });
 
   final int scorePercent;
@@ -1250,6 +1251,7 @@ class AssessmentSubmissionResult {
   final int correctCount;
   final String masteryStatus;
   final List<AssessmentQuestionGradedResult> results;
+  final String? assessmentAttemptId;
 
   factory AssessmentSubmissionResult.fromJson(Map<String, dynamic> json) {
     final rawResults = json['results'] as List<dynamic>? ?? const [];
@@ -1259,6 +1261,7 @@ class AssessmentSubmissionResult {
       totalQuestions: (json['total_questions'] as num?)?.toInt() ?? 0,
       correctCount: (json['correct_count'] as num?)?.toInt() ?? 0,
       masteryStatus: json['mastery_status'] as String? ?? 'in_progress',
+      assessmentAttemptId: json['assessment_attempt_id']?.toString(),
       results: rawResults
           .map(
             (r) => AssessmentQuestionGradedResult.fromJson(

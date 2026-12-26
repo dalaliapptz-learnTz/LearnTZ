@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/state/app_providers.dart';
@@ -1634,7 +1635,7 @@ class _SelectLearnerPrompt extends ConsumerWidget {
   }
 }
 
-class _SubjectSectionCard extends StatefulWidget {
+class _SubjectSectionCard extends ConsumerStatefulWidget {
   const _SubjectSectionCard({
     required this.subject,
     required this.topics,
@@ -1650,10 +1651,11 @@ class _SubjectSectionCard extends StatefulWidget {
   final bool initiallyExpanded;
 
   @override
-  State<_SubjectSectionCard> createState() => _SubjectSectionCardState();
+  ConsumerState<_SubjectSectionCard> createState() =>
+      _SubjectSectionCardState();
 }
 
-class _SubjectSectionCardState extends State<_SubjectSectionCard> {
+class _SubjectSectionCardState extends ConsumerState<_SubjectSectionCard> {
   late bool _expanded = widget.initiallyExpanded;
 
   (IconData icon, Color accent, Color tint) _subjectVisual(String name) {
@@ -1792,6 +1794,30 @@ class _SubjectSectionCardState extends State<_SubjectSectionCard> {
             const SizedBox(height: 14),
             const Divider(height: 1),
             const SizedBox(height: 12),
+            if (ref.read(activeLearningLearnerProvider) case final activeLearner?) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final uri = Uri(
+                      path: AppRoutes.sequentialLearningPath,
+                      queryParameters: {
+                        'learnerId': activeLearner.id,
+                        'subjectId': widget.subject.id,
+                        'subjectName': widget.subject.name,
+                        if (activeLearner.sessionToken != null &&
+                            activeLearner.sessionToken!.isNotEmpty)
+                          'sessionToken': activeLearner.sessionToken!,
+                      },
+                    );
+                    context.push(uri.toString());
+                  },
+                  icon: const Icon(Icons.route_rounded, size: 18),
+                  label: const Text('Open Sequential Learning Path'),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             if (topicsWithLessons.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -2122,9 +2148,14 @@ bool _isOfflineTransportError(Object error) =>
     error is ClientException;
 
 class PracticeQuizScreen extends ConsumerStatefulWidget {
-  const PracticeQuizScreen({required this.lessonId, super.key});
+  const PracticeQuizScreen({
+    required this.lessonId,
+    this.returnAttemptId = false,
+    super.key,
+  });
 
   final String lessonId;
+  final bool returnAttemptId;
 
   @override
   ConsumerState<PracticeQuizScreen> createState() => _PracticeQuizScreenState();
@@ -2354,9 +2385,20 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: () =>
-                      AppNavigator.goBack(context, fallback: AppRoutes.learn),
-                  child: Text(l10n.backToLearningHubAction),
+                  onPressed: () {
+                    if (widget.returnAttemptId) {
+                      Navigator.of(context).pop(
+                        _assessmentResult?.assessmentAttemptId,
+                      );
+                    } else {
+                      AppNavigator.goBack(context, fallback: AppRoutes.learn);
+                    }
+                  },
+                  child: Text(
+                    widget.returnAttemptId
+                        ? 'Continue to Lesson Stage'
+                        : l10n.backToLearningHubAction,
+                  ),
                 ),
               ],
             ),
@@ -2825,6 +2867,28 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
   }
 }
 
+class LessonContentBlocksView extends StatelessWidget {
+  const LessonContentBlocksView({
+    required this.blocks,
+    this.lessonId,
+    this.learnerId,
+    super.key,
+  });
+
+  final List<LessonContentBlock> blocks;
+  final String? lessonId;
+  final String? learnerId;
+
+  @override
+  Widget build(BuildContext context) {
+    return _InteractiveLessonBlocksView(
+      blocks: blocks,
+      lessonId: lessonId,
+      learnerId: learnerId,
+    );
+  }
+}
+
 class _InteractiveLessonBlocksView extends StatelessWidget {
   const _InteractiveLessonBlocksView({
     required this.blocks,
@@ -2865,6 +2929,12 @@ class _InteractiveLessonBlocksView extends StatelessWidget {
           lessonId: lessonId,
           learnerId: learnerId,
         );
+      case 'video':
+        return _VideoBlockWidget(
+          block: block,
+          lessonId: lessonId,
+          learnerId: learnerId,
+        );
       case 'checkpoint':
         return _InlineCheckpointWidget(block: block);
       case 'markdown':
@@ -2894,6 +2964,177 @@ class _InteractiveLessonBlocksView extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+class _VideoBlockWidget extends ConsumerStatefulWidget {
+  const _VideoBlockWidget({
+    required this.block,
+    this.lessonId,
+    this.learnerId,
+  });
+
+  final LessonContentBlock block;
+  final String? lessonId;
+  final String? learnerId;
+
+  @override
+  ConsumerState<_VideoBlockWidget> createState() => _VideoBlockWidgetState();
+}
+
+class _VideoBlockWidgetState extends ConsumerState<_VideoBlockWidget> {
+  VideoPlayerController? _controller;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadVideo() async {
+    final raw = (widget.block.mediaUrl ?? widget.block.body ?? '').trim();
+    if (raw.isEmpty) {
+      setState(() => _error = 'Video source is unavailable.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      Uri targetUri;
+      final externalUri = classifyPresentationMediaRef(raw);
+      if (externalUri != null) {
+        targetUri = externalUri;
+      } else {
+        final objectPath = raw.startsWith('lesson-media/')
+            ? raw.substring('lesson-media/'.length)
+            : raw;
+        final lessonId = widget.lessonId;
+        final learnerId = widget.learnerId;
+        final client = ref.read(supabaseClientProvider);
+        if (lessonId == null ||
+            lessonId.isEmpty ||
+            learnerId == null ||
+            learnerId.isEmpty ||
+            client == null) {
+          throw StateError('Signed-in learner context required for video.');
+        }
+        final session = ref.read(activeLearnerSessionProvider).value;
+        final sessionToken =
+            (session != null && session.learner.id == learnerId)
+                ? session.sessionToken
+                : null;
+        final response = await client.functions.invoke(
+          'issue-learner-lesson-media-url',
+          body: {
+            'lesson_id': lessonId,
+            'learner_id': learnerId,
+            'storage_path': objectPath,
+            if (sessionToken != null && sessionToken.isNotEmpty)
+              'session_token': sessionToken,
+          },
+        );
+        final data = response.data;
+        final signedUrl = data is Map ? data['signed_url']?.toString() : null;
+        final parsed = signedUrl == null ? null : Uri.tryParse(signedUrl);
+        if (parsed == null || parsed.scheme.toLowerCase() != 'https') {
+          throw StateError('Could not obtain a secure video link.');
+        }
+        targetUri = parsed;
+      }
+      final controller = VideoPlayerController.networkUrl(targetUri);
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      await _controller?.dispose();
+      setState(() {
+        _controller = controller;
+        _loading = false;
+      });
+      await controller.play();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Could not load lesson video. Tap Retry.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.ondemand_video_rounded, color: Color(0xFF0F4C81)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.block.title ?? 'Lesson Video',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (controller != null && controller.value.isInitialized) ...[
+            AspectRatio(
+              aspectRatio: controller.value.aspectRatio,
+              child: VideoPlayer(controller),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton(
+                  icon: Icon(
+                    controller.value.isPlaying
+                        ? Icons.pause_circle_filled
+                        : Icons.play_circle_filled,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      if (controller.value.isPlaying) {
+                        controller.pause();
+                      } else {
+                        controller.play();
+                      }
+                    });
+                  },
+                ),
+                Text(controller.value.isPlaying ? 'Playing' : 'Paused'),
+              ],
+            ),
+          ] else if (_loading) ...[
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(),
+              ),
+            ),
+          ] else ...[
+            if (_error != null) ...[
+              Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C))),
+              const SizedBox(height: 8),
+            ],
+            FilledButton.tonalIcon(
+              onPressed: _loadVideo,
+              icon: Icon(_error != null ? Icons.refresh : Icons.play_arrow),
+              label: Text(_error != null ? 'Retry Video' : 'Play Lesson Video'),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

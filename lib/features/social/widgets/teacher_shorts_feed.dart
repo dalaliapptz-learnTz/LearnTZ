@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../comments/comment_models.dart';
+import '../../comments/widgets/comments_section.dart';
 import '../social_models.dart';
 import '../social_providers.dart';
 import 'social_media_gallery.dart';
@@ -485,11 +487,24 @@ class _TeacherShortPage extends ConsumerWidget {
     showSocialSheet<void>(
       context: context,
       title: 'Academic Discussion & Answers',
-      builder: (_) => TeacherCommentsSheet(
-        postId: post.id,
-        isReadOnly: !isInteractive,
-        onCommentAdded: feedNotifier.refresh,
-      ),
+      builder: (_) => isInteractive
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: CommentsSection(
+                target: CommentTarget(
+                  type: CommentTargetType.socialPost,
+                  id: post.id,
+                ),
+                actorRole: 'teacher',
+                shrinkWrap: true,
+                onCommentCountChanged: feedNotifier.refresh,
+              ),
+            )
+          : TeacherCommentsSheet(
+              postId: post.id,
+              isReadOnly: true,
+              onCommentAdded: feedNotifier.refresh,
+            ),
     );
   }
 }

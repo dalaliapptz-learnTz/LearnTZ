@@ -89,7 +89,7 @@ class AdminCapabilities {
       isContentAdmin: isContent,
       isAnalyticsAdmin: isAnalytics,
       isSecurityAdmin: isSecurity,
-      isMfaEnrolled: json['mfa_enrolled'] as bool? ?? true,
+      isMfaEnrolled: json['mfa_enrolled'] as bool? ?? false,
       assignedCountries: countries,
       roles: rawRoles,
     );
