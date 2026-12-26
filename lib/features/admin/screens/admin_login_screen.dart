@@ -5,12 +5,16 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_router.dart';
+import '../../../core/state/app_providers.dart';
 import '../admin_providers.dart';
 
 /// LearnTZ — Enterprise Admin Login Screen (`/admin/login`)
 /// Isolated from learner/parent authentication with mandatory MFA challenge.
 class AdminLoginScreen extends ConsumerStatefulWidget {
-  const AdminLoginScreen({super.key});
+  const AdminLoginScreen({super.key, this.next});
+
+  final String? next;
 
   @override
   ConsumerState<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -25,6 +29,28 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
   bool _isMfaStep = false;
   bool _isLoading = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final client = ref.read(supabaseClientProvider);
+      final currentUser = client?.auth.currentUser;
+      final caps = ref.read(adminCapabilitiesProvider).asData?.value;
+      if (currentUser != null &&
+          caps != null &&
+          caps.canAccessAdmin &&
+          caps.isMfaEnrolled) {
+        setState(() {
+          if ((currentUser.email ?? '').isNotEmpty) {
+            _emailController.text = currentUser.email!;
+          }
+          _isMfaStep = true;
+        });
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -63,11 +89,24 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
         );
       }
 
-      // Check MFA requirement
-      if (!capabilities.isMfaEnrolled) {
-        // Must complete initial MFA setup
+      // Check MFA requirement (both admin profile flag and Supabase Auth TOTP factor)
+      final supabase = ref.read(supabaseClientProvider);
+      final factors = supabase != null
+          ? await supabase.auth.mfa.listFactors()
+          : null;
+      final hasTotpFactor = factors == null || factors.totp.isNotEmpty;
+      if (!capabilities.isMfaEnrolled || !hasTotpFactor) {
+        // Must complete initial Supabase Auth TOTP MFA setup
         if (!mounted) return;
-        context.go('/admin/mfa-setup');
+        final safeNext = sanitizeInternalRedirectPath(widget.next);
+        context.go(
+          safeNext != null
+              ? Uri(
+                  path: AppRoutes.adminMfaSetup,
+                  queryParameters: {'next': safeNext},
+                ).toString()
+              : AppRoutes.adminMfaSetup,
+        );
         return;
       }
 
@@ -87,8 +126,11 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
 
   Future<void> _handleMfaVerification() async {
     final code = _mfaCodeController.text.trim();
-    if (code.length < 6) {
-      setState(() => _errorMessage = 'Please enter the 6-digit verification code.');
+    final isSixDigitTotp = RegExp(r'^\d{6}$').hasMatch(code);
+    if (!isSixDigitTotp && code.length < 8) {
+      setState(() {
+        _errorMessage = 'Please enter a valid 6-digit TOTP code or recovery code.';
+      });
       return;
     }
 
@@ -106,7 +148,8 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       ref.read(adminSessionMfaVerifiedProvider.notifier).setVerified(true);
 
       if (!mounted) return;
-      context.go('/admin/dashboard');
+      final safeNext = sanitizeInternalRedirectPath(widget.next);
+      context.go(safeNext ?? AppRoutes.adminDashboard);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -263,7 +306,12 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                     Center(
                       child: Column(
                         children: [
-                          const AppBrandLogo(height: 48),
+                          AppBrandLogo(
+                            height: 48,
+                            countryCode: ref
+                                .watch(selectedCountryProvider)
+                                .countryCode,
+                          ),
                           const SizedBox(height: 12),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -411,10 +459,10 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                       const SizedBox(height: 20),
                       AppTextField(
                         key: const Key('admin-mfa-code-field'),
-                        label: '6-Digit TOTP Code',
-                        hint: '123456',
+                        label: '6-Digit TOTP or Recovery Code',
+                        hint: '123456 or XXXX-XXXX',
                         controller: _mfaCodeController,
-                        keyboardType: TextInputType.number,
+                        keyboardType: TextInputType.text,
                         prefixIcon: Icons.security,
                       ),
                       const SizedBox(height: 20),

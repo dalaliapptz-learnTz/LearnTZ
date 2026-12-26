@@ -5,18 +5,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' show ClientException;
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/state/app_providers.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import '../auth/auth_screens.dart';
+import '../comments/comment_models.dart';
+import '../comments/widgets/comments_section.dart';
 import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
 import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'learning_models.dart';
 import 'learning_providers.dart';
+import '../../core/routing/app_navigator.dart';
 
 class MasteryProgressBar extends StatelessWidget {
   const MasteryProgressBar({required this.summary, super.key});
@@ -265,7 +272,7 @@ class _LearningHubScreenState extends ConsumerState<LearningHubScreen> {
                               onOpenProgress: () =>
                                   _selectTab(_LearnerHubTab.profile),
                               onOpenSaved: () =>
-                                  context.go(AppRoutes.resourceLibrary),
+                                  context.push(AppRoutes.resourceLibrary),
                             );
                           case _LearnerHubTab.subjects:
                             return _LearnerSubjectsTab(
@@ -648,6 +655,94 @@ class _LearnerHubBottomNav extends StatelessWidget {
   }
 }
 
+class _LearnerHomeProgressionSections extends ConsumerWidget {
+  const _LearnerHomeProgressionSections({
+    required this.learnerId,
+    required this.dashboardSubjects,
+  });
+  final String learnerId;
+  final List<ParentSubjectOverview> dashboardSubjects;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recs = ref.watch(learnerRecommendationsProvider(learnerId)).asData?.value ?? const <LearnerRecommendation>[];
+    final mastery = ref.watch(learnerMasteryReportProvider(learnerId)).asData?.value;
+    final widgets = <Widget>[];
+    if (mastery != null) {
+      widgets.addAll([
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.borderLg,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('My Mastery', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
+              const SizedBox(height: 12),
+              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: mastery.readinessIndex.clamp(0, 100) / 100.0, minHeight: 8, backgroundColor: AppColors.border, valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success))),
+              const SizedBox(height: 8),
+              Text('Readiness ${mastery.readinessIndex}% • ${mastery.masteredTopics} mastered, ${mastery.proficientTopics} proficient, ${mastery.inProgressTopics} in progress of ${mastery.totalTopics} topics', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF475569))),
+              const SizedBox(height: 12),
+              for (final s in mastery.subjectsBreakdown.take(6))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(children: [
+                    Row(children: [Expanded(child: Text(s.subjectName, style: const TextStyle(fontWeight: FontWeight.w600))), Text('${s.masteryPercent}%')]),
+                    const SizedBox(height: 4),
+                    ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: s.masteryPercent.clamp(0, 100) / 100.0, minHeight: 5, backgroundColor: AppColors.border, valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary))),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    } else if (dashboardSubjects.isNotEmpty) {
+      widgets.addAll([
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.borderLg,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Subject Progress', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))),
+            const SizedBox(height: 12),
+            for (final s in dashboardSubjects.take(6))
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Expanded(child: Text(s.subjectName)), Text('${s.masteryPercent}%')])),
+          ]),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    }
+    if (recs.isNotEmpty) {
+      widgets.add(Text('Recommended for you', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF0F172A))));
+      widgets.add(const SizedBox(height: 8));
+      for (final rec in recs.take(3)) {
+        widgets.add(Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFBFDBFE))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(rec.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (rec.reason.isNotEmpty) Text(rec.reason, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF475569))),
+            if (rec.lessonId != null) TextButton(onPressed: () => context.push(AppRoutes.lessonReader(rec.lessonId!)), child: Text(rec.lessonTitle ?? 'Start lesson')),
+          ]),
+        ));
+      }
+    }
+    if (widgets.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widgets);
+  }
+}
+
 class _LearnerHomeTab extends StatelessWidget {
   const _LearnerHomeTab({
     required this.learnerId,
@@ -691,6 +786,11 @@ class _LearnerHomeTab extends StatelessWidget {
           ),
           const SizedBox(height: 24),
         ],
+        _LearnerHomeProgressionSections(
+          learnerId: learnerId,
+          dashboardSubjects: dashboard?.subjectsOverview ?? const [],
+        ),
+        const SizedBox(height: 24),
         Text(
           'My Learning',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -799,9 +899,9 @@ class _LearnerHomeTab extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED),
+                    color: const Color(0xFFEAF2F9),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFFED7AA)),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -809,7 +909,7 @@ class _LearnerHomeTab extends StatelessWidget {
                       const Icon(
                         Icons.local_fire_department_rounded,
                         size: 16,
-                        color: Color(0xFFEA580C),
+                        color: Color(0xFF0F4C81),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -817,7 +917,7 @@ class _LearnerHomeTab extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF9A3412),
+                          color: Color(0xFF263445),
                         ),
                       ),
                     ],
@@ -849,17 +949,13 @@ class _ContinueLearningHeroCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F4C81), Color(0xFF1D63A1)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: LearnTzColors.primary,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F4C81).withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: LearnTzColors.primary.withValues(alpha: 0.18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -977,7 +1073,7 @@ class _ContinueLearningHeroCard extends StatelessWidget {
                 FilledButton.icon(
                   key: const ValueKey('continue-learning-cta'),
                   onPressed: () =>
-                      context.go(AppRoutes.lessonReader(lesson!.lessonId)),
+                      context.push(AppRoutes.lessonReader(lesson!.lessonId)),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF0F4C81),
@@ -1210,7 +1306,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFF15803D),
           tintColor: const Color(0xFFDCFCE7),
           actionLabel: 'Start revision',
-          onTap: () => context.go(AppRoutes.revisionCentre),
+          onTap: () => context.push(AppRoutes.revisionCentre),
         ),
         const SizedBox(height: 12),
         _PracticeActionCard(
@@ -1220,7 +1316,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFF0F4C81),
           tintColor: const Color(0xFFE0F2FE),
           actionLabel: 'Open exams',
-          onTap: () => context.go(AppRoutes.examCentre),
+          onTap: () => context.push(AppRoutes.examCentre),
         ),
         const SizedBox(height: 12),
         _PracticeActionCard(
@@ -1230,7 +1326,7 @@ class _LearnerPracticeTab extends StatelessWidget {
           accentColor: const Color(0xFFB45309),
           tintColor: const Color(0xFFFEF3C7),
           actionLabel: 'View challenges',
-          onTap: () => context.go(AppRoutes.challenges),
+          onTap: () => context.push(AppRoutes.challenges),
         ),
         const SizedBox(height: 20),
         _LearnerRecommendationsSection(learnerId: learnerId),
@@ -1456,7 +1552,7 @@ class _LearnerProfileTab extends ConsumerWidget {
                     Icons.arrow_forward_ios_rounded,
                     size: 16,
                   ),
-                  onTap: () => context.go(AppRoutes.socialProfile),
+                  onTap: () => context.push(AppRoutes.socialProfile),
                 ),
               if (showAdvancedProgress) const Divider(height: 1),
               ListTile(
@@ -1503,7 +1599,7 @@ class _SelectLearnerPrompt extends ConsumerWidget {
                 Text(l10n.noLearnersDescription),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: () => context.go(AppRoutes.addLearner),
+                  onPressed: () => context.push(AppRoutes.addLearner),
                   icon: const Icon(Icons.person_add_alt_1),
                   label: Text(l10n.addLearnerAction),
                 ),
@@ -1539,7 +1635,7 @@ class _SelectLearnerPrompt extends ConsumerWidget {
   }
 }
 
-class _SubjectSectionCard extends StatefulWidget {
+class _SubjectSectionCard extends ConsumerStatefulWidget {
   const _SubjectSectionCard({
     required this.subject,
     required this.topics,
@@ -1555,10 +1651,11 @@ class _SubjectSectionCard extends StatefulWidget {
   final bool initiallyExpanded;
 
   @override
-  State<_SubjectSectionCard> createState() => _SubjectSectionCardState();
+  ConsumerState<_SubjectSectionCard> createState() =>
+      _SubjectSectionCardState();
 }
 
-class _SubjectSectionCardState extends State<_SubjectSectionCard> {
+class _SubjectSectionCardState extends ConsumerState<_SubjectSectionCard> {
   late bool _expanded = widget.initiallyExpanded;
 
   (IconData icon, Color accent, Color tint) _subjectVisual(String name) {
@@ -1697,6 +1794,30 @@ class _SubjectSectionCardState extends State<_SubjectSectionCard> {
             const SizedBox(height: 14),
             const Divider(height: 1),
             const SizedBox(height: 12),
+            if (ref.read(activeLearningLearnerProvider) case final activeLearner?) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final uri = Uri(
+                      path: AppRoutes.sequentialLearningPath,
+                      queryParameters: {
+                        'learnerId': activeLearner.id,
+                        'subjectId': widget.subject.id,
+                        'subjectName': widget.subject.name,
+                        if (activeLearner.sessionToken != null &&
+                            activeLearner.sessionToken!.isNotEmpty)
+                          'sessionToken': activeLearner.sessionToken!,
+                      },
+                    );
+                    context.push(uri.toString());
+                  },
+                  icon: const Icon(Icons.route_rounded, size: 18),
+                  label: const Text('Open Sequential Learning Path'),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             if (topicsWithLessons.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1742,7 +1863,8 @@ class _SubjectSectionCardState extends State<_SubjectSectionCard> {
                       '${widget.progressByLesson[lesson.id]?.bestQuizScorePercent != null ? ' · ${l10n.bestScoreLabel(widget.progressByLesson[lesson.id]!.bestQuizScorePercent!)}' : ''}',
                     ),
                     trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
-                    onTap: () => context.go(AppRoutes.lessonReader(lesson.id)),
+                    onTap: () =>
+                        context.push(AppRoutes.lessonReader(lesson.id)),
                   ),
                 const SizedBox(height: 8),
               ],
@@ -1858,11 +1980,11 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
           }
         } catch (queueError) {
           if (mounted) {
-            setState(() => _statusMessage = queueError.toString());
+            setState(() => _statusMessage = formatUserFriendlyError(queueError));
           }
         }
       } else if (mounted) {
-        setState(() => _statusMessage = error.toString());
+        setState(() => _statusMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -1885,7 +2007,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
               Text(l10n.selectActiveLearnerTitle),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: () => context.go(AppRoutes.learn),
+                onPressed: () =>
+                    AppNavigator.goBack(context, fallback: AppRoutes.learn),
                 child: Text(l10n.learningHubTitle),
               ),
             ],
@@ -1908,7 +2031,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextButton.icon(
-                    onPressed: () => context.go(AppRoutes.learn),
+                    onPressed: () =>
+                        AppNavigator.goBack(context, fallback: AppRoutes.learn),
                     icon: const Icon(Icons.arrow_back),
                     label: Text(l10n.learningHubTitle),
                   ),
@@ -1936,6 +2060,8 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                   ],
                   _InteractiveLessonBlocksView(
                     blocks: lesson.effectiveContentBlocks,
+                    lessonId: lesson.id,
+                    learnerId: activeLearner.id,
                   ),
                   const SizedBox(height: 16),
                   AppCard(
@@ -1981,7 +2107,7 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                               label: Text(l10n.markLessonCompletedAction),
                             ),
                             FilledButton.tonalIcon(
-                              onPressed: () => context.go(
+                              onPressed: () => context.push(
                                 AppRoutes.lessonQuiz(widget.lessonId),
                               ),
                               icon: const Icon(Icons.quiz_outlined),
@@ -1990,6 +2116,19 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
                           ],
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AppCard(
+                    child: CommentsSection(
+                      target: CommentTarget(
+                        type: CommentTargetType.lesson,
+                        id: widget.lessonId,
+                      ),
+                      actorRole: 'learner',
+                      actorLearnerId: activeLearner.id,
+                      sessionToken: activeLearner.sessionToken,
+                      shrinkWrap: true,
                     ),
                   ),
                 ],
@@ -2009,9 +2148,14 @@ bool _isOfflineTransportError(Object error) =>
     error is ClientException;
 
 class PracticeQuizScreen extends ConsumerStatefulWidget {
-  const PracticeQuizScreen({required this.lessonId, super.key});
+  const PracticeQuizScreen({
+    required this.lessonId,
+    this.returnAttemptId = false,
+    super.key,
+  });
 
   final String lessonId;
+  final bool returnAttemptId;
 
   @override
   ConsumerState<PracticeQuizScreen> createState() => _PracticeQuizScreenState();
@@ -2061,7 +2205,7 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _errorMessage = error.toString());
+        setState(() => _errorMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -2122,7 +2266,7 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _errorMessage = error.toString());
+        setState(() => _errorMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -2141,7 +2285,7 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
         padding: const EdgeInsets.all(24),
         child: AppCard(
           child: FilledButton(
-            onPressed: () => context.go(AppRoutes.learn),
+            onPressed: () => context.push(AppRoutes.learn),
             child: Text(l10n.learningHubTitle),
           ),
         ),
@@ -2194,7 +2338,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextButton.icon(
-          onPressed: () => context.go(AppRoutes.lessonReader(widget.lessonId)),
+          onPressed: () => AppNavigator.goBack(
+            context,
+            fallback: AppRoutes.lessonReader(widget.lessonId),
+          ),
           icon: const Icon(Icons.arrow_back),
           label: Text(l10n.backToLessonAction),
         ),
@@ -2238,8 +2385,20 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: () => context.go(AppRoutes.learn),
-                  child: Text(l10n.backToLearningHubAction),
+                  onPressed: () {
+                    if (widget.returnAttemptId) {
+                      Navigator.of(context).pop(
+                        _assessmentResult?.assessmentAttemptId,
+                      );
+                    } else {
+                      AppNavigator.goBack(context, fallback: AppRoutes.learn);
+                    }
+                  },
+                  child: Text(
+                    widget.returnAttemptId
+                        ? 'Continue to Lesson Stage'
+                        : l10n.backToLearningHubAction,
+                  ),
                 ),
               ],
             ),
@@ -2599,8 +2758,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextButton.icon(
-              onPressed: () =>
-                  context.go(AppRoutes.lessonReader(widget.lessonId)),
+              onPressed: () => AppNavigator.goBack(
+                context,
+                fallback: AppRoutes.lessonReader(widget.lessonId),
+              ),
               icon: const Icon(Icons.arrow_back),
               label: Text(l10n.backToLessonAction),
             ),
@@ -2633,7 +2794,10 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: () => context.go(AppRoutes.learn),
+                      onPressed: () => AppNavigator.goBack(
+                        context,
+                        fallback: AppRoutes.learn,
+                      ),
                       child: Text(l10n.backToLearningHubAction),
                     ),
                   ],
@@ -2703,10 +2867,38 @@ class _PracticeQuizScreenState extends ConsumerState<PracticeQuizScreen> {
   }
 }
 
-class _InteractiveLessonBlocksView extends StatelessWidget {
-  const _InteractiveLessonBlocksView({required this.blocks});
+class LessonContentBlocksView extends StatelessWidget {
+  const LessonContentBlocksView({
+    required this.blocks,
+    this.lessonId,
+    this.learnerId,
+    super.key,
+  });
 
   final List<LessonContentBlock> blocks;
+  final String? lessonId;
+  final String? learnerId;
+
+  @override
+  Widget build(BuildContext context) {
+    return _InteractiveLessonBlocksView(
+      blocks: blocks,
+      lessonId: lessonId,
+      learnerId: learnerId,
+    );
+  }
+}
+
+class _InteractiveLessonBlocksView extends StatelessWidget {
+  const _InteractiveLessonBlocksView({
+    required this.blocks,
+    this.lessonId,
+    this.learnerId,
+  });
+
+  final List<LessonContentBlock> blocks;
+  final String? lessonId;
+  final String? learnerId;
 
   @override
   Widget build(BuildContext context) {
@@ -2731,6 +2923,18 @@ class _InteractiveLessonBlocksView extends StatelessWidget {
         return _ExampleBlockWidget(block: block);
       case 'diagram':
         return _DiagramBlockWidget(block: block);
+      case 'presentation':
+        return _PresentationBlockWidget(
+          block: block,
+          lessonId: lessonId,
+          learnerId: learnerId,
+        );
+      case 'video':
+        return _VideoBlockWidget(
+          block: block,
+          lessonId: lessonId,
+          learnerId: learnerId,
+        );
       case 'checkpoint':
         return _InlineCheckpointWidget(block: block);
       case 'markdown':
@@ -2760,6 +2964,443 @@ class _InteractiveLessonBlocksView extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+class _VideoBlockWidget extends ConsumerStatefulWidget {
+  const _VideoBlockWidget({
+    required this.block,
+    this.lessonId,
+    this.learnerId,
+  });
+
+  final LessonContentBlock block;
+  final String? lessonId;
+  final String? learnerId;
+
+  @override
+  ConsumerState<_VideoBlockWidget> createState() => _VideoBlockWidgetState();
+}
+
+class _VideoBlockWidgetState extends ConsumerState<_VideoBlockWidget> {
+  VideoPlayerController? _controller;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadVideo() async {
+    final raw = (widget.block.mediaUrl ?? widget.block.body ?? '').trim();
+    if (raw.isEmpty) {
+      setState(() => _error = 'Video source is unavailable.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      Uri targetUri;
+      final externalUri = classifyPresentationMediaRef(raw);
+      if (externalUri != null) {
+        targetUri = externalUri;
+      } else {
+        final objectPath = raw.startsWith('lesson-media/')
+            ? raw.substring('lesson-media/'.length)
+            : raw;
+        final lessonId = widget.lessonId;
+        final learnerId = widget.learnerId;
+        final client = ref.read(supabaseClientProvider);
+        if (lessonId == null ||
+            lessonId.isEmpty ||
+            learnerId == null ||
+            learnerId.isEmpty ||
+            client == null) {
+          throw StateError('Signed-in learner context required for video.');
+        }
+        final session = ref.read(activeLearnerSessionProvider).value;
+        final sessionToken =
+            (session != null && session.learner.id == learnerId)
+                ? session.sessionToken
+                : null;
+        final response = await client.functions.invoke(
+          'issue-learner-lesson-media-url',
+          body: {
+            'lesson_id': lessonId,
+            'learner_id': learnerId,
+            'storage_path': objectPath,
+            if (sessionToken != null && sessionToken.isNotEmpty)
+              'session_token': sessionToken,
+          },
+        );
+        final data = response.data;
+        final signedUrl = data is Map ? data['signed_url']?.toString() : null;
+        final parsed = signedUrl == null ? null : Uri.tryParse(signedUrl);
+        if (parsed == null || parsed.scheme.toLowerCase() != 'https') {
+          throw StateError('Could not obtain a secure video link.');
+        }
+        targetUri = parsed;
+      }
+      final controller = VideoPlayerController.networkUrl(targetUri);
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      await _controller?.dispose();
+      setState(() {
+        _controller = controller;
+        _loading = false;
+      });
+      await controller.play();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Could not load lesson video. Tap Retry.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.ondemand_video_rounded, color: Color(0xFF0F4C81)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.block.title ?? 'Lesson Video',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (controller != null && controller.value.isInitialized) ...[
+            AspectRatio(
+              aspectRatio: controller.value.aspectRatio,
+              child: VideoPlayer(controller),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton(
+                  icon: Icon(
+                    controller.value.isPlaying
+                        ? Icons.pause_circle_filled
+                        : Icons.play_circle_filled,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      if (controller.value.isPlaying) {
+                        controller.pause();
+                      } else {
+                        controller.play();
+                      }
+                    });
+                  },
+                ),
+                Text(controller.value.isPlaying ? 'Playing' : 'Paused'),
+              ],
+            ),
+          ] else if (_loading) ...[
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(),
+              ),
+            ),
+          ] else ...[
+            if (_error != null) ...[
+              Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C))),
+              const SizedBox(height: 8),
+            ],
+            FilledButton.tonalIcon(
+              onPressed: _loadVideo,
+              icon: Icon(_error != null ? Icons.refresh : Icons.play_arrow),
+              label: Text(_error != null ? 'Retry Video' : 'Play Lesson Video'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PresentationBlockWidget extends ConsumerStatefulWidget {
+  const _PresentationBlockWidget({
+    required this.block,
+    this.lessonId,
+    this.learnerId,
+  });
+
+  final LessonContentBlock block;
+  final String? lessonId;
+  final String? learnerId;
+
+  /// Delegates to [classifyPresentationMediaRef] for unit-testable HTTPS checks.
+  static Uri? classifyPresentationRef(String raw) =>
+      classifyPresentationMediaRef(raw);
+
+  @override
+  ConsumerState<_PresentationBlockWidget> createState() =>
+      _PresentationBlockWidgetState();
+}
+
+class _PresentationBlockWidgetState
+    extends ConsumerState<_PresentationBlockWidget> {
+  bool _opening = false;
+  String? _error;
+
+  String get _rawRef => (widget.block.mediaUrl ?? '').trim();
+
+  String get _formatLabel {
+    final lower = _rawRef.toLowerCase();
+    if (lower.endsWith('.pptx')) return 'PPTX';
+    if (lower.endsWith('.ppt')) return 'PPT';
+    if (lower.endsWith('.pdf')) return 'PDF';
+    return 'SLIDES';
+  }
+
+  bool get _isPowerPoint => _formatLabel == 'PPT' || _formatLabel == 'PPTX';
+
+  String _storageObjectPath(String ref) {
+    if (ref.startsWith('lesson-media/')) {
+      return ref.substring('lesson-media/'.length);
+    }
+    return ref;
+  }
+
+  Future<void> _openPresentation() async {
+    final raw = _rawRef;
+    if (raw.isEmpty || _opening) return;
+    setState(() {
+      _opening = true;
+      _error = null;
+    });
+    try {
+      final Uri? externalUri =
+          _PresentationBlockWidget.classifyPresentationRef(raw);
+      final Uri targetUri;
+      if (externalUri == null) {
+        final objectPath = _storageObjectPath(raw);
+        final lessonId = widget.lessonId;
+        final learnerId = widget.learnerId;
+        if (lessonId == null ||
+            lessonId.isEmpty ||
+            learnerId == null ||
+            learnerId.isEmpty) {
+          throw StateError('Active learner context required to open this file.');
+        }
+        final client = ref.read(supabaseClientProvider);
+        if (client == null) {
+          throw StateError('Signed-in session required to open this file.');
+        }
+        final session = ref.read(activeLearnerSessionProvider).value;
+        final sessionToken =
+            (session != null && session.learner.id == learnerId)
+                ? session.sessionToken
+                : null;
+        // Exact-learner server-side authorization + 300s signed URL minting.
+        final response = await client.functions.invoke(
+          'issue-learner-lesson-media-url',
+          body: {
+            'lesson_id': lessonId,
+            'learner_id': learnerId,
+            'storage_path': objectPath,
+            if (sessionToken != null && sessionToken.isNotEmpty)
+              'session_token': sessionToken,
+          },
+        );
+        final data = response.data;
+        final signedUrl = data is Map ? data['signed_url']?.toString() : null;
+        if (signedUrl == null || signedUrl.isEmpty) {
+          throw StateError('You are not authorized to open this presentation.');
+        }
+        final parsed = Uri.tryParse(signedUrl);
+        if (parsed == null || parsed.scheme.toLowerCase() != 'https') {
+          throw StateError('Could not obtain a secure presentation link.');
+        }
+        targetUri = parsed;
+      } else {
+        targetUri = externalUri;
+      }
+      if (!await launchUrl(targetUri, mode: LaunchMode.externalApplication)) {
+        throw StateError('Could not open presentation file.');
+      }
+    } on FormatException catch (e) {
+      if (mounted) {
+        setState(() => _error = e.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Could not open this presentation. Your access link may have expired — tap Retry.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _opening = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.block.title?.trim().isNotEmpty == true
+        ? widget.block.title!.trim()
+        : 'Presentation Slides';
+    final description = (widget.block.content?.trim().isNotEmpty == true
+            ? widget.block.content!.trim()
+            : widget.block.body?.trim()) ??
+        '';
+    final caption = widget.block.caption?.trim() ?? '';
+    final hasFile = _rawRef.isNotEmpty;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: LearnTzColors.deepBlue.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.slideshow_outlined,
+                  color: LearnTzColors.deepBlue,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Container(
+                          key: const Key('presentation-format-badge'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: LearnTzColors.deepBlue.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            _formatLabel,
+                            style: LearnTzTypography.caption.copyWith(
+                              color: LearnTzColors.deepBlue,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (caption.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        caption,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: LearnTzColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if (description.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        description,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                    if (_isPowerPoint) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Opens in an external viewer or downloads. Slide-by-slide preview is not supported in-app.',
+                        style: LearnTzTypography.caption.copyWith(
+                          color: LearnTzColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!hasFile)
+            Text(
+              'Presentation file unavailable.',
+              style: LearnTzTypography.caption.copyWith(
+                color: LearnTzColors.textSecondary,
+                fontStyle: FontStyle.italic,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton.icon(
+                  key: const Key('open-presentation-btn'),
+                  onPressed: _opening ? null : _openPresentation,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: LearnTzColors.deepBlue,
+                  ),
+                  icon: _opening
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: Text(_error != null ? 'Retry' : 'Open / Download'),
+                ),
+              ],
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: LearnTzTypography.caption.copyWith(
+                color: LearnTzColors.errorText,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -3361,7 +4002,7 @@ class _RecommendationCardState extends ConsumerState<_RecommendationCard> {
       if (mounted) {
         setState(() {
           _isDismissing = false;
-          _errorMessage = error.toString();
+          _errorMessage = formatUserFriendlyError(error);
         });
       }
     }
@@ -3379,18 +4020,18 @@ class _RecommendationCardState extends ConsumerState<_RecommendationCard> {
     IconData badgeIcon;
 
     if (rec.recommendationType == 'remedial') {
-      badgeBg = Colors.orange.shade100;
-      badgeFg = Colors.orange.shade900;
+      badgeBg = const Color(0xFFF4F6F8);
+      badgeFg = const Color(0xFF263445);
       badgeText = l10n.remedialPill;
       badgeIcon = Icons.fitness_center;
     } else if (rec.recommendationType == 'advanced') {
-      badgeBg = Colors.purple.shade100;
-      badgeFg = Colors.purple.shade900;
+      badgeBg = const Color(0xFFEAF2F9);
+      badgeFg = const Color(0xFF0F4C81);
       badgeText = l10n.advancedPill;
       badgeIcon = Icons.trending_up;
     } else {
-      badgeBg = Colors.blue.shade100;
-      badgeFg = Colors.blue.shade900;
+      badgeBg = const Color(0xFFEAF2F9);
+      badgeFg = const Color(0xFF0F4C81);
       badgeText = l10n.spacedRepetitionPill;
       badgeIcon = Icons.update;
     }
@@ -3453,7 +4094,7 @@ class _RecommendationCardState extends ConsumerState<_RecommendationCard> {
             const SizedBox(height: 12),
             FilledButton.tonalIcon(
               onPressed: () =>
-                  context.go(AppRoutes.lessonReader(rec.lessonId!)),
+                  context.push(AppRoutes.lessonReader(rec.lessonId!)),
               icon: const Icon(Icons.play_arrow_outlined, size: 18),
               label: Text(l10n.startRecommendedLessonAction),
             ),

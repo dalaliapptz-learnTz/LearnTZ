@@ -1,0 +1,51 @@
+{
+  "import_batch_id": "tz-admin-2026-12-18-001",
+  "source": {
+    "source_id": "openadmin-tz-2026-12-18",
+    "organisation": "Open Admin Data (OCHA COD-AB / HDX)",
+    "url": "https://openadmindata.org/api/v1/countries/tz.json",
+    "license": "CC BY 4.0 / CC BY-IGO",
+    "retrieved_at": "2026-12-18T06:57:43Z",
+    "version": "1.0.0"
+  },
+  "dataset_version": "2026-12-18",
+  "imported_at": "2026-12-18T06:57:43Z",
+  "imported_by": "LearnTZ automated import package v1.0.0",
+  "records": {
+    "country": { "inserted": 1, "updated": 0, "rejected": 0, "duplicate": 0 },
+    "region": { "inserted": 31, "updated": 0, "rejected": 0, "duplicate": 0 },
+    "district": { "inserted": 170, "updated": 0, "rejected": 0, "duplicate": 0 },
+    "ward": { "inserted": 3643, "updated": 0, "rejected": 0, "duplicate": 0 },
+    "village": { "inserted": 0, "updated": 0, "rejected": 0, "duplicate": 0 },
+    "street": { "inserted": 0, "updated": 0, "rejected": 0, "duplicate": 0 },
+    "sub_village": { "inserted": 0, "updated": 0, "rejected": 0, "duplicate": 0 }
+  },
+  "validation": {
+    "unique_ids": true,
+    "parent_link_integrity": true,
+    "code_uniqueness": true,
+    "bilingual_names": true,
+    "coordinates_present": true,
+    "no_fabricated_records": true,
+    "circular_parent_check": true,
+    "zanzibar_covered": true
+  },
+  "gaps": [
+    {
+      "level": "VILLAGE",
+      "reason": "No authoritative open source found; Open Admin Data and OCHA COD-AB stop at ward level.",
+      "action": "Manual verification with TAMISEMI / NBS records required before import."
+    },
+    {
+      "level": "STREET",
+      "reason": "No authoritative open source found.",
+      "action": "Same as village."
+    },
+    {
+      "level": "SUB_VILLAGE",
+      "reason": "No authoritative open source found.",
+      "action": "Same as village."
+    }
+  ],
+  "notes": "Import is idempotent: re-running with the same source CSV will upsert on (country_code, official_code, unit_type) without breaking existing foreign key references."
+}

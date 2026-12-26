@@ -39,6 +39,17 @@ class AppButton extends StatelessWidget {
 
     final isEnabled = onPressed != null && !isLoading;
 
+    // WCAG 2.5.8 target size (AA): sm/md visual heights (36/44dp) are
+    // below the 48dp minimum, so expand the HIT area to 48dp while
+    // keeping the visual box at the token height. Previously the
+    // wrapper only enforced minHeight on the layout (tap area stayed
+    // 36/44dp tall) — 3C.5 fix. Buttons at lg (52dp) are unaffected.
+    final needsExpandedHitArea =
+        height < LearnTzSpacing.mobileMinTouchTarget;
+    final hitHeight = needsExpandedHitArea
+        ? LearnTzSpacing.mobileMinTouchTarget
+        : height;
+
     final (bgColor, fgColor, borderColor) = switch (variant) {
       AppButtonVariant.primary => (
         isEnabled ? LearnTzColors.primary : LearnTzColors.neutral200,
@@ -78,31 +89,43 @@ class AppButton extends StatelessWidget {
         ),
       );
     } else {
-      content = Row(
-        mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: fontSize + 4, color: fgColor),
-            SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
-          ],
-          Text(
-            label,
-            style: LearnTzTypography.button.copyWith(
-              color: fgColor,
-              fontSize: fontSize,
+      // FittedBox (scaleDown only): a long label in a width-bounded parent
+      // (e.g. AppEmptyState on a narrow screen) shrinks slightly instead of
+      // overflowing the Row. In unbounded parents (Wrap/Row) it sizes to
+      // the intrinsic label width unchanged — unlike Flexible, which would
+      // throw on unbounded main-axis constraints.
+      content = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: fontSize + 4, color: fgColor),
+              SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
+            ],
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: LearnTzTypography.button.copyWith(
+                color: fgColor,
+                fontSize: fontSize,
+              ),
             ),
-          ),
-          if (trailingIcon != null) ...[
-            SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
-            Icon(trailingIcon, size: fontSize + 4, color: fgColor),
+            if (trailingIcon != null) ...[
+              SizedBox(width: size == AppButtonSize.sm ? 6 : 8),
+              Icon(trailingIcon, size: fontSize + 4, color: fgColor),
+            ],
           ],
-        ],
+        ),
       );
     }
 
-    final buttonWidget = AnimatedContainer(
-      duration: LearnTzMotion.durationFast,
+    // Visual box: paints bg/border at the token height. The outer
+    // AnimatedContainer is transparent and (for sm/md) 48dp tall so the
+    // InkWell hit area meets WCAG 2.5.8 while the visual box stays 36/44dp.
+    final visualBox = Container(
       height: height,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       decoration: BoxDecoration(
@@ -110,30 +133,24 @@ class AppButton extends StatelessWidget {
         borderRadius: LearnTzRadii.borderMd,
         border: Border.all(color: borderColor, width: 1.2),
       ),
+      child: Center(child: content),
+    );
+
+    final buttonWidget = AnimatedContainer(
+      duration: LearnTzMotion.durationFast,
+      height: hitHeight,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: isEnabled ? onPressed : null,
           borderRadius: LearnTzRadii.borderMd,
-          child: Center(child: content),
+          child: Center(child: visualBox),
         ),
       ),
     );
 
-    // Ensure WCAG 2.2 AA mobile touch target minimum (48x48dp)
-    final constrainedButton = isFullWidth
+    return isFullWidth
         ? SizedBox(width: double.infinity, child: buttonWidget)
         : buttonWidget;
-
-    if (height < LearnTzSpacing.mobileMinTouchTarget) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: LearnTzSpacing.mobileMinTouchTarget,
-        ),
-        child: Center(child: constrainedButton),
-      );
-    }
-
-    return constrainedButton;
   }
 }

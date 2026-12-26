@@ -5,13 +5,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/state/app_providers.dart';
 import '../admin_models.dart';
 import '../admin_providers.dart';
 
 /// LearnTZ — Mandatory Administrator MFA Enrolment (`/admin/mfa-setup`)
 class AdminMfaSetupScreen extends ConsumerStatefulWidget {
-  const AdminMfaSetupScreen({super.key});
+  const AdminMfaSetupScreen({super.key, this.next});
+
+  final String? next;
 
   @override
   ConsumerState<AdminMfaSetupScreen> createState() => _AdminMfaSetupScreenState();
@@ -36,25 +39,45 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
     super.dispose();
   }
 
-  void _initMfaData() {
+  Future<void> _initMfaData() async {
     final client = ref.read(supabaseClientProvider);
     final email = client?.auth.currentUser?.email ?? 'admin@learntz.com';
     final repo = ref.read(adminRepositoryProvider);
-    if (repo != null) {
+    if (repo == null) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final data = await repo.enrollTotpMfa(email);
+      if (!mounted) return;
       setState(() {
-        _mfaData = repo.generateMfaSetupData(email);
+        _mfaData = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
       });
     }
   }
 
   Future<void> _handleCompleteMfa() async {
     final code = _verificationCodeController.text.trim();
-    if (code.length < 6) {
-      setState(() => _errorMessage = 'Please enter the 6-digit verification code.');
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => _errorMessage = 'Please enter the 6-digit verification code from your authenticator app.');
       return;
     }
     if (!_hasBackedUpCodes) {
       setState(() => _errorMessage = 'Please confirm that you have stored your emergency backup codes.');
+      return;
+    }
+    final mfaData = _mfaData;
+    if (mfaData == null) {
+      setState(() => _errorMessage = 'MFA enrollment is still initializing. Please wait or reload.');
       return;
     }
 
@@ -67,18 +90,18 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
       final repo = ref.read(adminRepositoryProvider);
       if (repo == null) throw Exception('Administrative service unavailable');
 
-      if (_mfaData != null) {
-        await repo.setupMfa(
-          totpSecret: _mfaData!.secretKey,
-          recoveryCodes: _mfaData!.recoveryCodes,
-        );
-      }
+      await repo.completeTotpMfaEnrollment(
+        factorId: mfaData.factorId,
+        code: code,
+        recoveryCodes: mfaData.recoveryCodes,
+      );
 
       ref.read(adminSessionMfaVerifiedProvider.notifier).setVerified(true);
       ref.invalidate(adminCapabilitiesProvider);
 
       if (!mounted) return;
-      context.go('/admin/dashboard');
+      final safeNext = sanitizeInternalRedirectPath(widget.next);
+      context.go(safeNext ?? AppRoutes.adminDashboard);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -103,7 +126,10 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
     return Scaffold(
       backgroundColor: LearnTzColors.background,
       appBar: AppBar(
-        title: const AppBrandLogo(height: 32),
+        title: AppBrandLogo(
+          height: 32,
+          countryCode: ref.watch(selectedCountryProvider).countryCode,
+        ),
         centerTitle: false,
         actions: [
           Container(

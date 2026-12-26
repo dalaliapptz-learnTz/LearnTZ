@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:learntz/core/auth/auth_repository.dart';
 import 'package:learntz/features/billing/billing_repository.dart';
+import 'package:learntz/features/billing/daraja_models.dart';
 
 class _CapturedRequest {
   _CapturedRequest({
@@ -136,6 +137,214 @@ void main() {
         throwsA(isA<NotSignedInException>()),
       );
       await client.dispose();
+    });
+  });
+
+  group('BillingRepository Daraja STK Push', () {
+    test('normalizeKenyanMsisdn normalizes valid Kenyan numbers and rejects invalid ones', () {
+      expect(normalizeKenyanMsisdn('0712 345 678'), '254712345678');
+      expect(normalizeKenyanMsisdn('+254712345678'), '254712345678');
+      expect(normalizeKenyanMsisdn('0112345678'), '254112345678');
+      expect(normalizeKenyanMsisdn('712345678'), '254712345678');
+
+      expect(
+        () => normalizeKenyanMsisdn('255712345678'),
+        throwsA(isA<DarajaValidationException>()),
+      );
+      expect(
+        () => normalizeKenyanMsisdn('12345'),
+        throwsA(isA<DarajaValidationException>()),
+      );
+    });
+
+    test('initiateDarajaStkPush sends exact contract and parses queued response', () async {
+      final server = await _FakeSupabaseServer.start((request, body) async {
+        if (request.uri.path == '/auth/v1/token') {
+          _writeJson(request, 200, _sessionPayload());
+        } else if (request.uri.path == '/functions/v1/initiate-daraja-stk') {
+          _writeJson(request, 200, {
+            'ok': true,
+            'idempotent': false,
+            'transaction_id': 'tx-ke-1',
+            'reference': 'UPG-KE-001',
+            'checkout_request_id': 'ws_CO_12345',
+            'merchant_request_id': 'mr_12345',
+            'status': 'pending',
+            'initiation_state': 'queued',
+          });
+        } else {
+          _writeJson(request, 404, {'message': 'Not found'});
+        }
+      });
+
+      final client = SupabaseClient(server.baseUrl, 'anon-key');
+      await client.auth.signInWithPassword(
+        email: 'parent@example.com',
+        password: 'password123',
+      );
+      final repo = BillingRepository(client);
+      final res = await repo.initiateDarajaStkPush(
+        targetPlanId: 'plan-ke-basic',
+        phoneNumber: '0712 345 678',
+        idempotencyKey: 'drj_test_key_001',
+      );
+
+      expect(res.ok, isTrue);
+      expect(res.transactionId, 'tx-ke-1');
+      expect(res.reference, 'UPG-KE-001');
+      expect(res.checkoutRequestId, 'ws_CO_12345');
+      expect(res.initiationState, DarajaInitiationState.queued);
+
+      final fnReq = server.requests.last;
+      expect(fnReq.path, '/functions/v1/initiate-daraja-stk');
+      expect(fnReq.body['target_plan_id'], 'plan-ke-basic');
+      expect(fnReq.body['phone_number'], '254712345678');
+      expect(fnReq.body['idempotency_key'], 'drj_test_key_001');
+
+      await client.dispose();
+      await server.close();
+    });
+
+    test('initiateDarajaStkPush validates MSISDN and auth before calling backend', () async {
+      final client = SupabaseClient('http://127.0.0.1:9', 'anon-key');
+      final repo = BillingRepository(client);
+
+      expect(
+        () => repo.initiateDarajaStkPush(
+          targetPlanId: 'plan-ke-basic',
+          phoneNumber: '0712345678',
+          idempotencyKey: 'drj_test_key_001',
+        ),
+        throwsA(isA<NotSignedInException>()),
+      );
+
+      await client.dispose();
+    });
+
+    test('initiateDarajaStkPush maps 401, 422, 409, 503 and malformed payloads safely', () async {
+      var nextStatus = 401;
+      Map<String, dynamic> nextBody = {'error': 'Unauthorized'};
+
+      final server = await _FakeSupabaseServer.start((request, body) async {
+        if (request.uri.path == '/auth/v1/token') {
+          _writeJson(request, 200, _sessionPayload());
+        } else if (request.uri.path == '/functions/v1/initiate-daraja-stk') {
+          _writeJson(request, nextStatus, nextBody);
+        } else {
+          _writeJson(request, 404, {'message': 'Not found'});
+        }
+      });
+
+      final client = SupabaseClient(server.baseUrl, 'anon-key');
+      await client.auth.signInWithPassword(
+        email: 'parent@example.com',
+        password: 'password123',
+      );
+      final repo = BillingRepository(client);
+
+      // Invalid MSISDN before HTTP call
+      await expectLater(
+        () => repo.initiateDarajaStkPush(
+          targetPlanId: 'plan-ke-basic',
+          phoneNumber: '255712345678',
+          idempotencyKey: 'drj_test_key_001',
+        ),
+        throwsA(isA<DarajaValidationException>()),
+      );
+
+      // 401 Unauthorized
+      await expectLater(
+        () => repo.initiateDarajaStkPush(
+          targetPlanId: 'plan-ke-basic',
+          phoneNumber: '0712345678',
+          idempotencyKey: 'drj_test_key_001',
+        ),
+        throwsA(
+          isA<DarajaInitiationException>()
+              .having((e) => e.statusCode, 'statusCode', 401)
+              .having((e) => e.allowsNewAttempt, 'allowsNewAttempt', false),
+        ),
+      );
+
+      // 422 Validation / Rejected
+      nextStatus = 422;
+      nextBody = {'error': 'Daraja STK Push supports KES plans only'};
+      await expectLater(
+        () => repo.initiateDarajaStkPush(
+          targetPlanId: 'plan-tz-basic',
+          phoneNumber: '0712345678',
+          idempotencyKey: 'drj_test_key_002',
+        ),
+        throwsA(
+          isA<DarajaInitiationException>()
+              .having((e) => e.statusCode, 'statusCode', 422)
+              .having((e) => e.initiationState, 'state', DarajaInitiationState.rejected)
+              .having((e) => e.preserveIdempotencyKey, 'preserveKey', false)
+              .having((e) => e.allowsNewAttempt, 'allowsNewAttempt', true),
+        ),
+      );
+
+      // 409 Conflict (ambiguous_timeout preserves key & blocks auto retry)
+      nextStatus = 409;
+      nextBody = {
+        'error': 'Checkout already in progress or ambiguous',
+        'transaction_id': 'tx-ambig-1',
+        'initiation_state': 'ambiguous_timeout',
+      };
+      await expectLater(
+        () => repo.initiateDarajaStkPush(
+          targetPlanId: 'plan-ke-basic',
+          phoneNumber: '0712345678',
+          idempotencyKey: 'drj_test_key_003',
+        ),
+        throwsA(
+          isA<DarajaInitiationException>()
+              .having((e) => e.statusCode, 'statusCode', 409)
+              .having((e) => e.initiationState, 'state', DarajaInitiationState.ambiguousTimeout)
+              .having((e) => e.preserveIdempotencyKey, 'preserveKey', true)
+              .having((e) => e.allowsNewAttempt, 'allowsNewAttempt', false),
+        ),
+      );
+
+      // 503 Reconciliation required
+      nextStatus = 503;
+      nextBody = {
+        'error': 'Payment initiated with provider; reconciliation required',
+        'transaction_id': 'tx-rec-1',
+        'initiation_state': 'reconciliation_required',
+      };
+      await expectLater(
+        () => repo.initiateDarajaStkPush(
+          targetPlanId: 'plan-ke-basic',
+          phoneNumber: '0712345678',
+          idempotencyKey: 'drj_test_key_004',
+        ),
+        throwsA(
+          isA<DarajaInitiationException>()
+              .having((e) => e.statusCode, 'statusCode', 503)
+              .having((e) => e.initiationState, 'state', DarajaInitiationState.reconciliationRequired)
+              .having((e) => e.preserveIdempotencyKey, 'preserveKey', true)
+              .having((e) => e.allowsNewAttempt, 'allowsNewAttempt', false),
+        ),
+      );
+
+      // 200 with malformed payload (missing checkout_request_id)
+      nextStatus = 200;
+      nextBody = {'ok': true, 'transaction_id': 'tx-bad', 'initiation_state': 'queued'};
+      await expectLater(
+        () => repo.initiateDarajaStkPush(
+          targetPlanId: 'plan-ke-basic',
+          phoneNumber: '0712345678',
+          idempotencyKey: 'drj_test_key_005',
+        ),
+        throwsA(
+          isA<DarajaInitiationException>()
+              .having((e) => e.preserveIdempotencyKey, 'preserveKey', true),
+        ),
+      );
+
+      await client.dispose();
+      await server.close();
     });
   });
 }

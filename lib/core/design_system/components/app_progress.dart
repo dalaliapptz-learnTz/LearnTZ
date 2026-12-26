@@ -37,13 +37,19 @@ class AppProgressBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               if (label != null)
-                Text(
-                  label!,
-                  style: LearnTzTypography.bodySmall.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: LearnTzColors.textPrimary,
+                // Flexible: a long localized label at large text scale must
+                // wrap/ellipsis instead of overflowing the Row (3C.5).
+                Flexible(
+                  child: Text(
+                    label!,
+                    style: LearnTzTypography.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: LearnTzColors.textPrimary,
+                    ),
                   ),
                 ),
+              if (label != null && showPercentage)
+                const SizedBox(width: LearnTzSpacing.xs),
               if (showPercentage)
                 Text(
                   '$percent%',

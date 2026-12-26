@@ -8,6 +8,7 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/state/app_providers.dart';
 import '../exam_models.dart';
 import '../exam_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class MockUploadCentreScreen extends ConsumerStatefulWidget {
   const MockUploadCentreScreen({super.key});
@@ -17,7 +18,8 @@ class MockUploadCentreScreen extends ConsumerStatefulWidget {
       _MockUploadCentreScreenState();
 }
 
-class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen> {
+class _MockUploadCentreScreenState
+    extends ConsumerState<MockUploadCentreScreen> {
   final _formKey = GlobalKey<FormState>();
 
   late String _countryCode;
@@ -41,8 +43,8 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
     _authorityId = _countryCode == 'TZ'
         ? 'NECTA'
         : _countryCode == 'KE'
-            ? 'KNEC'
-            : 'UNEB';
+        ? 'KNEC'
+        : 'UNEB';
   }
 
   @override
@@ -100,8 +102,9 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text('Mock Examination "${result.title}" uploaded successfully!'),
+          content: Text(
+            'Mock Examination "${result.title}" uploaded successfully!',
+          ),
           backgroundColor: LearnTzColors.success,
         ),
       );
@@ -127,7 +130,8 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
         title: const Text('Mock Upload Centre'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go(AppRoutes.examCentre),
+          onPressed: () =>
+              AppNavigator.goBack(context, fallback: AppRoutes.examCentre),
         ),
       ),
       body: SingleChildScrollView(
@@ -165,14 +169,17 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline,
-                              color: LearnTzColors.error),
+                          const Icon(
+                            Icons.error_outline,
+                            color: LearnTzColors.error,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               _errorMessage!,
                               style: const TextStyle(
-                                  color: LearnTzColors.errorText),
+                                color: LearnTzColors.errorText,
+                              ),
                             ),
                           ),
                         ],
@@ -196,17 +203,22 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
                             Expanded(
                               child: DropdownButtonFormField<String>(
                                 initialValue: _countryCode,
-                                decoration:
-                                    const InputDecoration(labelText: 'Country'),
+                                decoration: const InputDecoration(
+                                  labelText: 'Country',
+                                ),
                                 items: const [
                                   DropdownMenuItem(
-                                      value: 'TZ',
-                                      child: Text('🇹🇿 Tanzania (TZ)')),
+                                    value: 'TZ',
+                                    child: Text('🇹🇿 Tanzania (TZ)'),
+                                  ),
                                   DropdownMenuItem(
-                                      value: 'KE', child: Text('🇰🇪 Kenya (KE)')),
+                                    value: 'KE',
+                                    child: Text('🇰🇪 Kenya (KE)'),
+                                  ),
                                   DropdownMenuItem(
-                                      value: 'UG',
-                                      child: Text('🇺🇬 Uganda (UG)')),
+                                    value: 'UG',
+                                    child: Text('🇺🇬 Uganda (UG)'),
+                                  ),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) {
@@ -215,8 +227,8 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
                                       _authorityId = val == 'TZ'
                                           ? 'NECTA'
                                           : val == 'KE'
-                                              ? 'KNEC'
-                                              : 'UNEB';
+                                          ? 'KNEC'
+                                          : 'UNEB';
                                     });
                                   }
                                 },
@@ -227,17 +239,21 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
                               child: DropdownButtonFormField<String>(
                                 initialValue: _authorityId,
                                 decoration: const InputDecoration(
-                                    labelText: 'Authority'),
+                                  labelText: 'Authority',
+                                ),
                                 items: const [
                                   DropdownMenuItem(
-                                      value: 'NECTA',
-                                      child: Text('NECTA (Tanzania)')),
+                                    value: 'NECTA',
+                                    child: Text('NECTA (Tanzania)'),
+                                  ),
                                   DropdownMenuItem(
-                                      value: 'KNEC',
-                                      child: Text('KNEC (Kenya)')),
+                                    value: 'KNEC',
+                                    child: Text('KNEC (Kenya)'),
+                                  ),
                                   DropdownMenuItem(
-                                      value: 'UNEB',
-                                      child: Text('UNEB (Uganda)')),
+                                    value: 'UNEB',
+                                    child: Text('UNEB (Uganda)'),
+                                  ),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) {
@@ -251,19 +267,26 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
                           initialValue: _tier,
-                          decoration:
-                              const InputDecoration(labelText: 'Examination Tier'),
+                          decoration: const InputDecoration(
+                            labelText: 'Examination Tier',
+                          ),
                           items: const [
                             DropdownMenuItem(
-                                value: 'regional',
-                                child: Text('Regional Mock (Inter-District)')),
+                              value: 'regional',
+                              child: Text('Regional Mock (Inter-District)'),
+                            ),
                             DropdownMenuItem(
-                                value: 'district', child: Text('District Mock')),
+                              value: 'district',
+                              child: Text('District Mock'),
+                            ),
                             DropdownMenuItem(
-                                value: 'school',
-                                child: Text('School / Inter-School Mock')),
+                              value: 'school',
+                              child: Text('School / Inter-School Mock'),
+                            ),
                             DropdownMenuItem(
-                                value: 'national', child: Text('National Paper')),
+                              value: 'national',
+                              child: Text('National Paper'),
+                            ),
                           ],
                           onChanged: (val) {
                             if (val != null) setState(() => _tier = val);
@@ -382,7 +405,10 @@ class _MockUploadCentreScreenState extends ConsumerState<MockUploadCentreScreen>
                       OutlinedButton(
                         onPressed: _isSubmitting
                             ? null
-                            : () => context.go(AppRoutes.examCentre),
+                            : () => AppNavigator.goBack(
+                                context,
+                                fallback: AppRoutes.examCentre,
+                              ),
                         child: const Text('Cancel'),
                       ),
                       const SizedBox(width: 12),

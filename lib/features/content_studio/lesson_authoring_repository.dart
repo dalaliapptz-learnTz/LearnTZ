@@ -7,13 +7,44 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'content_studio_models.dart';
 import 'lesson_authoring_models.dart';
 
+/// Read/write access to the device's secure local store, used for
+/// unsaved-work recovery drafts. Abstracted so tests can substitute an
+/// in-memory store and simulate account switching on one device.
+abstract interface class LocalRecoveryStore {
+  Future<void> save(String key, String value);
+  Future<String?> load(String key);
+  Future<void> delete(String key);
+}
+
+/// Default [LocalRecoveryStore] backed by platform secure storage.
+class _SecureStorageRecoveryStore implements LocalRecoveryStore {
+  const _SecureStorageRecoveryStore(this._storage);
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<void> save(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<String?> load(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
 class LessonAuthoringRepository {
-  LessonAuthoringRepository([SupabaseClient? client])
-      : _client = client,
-        _storage = const FlutterSecureStorage();
+  LessonAuthoringRepository(
+    this._client, {
+    LocalRecoveryStore? recoveryStore,
+    this._currentUserIdProvider,
+  }) : _recoveryStore =
+           recoveryStore ??
+           _SecureStorageRecoveryStore(const FlutterSecureStorage());
 
   final SupabaseClient? _client;
-  final FlutterSecureStorage _storage;
+  final LocalRecoveryStore _recoveryStore;
+  final String? Function()? _currentUserIdProvider;
 
   static const int maxMediaFileSizeBytes = 26214400; // 25 MB
   static const String mediaBucketName = 'lesson-media';
@@ -30,29 +61,41 @@ class LessonAuthoringRepository {
     'mp4',
     'webm',
     'pdf',
+    'ppt',
+    'pptx',
   };
 
+  /// Fetches authoring capabilities from the backend.
+  ///
+  /// Fail-closed error semantics (Increment 3C.1): an RPC/network failure
+  /// or a non-map payload throws instead of being converted into an
+  /// ordinary "denied" capabilities object, so callers can distinguish a
+  /// retryable API failure from an actual permission denial. A missing
+  /// client throws [StateError]; a genuinely signed-out session returns
+  /// empty capabilities (`authenticated: false`) — that is a real denial,
+  /// not a failure. Callers must never infer permission from local state.
   Future<LessonAuthoringCapabilities> getCapabilities({
     String? countryCode,
   }) async {
     final client = _client;
-    if (client == null || client.auth.currentSession == null) {
+    if (client == null) {
+      throw StateError('Supabase client is not configured.');
+    }
+    if (client.auth.currentSession == null) {
       return const LessonAuthoringCapabilities();
     }
-    try {
-      final response = await client.rpc(
-        'get_lesson_authoring_capabilities',
-        params: {'p_country_code': countryCode},
+    final response = await client.rpc(
+      'get_lesson_authoring_capabilities',
+      params: {'p_country_code': countryCode},
+    );
+    if (response is Map) {
+      return LessonAuthoringCapabilities.fromJson(
+        Map<String, dynamic>.from(response),
       );
-      if (response is Map) {
-        return LessonAuthoringCapabilities.fromJson(
-          Map<String, dynamic>.from(response),
-        );
-      }
-      return const LessonAuthoringCapabilities();
-    } catch (_) {
-      return const LessonAuthoringCapabilities();
     }
+    throw StateError(
+      'Unexpected authoring capabilities response from the server.',
+    );
   }
 
   Future<LessonAuthoringContext> getAuthoringContext({
@@ -98,8 +141,11 @@ class LessonAuthoringRepository {
     );
     final list = (response as List<dynamic>?) ?? const [];
     return list
-        .map((e) =>
-            AuthoringGradeOption.fromJson(Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => AuthoringGradeOption.fromJson(
+            Map<String, dynamic>.from(e as Map),
+          ),
+        )
         .toList();
   }
 
@@ -122,8 +168,11 @@ class LessonAuthoringRepository {
     );
     final list = (response as List<dynamic>?) ?? const [];
     return list
-        .map((e) => AuthoringSubjectOption.fromJson(
-            Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => AuthoringSubjectOption.fromJson(
+            Map<String, dynamic>.from(e as Map),
+          ),
+        )
         .toList();
   }
 
@@ -140,8 +189,11 @@ class LessonAuthoringRepository {
     );
     final list = (response as List<dynamic>?) ?? const [];
     return list
-        .map((e) => AuthoringMainCompetenceOption.fromJson(
-            Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => AuthoringMainCompetenceOption.fromJson(
+            Map<String, dynamic>.from(e as Map),
+          ),
+        )
         .toList();
   }
 
@@ -158,8 +210,11 @@ class LessonAuthoringRepository {
     );
     final list = (response as List<dynamic>?) ?? const [];
     return list
-        .map((e) => AuthoringSpecificCompetenceOption.fromJson(
-            Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => AuthoringSpecificCompetenceOption.fromJson(
+            Map<String, dynamic>.from(e as Map),
+          ),
+        )
         .toList();
   }
 
@@ -218,8 +273,9 @@ class LessonAuthoringRepository {
         'p_learning_objectives': learningObjectives,
         'p_learning_outcomes': learningOutcomes.map((o) => o.toJson()).toList(),
         'p_content_blocks': contentBlocks.map((b) => b.toJson()).toList(),
-        'p_teaching_activities':
-            teachingActivities.map((a) => a.toJson()).toList(),
+        'p_teaching_activities': teachingActivities
+            .map((a) => a.toJson())
+            .toList(),
         'p_assessment_criteria': assessmentCriteria?.trim(),
         'p_change_summary': changeSummary?.trim(),
         'p_lesson_id': lessonId,
@@ -299,6 +355,31 @@ class LessonAuthoringRepository {
     );
   }
 
+  /// Authoritative authenticated user ID from the Supabase session.
+  /// Never taken from UI/widgets.
+  String? get currentUserId => _client?.auth.currentUser?.id;
+
+  /// Builds the storage object path for an upload.
+  ///
+  /// Teachers own objects under `teachers/<authenticated-user-id>/`;
+  /// staff keep the existing `<COUNTRY>/<mediaType>/` layout. The user ID
+  /// is only ever read from the trusted session.
+  static String buildMediaStoragePath({
+    required String countryCode,
+    required String mediaType,
+    required String fileName,
+    required int timestampMillis,
+    String? ownerUserId,
+    bool isTeacherAuthor = false,
+  }) {
+    final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final filePart = '${timestampMillis}_$sanitized';
+    if (isTeacherAuthor && ownerUserId != null && ownerUserId.isNotEmpty) {
+      return 'teachers/$ownerUserId/$filePart';
+    }
+    return '${countryCode.toUpperCase()}/$mediaType/$filePart';
+  }
+
   Future<MediaAssetItem> uploadAndRegisterMediaAsset({
     required String title,
     required String countryCode,
@@ -337,12 +418,38 @@ class LessonAuthoringRepository {
         );
       }
 
-      final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      storagePath = '${countryCode.toUpperCase()}/$mediaType/${timestamp}_$sanitized';
+      // Resolve the authoring mode server-side; the teacher folder is
+      // selected only from the capabilities response plus the trusted
+      // session user ID. Staff uploads keep the existing path layout.
+      // A capabilities failure is fail-closed and non-crashing: without a
+      // positive server answer the upload never uses the teacher folder,
+      // and the registration RPC remains authoritative for authorization.
+      LessonAuthoringCapabilities caps;
+      try {
+        caps = await getCapabilities(countryCode: countryCode);
+      } catch (_) {
+        caps = const LessonAuthoringCapabilities();
+      }
+      final ownerUserId = currentUserId;
+      final isTeacherAuthor =
+          caps.isTeacherAuthor &&
+          caps.canTeacherAuthor &&
+          ownerUserId != null &&
+          ownerUserId.isNotEmpty;
+
+      storagePath = buildMediaStoragePath(
+        countryCode: countryCode,
+        mediaType: mediaType,
+        fileName: fileName,
+        timestampMillis: DateTime.now().millisecondsSinceEpoch,
+        ownerUserId: ownerUserId,
+        isTeacherAuthor: isTeacherAuthor,
+      );
       fileSize = fileBytes.length;
 
-      await client.storage.from(mediaBucketName).uploadBinary(
+      await client.storage
+          .from(mediaBucketName)
+          .uploadBinary(
             storagePath,
             fileBytes,
             fileOptions: FileOptions(
@@ -354,51 +461,92 @@ class LessonAuthoringRepository {
     }
 
     if (resolvedUrl.isEmpty) {
-      throw ArgumentError('Either a file upload or a valid file reference is required.');
+      throw ArgumentError(
+        'Either a file upload or a valid file reference is required.',
+      );
     }
 
-    final response = await client.rpc(
-      'register_lesson_media_asset',
-      params: {
-        'p_title': title.trim(),
-        'p_country_code': countryCode,
-        'p_media_type': mediaType,
-        'p_file_url': resolvedUrl,
-        'p_subject_id': subjectId,
-        'p_description': description?.trim(),
-        'p_storage_bucket': storagePath != null ? mediaBucketName : null,
-        'p_storage_object_path': storagePath,
-        'p_mime_type': mimeType,
-        'p_file_size_bytes': fileSize,
-        'p_source_reference': sourceReference?.trim(),
-        'p_license_type': licenseType,
-        'p_attribution': attribution?.trim(),
-        'p_alt_text': altText?.trim(),
-        'p_transcript': transcript?.trim(),
-      },
-    );
+    try {
+      final response = await client.rpc(
+        'register_lesson_media_asset',
+        params: {
+          'p_title': title.trim(),
+          'p_country_code': countryCode,
+          'p_media_type': mediaType,
+          'p_file_url': resolvedUrl,
+          'p_subject_id': subjectId,
+          'p_description': description?.trim(),
+          'p_storage_bucket': storagePath != null ? mediaBucketName : null,
+          'p_storage_object_path': storagePath,
+          'p_mime_type': mimeType,
+          'p_file_size_bytes': fileSize,
+          'p_source_reference': sourceReference?.trim(),
+          'p_license_type': licenseType,
+          'p_attribution': attribution?.trim(),
+          'p_alt_text': altText?.trim(),
+          'p_transcript': transcript?.trim(),
+        },
+      );
 
-    return MediaAssetItem.fromJson(Map<String, dynamic>.from(response as Map));
+      return MediaAssetItem.fromJson(
+        Map<String, dynamic>.from(response as Map),
+      );
+    } catch (e) {
+      // Registration failed after the object was uploaded: remove the
+      // orphaned object where storage policy permits (owner/staff), so
+      // unregistered objects do not linger. Cleanup is best-effort and
+      // never masks the original registration error.
+      if (storagePath != null) {
+        try {
+          await client.storage.from(mediaBucketName).remove([storagePath]);
+        } catch (_) {
+          // Intentionally ignored: the registration error is propagated.
+        }
+      }
+      rethrow;
+    }
   }
 
-  /// Persist unsaved draft locally for recovery after accidental tab/app closure.
+  /// The authenticated user's ID for the current session, or null when
+  /// signed out / unconfigured. An explicit provider (used in tests) takes
+  /// precedence over the live Supabase session.
+  String? get _sessionUserId {
+    final provided = _currentUserIdProvider?.call();
+    if (provided != null) return provided;
+    return currentUserId;
+  }
+
+  /// Scoped storage key for an unsaved-work recovery draft
+  /// (Increment 3C.1): recovery drafts are partitioned by authenticated
+  /// user ID so one account is never offered another account's unsaved
+  /// work on a shared device. Null when signed out — nothing is saved,
+  /// offered, or cleared without an authenticated owner.
+  String? recoveryDraftStorageKey(String draftKey) {
+    final userId = _sessionUserId;
+    if (userId == null || userId.isEmpty) return null;
+    return 'learntz_lesson_draft_${userId}_$draftKey';
+  }
+
+  /// Persist unsaved draft locally for recovery after accidental tab/app
+  /// closure. No-ops when signed out (see [recoveryDraftStorageKey]).
   Future<void> saveLocalRecoveryDraft(
     String draftKey,
     Map<String, dynamic> payload,
   ) async {
+    final key = recoveryDraftStorageKey(draftKey);
+    if (key == null) return;
     try {
-      await _storage.write(
-        key: 'learntz_lesson_draft_$draftKey',
-        value: jsonEncode(payload),
-      );
+      await _recoveryStore.save(key, jsonEncode(payload));
     } catch (_) {
       // Non-fatal in test or restricted environments
     }
   }
 
   Future<Map<String, dynamic>?> loadLocalRecoveryDraft(String draftKey) async {
+    final key = recoveryDraftStorageKey(draftKey);
+    if (key == null) return null;
     try {
-      final raw = await _storage.read(key: 'learntz_lesson_draft_$draftKey');
+      final raw = await _recoveryStore.load(key);
       if (raw == null || raw.isEmpty) return null;
       return Map<String, dynamic>.from(jsonDecode(raw) as Map);
     } catch (_) {
@@ -407,8 +555,10 @@ class LessonAuthoringRepository {
   }
 
   Future<void> clearLocalRecoveryDraft(String draftKey) async {
+    final key = recoveryDraftStorageKey(draftKey);
+    if (key == null) return;
     try {
-      await _storage.delete(key: 'learntz_lesson_draft_$draftKey');
+      await _recoveryStore.delete(key);
     } catch (_) {}
   }
 
@@ -425,6 +575,9 @@ class LessonAuthoringRepository {
       'mp4' => 'video/mp4',
       'webm' => 'video/webm',
       'pdf' => 'application/pdf',
+      'ppt' => 'application/vnd.ms-powerpoint',
+      'pptx' =>
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       _ => 'application/octet-stream',
     };
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
@@ -11,6 +12,8 @@ import 'billing_models.dart';
 import 'billing_providers.dart';
 import 'entitlement_models.dart';
 import 'entitlement_providers.dart';
+import 'widgets/daraja_stk_checkout_sheet.dart';
+import '../../core/routing/app_navigator.dart';
 
 /// Parent subscription surface backed by the entitlement engine:
 ///
@@ -27,12 +30,39 @@ class SubscriptionsScreen extends ConsumerStatefulWidget {
       _SubscriptionsScreenState();
 }
 
-class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
+class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
+    with WidgetsBindingObserver {
   UpgradeCheckoutResult? _lastCheckout;
   String? _statusMessage;
   bool _isSubmitting = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.invalidate(parentSubscriptionsProvider);
+      ref.invalidate(parentTransactionsProvider);
+      ref.invalidate(parentEntitlementsProvider);
+      ref.read(learnerEntitlementProvider.notifier).refresh();
+    }
+  }
+
   Future<void> _startUpgrade(SubscriptionPlan plan) async {
+    if (isDarajaEligiblePlan(plan)) {
+      await showDarajaStkCheckoutSheet(context, plan: plan);
+      return;
+    }
     setState(() {
       _isSubmitting = true;
       _statusMessage = null;
@@ -50,7 +80,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _statusMessage = error.toString());
+        setState(() => _statusMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) {
@@ -59,7 +89,36 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     }
   }
 
+  Future<void> _confirmAndCancelSubscription(String subscriptionId) async {
+    if (_isSubmitting) return;
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.cancelSubscriptionAction),
+        content: const Text(
+          'Are you sure you want to cancel this subscription? '
+          'Active access will remain until the end of the current period.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep subscription'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm cancellation'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _cancelSubscription(subscriptionId);
+    }
+  }
+
   Future<void> _cancelSubscription(String subscriptionId) async {
+    if (_isSubmitting) return;
     setState(() {
       _isSubmitting = true;
       _statusMessage = null;
@@ -71,7 +130,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       ref.invalidate(parentSubscriptionsProvider);
     } catch (error) {
       if (mounted) {
-        setState(() => _statusMessage = error.toString());
+        setState(() => _statusMessage = formatUserFriendlyError(error));
       }
     } finally {
       if (mounted) {
@@ -96,7 +155,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextButton.icon(
-                onPressed: () => context.go(AppRoutes.account),
+                onPressed: () =>
+                    AppNavigator.goBack(context, fallback: AppRoutes.account),
                 icon: const Icon(Icons.arrow_back),
                 label: Text(l10n.accountTitle),
               ),
@@ -118,7 +178,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               _CurrentPlanCard(
                 entitlements:
                     ref.watch(parentEntitlementsProvider).asData?.value ??
-                        ref.watch(learnerEntitlementProvider).asData?.value,
+                    ref.watch(learnerEntitlementProvider).asData?.value,
               ),
               if (_lastCheckout != null) ...[
                 const SizedBox(height: 16),
@@ -156,7 +216,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () => context.go(AppRoutes.planSelection),
+                    onPressed: () => context.push(AppRoutes.planSelection),
                     icon: const Icon(Icons.compare_arrows_rounded),
                     label: Text(l10n.comparePlansAction),
                   ),
@@ -165,8 +225,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               const SizedBox(height: 12),
               plansAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (error, _) =>
-                    AuthInlineMessage(message: l10n.requestFailed, isError: true),
+                error: (error, _) => AuthInlineMessage(
+                  message: l10n.requestFailed,
+                  isError: true,
+                ),
                 data: (plans) => Column(
                   children: [
                     for (final plan in plans) ...[
@@ -179,8 +241,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                 Expanded(
                                   child: Text(
                                     plan.name,
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
                                   ),
                                 ),
                                 Chip(label: Text(plan.formattedPrice)),
@@ -201,14 +264,15 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                     ?.value;
                                 final isCurrentTier =
                                     currentEntitlements != null &&
-                                        currentEntitlements.planTier ==
-                                            plan.planTier;
+                                    currentEntitlements.planTier ==
+                                        plan.planTier;
                                 final isUpgrade =
                                     currentEntitlements == null ||
-                                        plan.planTier.rank >
-                                            currentEntitlements.planTier.rank;
+                                    plan.planTier.rank >
+                                        currentEntitlements.planTier.rank;
                                 return FilledButton.icon(
-                                  onPressed: _isSubmitting ||
+                                  onPressed:
+                                      _isSubmitting ||
                                           isCurrentTier ||
                                           !isUpgrade
                                       ? null
@@ -240,8 +304,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               const SizedBox(height: 12),
               subsAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (error, _) =>
-                    AuthInlineMessage(message: l10n.requestFailed, isError: true),
+                error: (error, _) => AuthInlineMessage(
+                  message: l10n.requestFailed,
+                  isError: true,
+                ),
                 data: (subs) => subs.isEmpty
                     ? AppCard(child: Text(l10n.noSubscriptionsYet))
                     : Column(
@@ -273,8 +339,12 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                     OutlinedButton(
                                       onPressed: _isSubmitting
                                           ? null
-                                          : () => _cancelSubscription(sub.id),
-                                      child: Text(l10n.cancelSubscriptionAction),
+                                          : () => _confirmAndCancelSubscription(
+                                                sub.id,
+                                              ),
+                                      child: Text(
+                                        l10n.cancelSubscriptionAction,
+                                      ),
                                     ),
                                 ],
                               ),
@@ -292,8 +362,10 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               const SizedBox(height: 12),
               txAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (error, _) =>
-                    AuthInlineMessage(message: l10n.requestFailed, isError: true),
+                error: (error, _) => AuthInlineMessage(
+                  message: l10n.requestFailed,
+                  isError: true,
+                ),
                 data: (txs) => txs.isEmpty
                     ? AppCard(child: Text(l10n.noPaymentTransactions))
                     : Column(
@@ -345,9 +417,9 @@ class _CurrentPlanCard extends StatelessWidget {
     final planLabel = ent.planName ?? ent.planTier.code.toUpperCase();
     final endDate = ent.currentPeriodEnd == null
         ? ''
-        : MaterialLocalizations.of(context).formatMediumDate(
-            ent.currentPeriodEnd!,
-          );
+        : MaterialLocalizations.of(
+            context,
+          ).formatMediumDate(ent.currentPeriodEnd!);
     final limits = ent.limits;
     return AppCard(
       child: Column(

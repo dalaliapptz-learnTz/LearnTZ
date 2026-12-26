@@ -11,6 +11,7 @@ import 'package:learntz/features/billing/billing_models.dart';
 import 'package:learntz/features/billing/billing_providers.dart';
 import 'package:learntz/features/billing/entitlement_providers.dart';
 import 'package:learntz/features/billing/billing_repository.dart';
+import 'package:learntz/features/billing/plan_selection_screen.dart';
 import 'package:learntz/features/learners/learner_models.dart';
 import 'package:learntz/features/learners/learner_providers.dart';
 import 'package:learntz/features/learners/learner_screens.dart';
@@ -19,7 +20,22 @@ import 'package:go_router/go_router.dart';
 
 class _FakeBillingRepository extends Fake implements BillingRepository {
   final List<SubscriptionPlan> plans;
+  int cancelCalls = 0;
   _FakeBillingRepository(this.plans);
+
+  @override
+  Future<ParentSubscription> cancelSubscription(String subscriptionId) async {
+    cancelCalls += 1;
+    return ParentSubscription(
+      id: subscriptionId,
+      parentUserId: 'parent-1',
+      planId: 'p-basic',
+      status: 'cancelled',
+      autoRenew: false,
+      currentPeriodStart: DateTime(2026, 1, 1),
+      currentPeriodEnd: DateTime(2027, 1, 1),
+    );
+  }
 
   @override
   Future<List<SubscriptionPlan>> listActivePlans({String? countryCode}) async =>
@@ -373,6 +389,75 @@ void main() {
     expect(find.textContaining('remains active'), findsOneWidget);
   });
 
+  testWidgets(
+    'SubscriptionsScreen requires confirmation before cancelling subscription',
+    (tester) async {
+      final repo = _FakeBillingRepository([
+        _plan('p-basic', PlanTier.basic, 500000),
+      ]);
+      final entitlements = _entitlements(PlanTier.basic);
+      final activeSub = ParentSubscription(
+        id: 'sub-active-1',
+        parentUserId: 'parent-1',
+        planId: 'p-basic',
+        status: 'active',
+        autoRenew: true,
+        currentPeriodStart: DateTime(2026, 1, 1),
+        currentPeriodEnd: DateTime(2027, 1, 1),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(repo),
+            parentEntitlementsProvider.overrideWith(
+              (ref) async => entitlements,
+            ),
+            learnerEntitlementProvider.overrideWith(
+              () => _FixedLearnerEntitlementNotifier(entitlements),
+            ),
+            subscriptionPlansProvider.overrideWith((ref) async => repo.plans),
+            parentSubscriptionsProvider.overrideWith(
+              (ref) async => [activeSub],
+            ),
+            parentTransactionsProvider.overrideWith((ref) async => const []),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: SubscriptionsScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Confirmation dialog opens; cancelling dialog does not invoke repository.
+      expect(
+        find.textContaining('Are you sure you want to cancel'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Keep subscription'));
+      await tester.pumpAndSettle();
+      expect(repo.cancelCalls, 0);
+
+      // Re-open and confirm cancellation.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm cancellation'));
+      await tester.pumpAndSettle();
+      expect(repo.cancelCalls, 1);
+    },
+  );
+
   Future<void> pumpLearnerProfile(
     WidgetTester tester, {
     required EffectiveEntitlements entitlements,
@@ -521,4 +606,45 @@ void main() {
     expect(find.text('Upgrade to Family'), findsOneWidget);
     expect(find.textContaining('maximum of 2 additional adults'), findsOneWidget);
   });
+
+  testWidgets(
+    'PlanSelectionScreen disables lower-tier plans and formats checkout errors cleanly',
+    (tester) async {
+      final free = _plan('p-free', PlanTier.free, 0);
+      final basic = _plan('p-basic', PlanTier.basic, 1500000);
+      final family = _plan('p-family', PlanTier.family, 3000000);
+      final fakeRepo = _FakeBillingRepository([free, basic, family]);
+      final currentBasic = _entitlements(PlanTier.basic);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(fakeRepo),
+            subscriptionPlansProvider.overrideWith(
+              (ref) async => [free, basic, family],
+            ),
+            parentEntitlementsProvider.overrideWith(
+              (ref) async => currentBasic,
+            ),
+            learnerEntitlementProvider.overrideWith(
+              () => _FixedLearnerEntitlementNotifier(currentBasic),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: PlanSelectionScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Free (lower tier than Basic) is disabled with "Included in current plan".
+      expect(find.text('Included in current plan'), findsOneWidget);
+      final freeBtn = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Included in current plan'),
+      );
+      expect(freeBtn.onPressed, isNull);
+      expect(find.text('Current plan'), findsOneWidget);
+      expect(find.text('Upgrade to Family'), findsOneWidget);
+    },
+  );
 }

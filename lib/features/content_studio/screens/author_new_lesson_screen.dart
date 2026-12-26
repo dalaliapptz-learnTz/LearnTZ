@@ -4,13 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 import '../lesson_authoring_models.dart';
 import '../lesson_authoring_providers.dart';
+import '../../teachers/teacher_providers.dart';
 import '../widgets/lesson_authoring_dialogs.dart';
 import '../widgets/lesson_preview_pane.dart';
 import '../widgets/searchable_curriculum_dropdown.dart';
+import '../widgets/simple_lesson_builder_widgets.dart';
 
 /// Production-ready Curriculum-Driven Lesson Authoring Workflow:
 /// Step 1: Inherited Curriculum Context + Four Cascading Dropdowns
@@ -18,10 +21,7 @@ import '../widgets/searchable_curriculum_dropdown.dart';
 /// Step 2: Lesson Studio (A. Lesson Info, B. Outcomes, C. Content Builder,
 ///   D. Teaching Activities, E. Assessment Builder, F. Preview & Review Workflow)
 class AuthorNewLessonScreen extends ConsumerStatefulWidget {
-  const AuthorNewLessonScreen({
-    super.key,
-    this.launchContext,
-  });
+  const AuthorNewLessonScreen({super.key, this.launchContext});
 
   final AuthorLessonLaunchContext? launchContext;
 
@@ -151,8 +151,15 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       if (!mounted) return;
       setState(() {
         _authoringContext = ctx;
-        _selectedCurriculumId = ctx.curriculumId;
-        _selectedLevelId = ctx.educationLevelId;
+        // Increment 3C.3: request values already in state (launch context
+        // from the selected teacher specialisation, or an explorer/studio
+        // launch) always win over server-resolved defaults — the context
+        // RPC falls back to a first curriculum/country when a hint is
+        // absent or unusable, which must never silently replace the
+        // selected scope. Nulls only are filled from the response, the
+        // same pattern already used for grade/subject above.
+        _selectedCurriculumId ??= ctx.curriculumId;
+        _selectedLevelId ??= ctx.educationLevelId;
         _selectedGradeId ??= ctx.gradeId;
         _selectedSubjectId ??= ctx.subjectId;
         _isLoadingContext = false;
@@ -166,7 +173,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _contextError = e.toString();
+        _contextError = formatUserFriendlyError(e);
         _isLoadingContext = false;
       });
     }
@@ -184,18 +191,24 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       if (!mounted) return;
       setState(() {
         _lessonId = lesson['id'] as String?;
-        _selectedCurriculumId = lesson['curriculum_id'] as String? ?? _selectedCurriculumId;
-        _selectedLevelId = lesson['education_level_id'] as String? ?? _selectedLevelId;
+        _selectedCurriculumId =
+            lesson['curriculum_id'] as String? ?? _selectedCurriculumId;
+        _selectedLevelId =
+            lesson['education_level_id'] as String? ?? _selectedLevelId;
         _selectedGradeId = lesson['grade_id'] as String? ?? _selectedGradeId;
-        _selectedSubjectId = lesson['subject_id'] as String? ?? _selectedSubjectId;
+        _selectedSubjectId =
+            lesson['subject_id'] as String? ?? _selectedSubjectId;
         _selectedMainCompetenceId = lesson['main_competence_id'] as String?;
-        _selectedSpecificCompetenceId = lesson['specific_competence_id'] as String?;
+        _selectedSpecificCompetenceId =
+            lesson['specific_competence_id'] as String?;
         _selectedSubtopicId = lesson['subtopic_id'] as String?;
 
         _titleCtrl.text = lesson['title'] as String? ?? '';
         _shortDescCtrl.text = lesson['summary'] as String? ?? '';
-        _assessmentCriteriaCtrl.text = lesson['assessment_criteria'] as String? ?? '';
-        _estimatedMinutes = (lesson['estimated_minutes'] as num?)?.toInt() ?? 25;
+        _assessmentCriteriaCtrl.text =
+            lesson['assessment_criteria'] as String? ?? '';
+        _estimatedMinutes =
+            (lesson['estimated_minutes'] as num?)?.toInt() ?? 25;
         _languageCode = lesson['language_code'] as String? ?? 'en';
         _difficultyLevel = lesson['difficulty_level'] as String? ?? 'standard';
         _lessonType = lesson['lesson_type'] as String? ?? 'core_instruction';
@@ -207,8 +220,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
         _learningObjectives
           ..clear()
           ..addAll(
-            (lesson['learning_objectives'] as List<dynamic>? ?? const [])
-                .map((e) => e.toString()),
+            (lesson['learning_objectives'] as List<dynamic>? ?? const []).map(
+              (e) => e.toString(),
+            ),
           );
         _learningOutcomes
           ..clear()
@@ -329,8 +343,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             mainId.isNotEmpty &&
             specId != null &&
             specId.isNotEmpty) {
-          final specs =
-              await repo.getSpecificCompetences(mainCompetenceId: mainId);
+          final specs = await repo.getSpecificCompetences(
+            mainCompetenceId: mainId,
+          );
           hydratedSpec = specs.where((s) => s.id == specId).firstOrNull;
         }
 
@@ -346,7 +361,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _bannerMessage = 'Could not load lesson bundle: $e';
+        _bannerMessage = formatUserFriendlyError(e);
         _bannerIsError = true;
       });
     }
@@ -377,8 +392,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       'learning_objectives': _learningObjectives,
       'learning_outcomes': _learningOutcomes.map((o) => o.toJson()).toList(),
       'content_blocks': _contentBlocks.map((b) => b.toJson()).toList(),
-      'teaching_activities':
-          _teachingActivities.map((a) => a.toJson()).toList(),
+      'teaching_activities': _teachingActivities
+          .map((a) => a.toJson())
+          .toList(),
       'assessment_criteria': _assessmentCriteriaCtrl.text,
     });
   }
@@ -393,12 +409,14 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       _languageCode = data['language_code'] as String? ?? 'en';
       _difficultyLevel = data['difficulty_level'] as String? ?? 'standard';
       _lessonType = data['lesson_type'] as String? ?? 'core_instruction';
-      _assessmentCriteriaCtrl.text = data['assessment_criteria'] as String? ?? '';
+      _assessmentCriteriaCtrl.text =
+          data['assessment_criteria'] as String? ?? '';
       _learningObjectives
         ..clear()
         ..addAll(
-          (data['learning_objectives'] as List<dynamic>? ?? const [])
-              .map((e) => e.toString()),
+          (data['learning_objectives'] as List<dynamic>? ?? const []).map(
+            (e) => e.toString(),
+          ),
         );
       _learningOutcomes
         ..clear()
@@ -569,7 +587,16 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     return buf.toString().trim();
   }
 
-  Future<bool> _saveDraft() async {
+  /// Refreshes teacher workspace data after authoring changes
+  /// (Increment 3C.1) so returning to Teacher Home / My Lessons reflects
+  /// the actual saved or submitted state. Invalidating a provider with
+  /// no active listener is a no-op in practice, so staff flows that never
+  /// mounted the teacher workspace are unaffected.
+  void _invalidateTeacherWorkspace() {
+    ref.invalidate(myDraftLessonsProvider);
+  }
+
+  Future<bool> _saveDraft({bool invalidateTeacherWorkspace = true}) async {
     final ctx = _authoringContext;
     if (ctx == null || !_allFourSelectionsComplete) {
       setState(() {
@@ -588,7 +615,8 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       return false;
     }
 
-    final topicId = _selectedSpecCompObj?.topicId ?? widget.launchContext?.topicId;
+    final topicId =
+        _selectedSpecCompObj?.topicId ?? widget.launchContext?.topicId;
     if (topicId == null || topicId.isEmpty) {
       setState(() {
         _bannerMessage =
@@ -667,6 +695,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       await repo.clearLocalRecoveryDraft(_draftStorageKey);
       ref.invalidate(contentStudioMetricsProvider);
       ref.invalidate(contentStudioCatalogProvider);
+      if (invalidateTeacherWorkspace) _invalidateTeacherWorkspace();
 
       if (_lessonId != null) {
         await _loadExistingLessonBundle(_lessonId!);
@@ -676,7 +705,8 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       setState(() {
         _workflowStatus = result['status'] as String? ?? 'draft';
         _isPublished = result['is_published'] as bool? ?? false;
-        _versionNumber = (result['version_number'] as num?)?.toInt() ?? _versionNumber;
+        _versionNumber =
+            (result['version_number'] as num?)?.toInt() ?? _versionNumber;
         _changeSummaryCtrl.clear();
         _bannerMessage =
             'Draft saved (v$_versionNumber). Lesson remains unpublished until approved and published.';
@@ -686,7 +716,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return false;
       setState(() {
-        _bannerMessage = 'Save failed: $e';
+        _bannerMessage = formatUserFriendlyError(e);
         _bannerIsError = true;
       });
       return false;
@@ -697,22 +727,27 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
 
   Future<void> _transitionWorkflow(String action) async {
     if (action == 'submit_for_review') {
-      // Save latest changes first before submitting
-      if (_workflowStatus == 'draft' || _workflowStatus == 'revision_requested') {
-        final saved = await _saveDraft();
+      // Save latest changes first before submitting. The submit itself
+      // refreshes the teacher workspace below, so the internal save must
+      // not invalidate a second time (Increment 3C.1).
+      if (_workflowStatus == 'draft' ||
+          _workflowStatus == 'revision_requested') {
+        final saved = await _saveDraft(invalidateTeacherWorkspace: false);
         if (!saved) return;
       }
     }
 
     if (_lessonId == null) {
       setState(() {
-        _bannerMessage = 'Please save the draft before running workflow actions.';
+        _bannerMessage =
+            'Please save the draft before running workflow actions.';
         _bannerIsError = true;
       });
       return;
     }
 
-    if (action == 'request_revision' && _reviewCommentCtrl.text.trim().isEmpty) {
+    if (action == 'request_revision' &&
+        _reviewCommentCtrl.text.trim().isEmpty) {
       setState(() {
         _bannerMessage =
             'Please enter revision feedback comments before requesting revisions.';
@@ -739,6 +774,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
 
       ref.invalidate(contentStudioMetricsProvider);
       ref.invalidate(contentStudioCatalogProvider);
+      _invalidateTeacherWorkspace();
       await _loadExistingLessonBundle(_lessonId!);
 
       if (!mounted) return;
@@ -753,7 +789,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _bannerMessage = 'Workflow action failed: $e';
+        _bannerMessage = formatUserFriendlyError(e);
         _bannerIsError = true;
       });
     } finally {
@@ -798,6 +834,32 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       context: context,
       builder: (_) => LessonContentBlockDialog(
         existing: existing,
+        onPickMedia: _openMediaLibraryPicker,
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        if (editIndex != null) {
+          _contentBlocks[editIndex] = result;
+        } else {
+          _contentBlocks.add(result);
+        }
+      });
+      await _autoBackupLocalDraft();
+    }
+  }
+
+  Future<void> _addOrEditSimpleBlock({
+    LessonContentBlockType? initialType,
+    int? editIndex,
+  }) async {
+    final existing = editIndex != null ? _contentBlocks[editIndex] : null;
+    final result = await showDialog<LessonContentBlock>(
+      context: context,
+      builder: (_) => LessonContentBlockDialog(
+        existing: existing,
+        initialType: initialType,
+        simplifiedMode: true,
         onPickMedia: _openMediaLibraryPicker,
       ),
     );
@@ -869,9 +931,13 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             _questions.add(persisted);
           }
         });
+        // A persisted question changes the lesson's updated timestamp;
+        // keep the teacher workspace fresh without a manual refresh.
+        _invalidateTeacherWorkspace();
       } catch (e) {
+        if (!mounted) return;
         setState(() {
-          _bannerMessage = 'Failed to save assessment question: $e';
+          _bannerMessage = formatUserFriendlyError(e);
           _bannerIsError = true;
         });
       }
@@ -890,18 +956,17 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     final q = _questions[index];
     if (q.id != null) {
       try {
-        await ref
-            .read(lessonAuthoringRepositoryProvider)
-            .deleteQuestion(q.id!);
+        await ref.read(lessonAuthoringRepositoryProvider).deleteQuestion(q.id!);
       } catch (e) {
         if (mounted) {
           setState(() {
-            _bannerMessage = 'Failed to delete question: $e';
+            _bannerMessage = formatUserFriendlyError(e);
             _bannerIsError = true;
           });
         }
         return;
       }
+      _invalidateTeacherWorkspace();
     }
     if (mounted) {
       setState(() => _questions.removeAt(index));
@@ -945,6 +1010,38 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             ),
             if (!isNarrow) ...[
               const SizedBox(width: 10),
+              // Badge requires the EFFECTIVE mode: staff via canAuthor, or
+              // teacher only when resolved mode is teacher_author AND
+              // can_teacher_author is explicitly true (Increment 2C, D1).
+              if (capabilities.canAuthor ||
+                  (capabilities.isTeacherAuthor &&
+                      capabilities.canTeacherAuthor))
+                AppBadge(
+                  key: const Key('authoring-mode-badge'),
+                  label:
+                      (!capabilities.canAuthor &&
+                          capabilities.isTeacherAuthor &&
+                          capabilities.canTeacherAuthor)
+                      ? 'Teacher Authoring'
+                      : 'Staff Authoring',
+                  variant:
+                      (!capabilities.canAuthor &&
+                          capabilities.isTeacherAuthor &&
+                          capabilities.canTeacherAuthor)
+                      ? AppBadgeVariant.info
+                      : AppBadgeVariant.primary,
+                  size: AppBadgeSize.sm,
+                  icon:
+                      (!capabilities.canAuthor &&
+                          capabilities.isTeacherAuthor &&
+                          capabilities.canTeacherAuthor)
+                      ? Icons.school_outlined
+                      : Icons.admin_panel_settings_outlined,
+                ),
+              if (capabilities.canAuthor ||
+                  (capabilities.isTeacherAuthor &&
+                      capabilities.canTeacherAuthor))
+                const SizedBox(width: 6),
               AppBadge(
                 label: _statusLabel(_workflowStatus),
                 variant: _statusVariant(_workflowStatus),
@@ -966,7 +1063,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
               child: Wrap(
                 spacing: 8,
                 children: [
-                  if (capabilities.canAuthor &&
+                  if (capabilities.canAuthorContent &&
                       (_workflowStatus == 'draft' ||
                           _workflowStatus == 'revision_requested'))
                     AppButton(
@@ -978,7 +1075,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isLoading: _isSaving,
                       onPressed: _isSaving ? null : _saveDraft,
                     ),
-                  if (capabilities.canAuthor &&
+                  if (capabilities.canAuthorContent &&
                       (_workflowStatus == 'draft' ||
                           _workflowStatus == 'revision_requested'))
                     AppButton(
@@ -1000,75 +1097,90 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       body: _isLoadingContext
           ? const Center(child: CircularProgressIndicator())
           : _contextError != null
-              ? _buildContextErrorState()
-              : Column(
-                  children: [
-                    // Inherited Curriculum Breadcrumb Strip
-                    _buildBreadcrumbStrip(),
-                    if (_phase == 1 && isNarrow)
-                      Container(
-                        width: double.infinity,
-                        color: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            AppBadge(
-                              label: _statusLabel(_workflowStatus),
-                              variant: _statusVariant(_workflowStatus),
-                              size: AppBadgeSize.sm,
-                            ),
-                            AppBadge(
-                              label: 'v$_versionNumber',
-                              variant: AppBadgeVariant.neutral,
-                              size: AppBadgeSize.sm,
-                            ),
-                            if (capabilities.canAuthor &&
-                                (_workflowStatus == 'draft' ||
-                                    _workflowStatus == 'revision_requested'))
-                              AppButton(
-                                key: const Key('author-save-draft-btn'),
-                                label: 'Save Draft',
-                                variant: AppButtonVariant.outlined,
-                                size: AppButtonSize.sm,
-                                icon: Icons.save_outlined,
-                                isLoading: _isSaving,
-                                onPressed: _isSaving ? null : _saveDraft,
-                              ),
-                            if (capabilities.canAuthor &&
-                                (_workflowStatus == 'draft' ||
-                                    _workflowStatus == 'revision_requested'))
-                              AppButton(
-                                key: const Key('author-submit-review-btn'),
-                                label: 'Submit',
-                                variant: AppButtonVariant.primary,
-                                size: AppButtonSize.sm,
-                                icon: Icons.send_outlined,
-                                isLoading: _isSaving,
-                                onPressed: _isSaving
-                                    ? null
-                                    : () => _transitionWorkflow(
-                                          'submit_for_review',
-                                        ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    if (_bannerMessage != null) _buildFeedbackBanner(),
-                    if (_recoverableDraft != null && _phase == 1)
-                      _buildRecoveryBanner(),
-                    Expanded(
-                      child: _phase == 0
-                          ? _buildCurriculumSelectionStep()
-                          : _buildLessonStudioWorkspace(capabilities),
+          ? _buildContextErrorState()
+          : (!capabilities.authenticated || !capabilities.hasAnyAccess)
+          ? _buildNoAuthoringAccessState(capabilities)
+          : Column(
+              children: [
+                // Inherited Curriculum Breadcrumb Strip
+                _buildBreadcrumbStrip(),
+                if (capabilities.isTeacherAuthor)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                    child: SimpleLessonStepHeader(
+                      currentStep: _phase.clamp(0, 2),
+                      canOpenStep2: _selectedSpecificCompetenceId != null,
+                      canOpenStep3: _selectedSpecificCompetenceId != null,
+                      onStepSelected: (step) => setState(() => _phase = step),
                     ),
-                  ],
+                  ),
+                if (_phase == 1 && isNarrow)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AppBadge(
+                          label: _statusLabel(_workflowStatus),
+                          variant: _statusVariant(_workflowStatus),
+                          size: AppBadgeSize.sm,
+                        ),
+                        AppBadge(
+                          label: 'v$_versionNumber',
+                          variant: AppBadgeVariant.neutral,
+                          size: AppBadgeSize.sm,
+                        ),
+                        if (capabilities.canAuthorContent &&
+                            (_workflowStatus == 'draft' ||
+                                _workflowStatus == 'revision_requested'))
+                          AppButton(
+                            key: const Key('author-save-draft-btn'),
+                            label: 'Save Draft',
+                            variant: AppButtonVariant.outlined,
+                            size: AppButtonSize.sm,
+                            icon: Icons.save_outlined,
+                            isLoading: _isSaving,
+                            onPressed: _isSaving ? null : _saveDraft,
+                          ),
+                        if (capabilities.canAuthorContent &&
+                            (_workflowStatus == 'draft' ||
+                                _workflowStatus == 'revision_requested'))
+                          AppButton(
+                            key: const Key('author-submit-review-btn'),
+                            label: 'Submit',
+                            variant: AppButtonVariant.primary,
+                            size: AppButtonSize.sm,
+                            icon: Icons.send_outlined,
+                            isLoading: _isSaving,
+                            onPressed: _isSaving
+                                ? null
+                                : () =>
+                                      _transitionWorkflow('submit_for_review'),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (_bannerMessage != null) _buildFeedbackBanner(),
+                if (_recoverableDraft != null && _phase == 1)
+                  _buildRecoveryBanner(),
+                Expanded(
+                  child: _phase == 0
+                      ? _buildCurriculumSelectionStep()
+                      : capabilities.isTeacherAuthor
+                          ? (_phase == 2
+                                ? _buildSimplePreviewSubmitStep(capabilities)
+                                : _buildSimpleCreateLessonStep())
+                          : _buildLessonStudioWorkspace(capabilities),
                 ),
+              ],
+            ),
     );
   }
 
@@ -1081,19 +1193,25 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline,
-                  size: 44, color: LearnTzColors.error),
+              const Icon(
+                Icons.lock_outline,
+                size: 44,
+                color: LearnTzColors.error,
+              ),
               const SizedBox(height: 12),
               Text(
                 'Unable to open Lesson Authoring Studio',
-                style: LearnTzTypography.h3.copyWith(fontWeight: FontWeight.w700),
+                style: LearnTzTypography.h3.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
                 _contextError!,
-                style: LearnTzTypography.bodySmall
-                    .copyWith(color: LearnTzColors.textSecondary),
+                style: LearnTzTypography.bodySmall.copyWith(
+                  color: LearnTzColors.textSecondary,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
@@ -1109,6 +1227,110 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     );
   }
 
+  /// Explanatory state shown when the backend resolves no authoring
+  /// permission for the current account in this country context.
+  /// Staff-only controls are never rendered here (not even disabled);
+  /// SQL remains the authoritative enforcement point.
+  Widget _buildNoAuthoringAccessState(
+    LessonAuthoringCapabilities capabilities,
+  ) {
+    final (title, message) = _noAuthoringAccessCopy(capabilities);
+    return Center(
+      key: const Key('no-authoring-access-state'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: AppCard(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.lock_outline,
+                size: 44,
+                color: LearnTzColors.error,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: LearnTzTypography.h3.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                style: LearnTzTypography.bodySmall.copyWith(
+                  color: LearnTzColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              AppButton(
+                label: 'Go Back',
+                variant: AppButtonVariant.primary,
+                onPressed: () => context.pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  (String, String) _noAuthoringAccessCopy(
+    LessonAuthoringCapabilities capabilities,
+  ) {
+    if (!capabilities.authenticated) {
+      return (
+        'Sign in to Author Lessons',
+        'Your session has expired or is not signed in. Please sign in again '
+            'and return to lesson authoring.',
+      );
+    }
+    if (!capabilities.isTeacher) {
+      return (
+        'Lesson Authoring Is Restricted',
+        'You do not currently have permission to author lessons. Authoring '
+            'is available to authorised content staff and verified teachers '
+            'with an active specialisation.',
+      );
+    }
+    return switch (capabilities.teacherVerificationStatus) {
+      'pending' => (
+        'Verification Pending',
+        'Your teacher verification is still pending. You will be able to '
+            'author lessons for your approved subjects once verification '
+            'is complete.',
+      ),
+      'rejected' => (
+        'Verification Not Approved',
+        'Your teacher verification was not approved, so lesson authoring '
+            'is not available. Please contact LearnTZ support if you '
+            'believe this is incorrect.',
+      ),
+      'suspended' => (
+        'Teacher Account Suspended',
+        'Your teacher account is suspended, so lesson authoring is not '
+            'available. Please contact LearnTZ support for assistance.',
+      ),
+      _ =>
+        capabilities.teacherVerified
+            ? (
+                'No Active Specialisation',
+                'Your teacher account is verified, but you do not have an '
+                    'active specialisation for this country. Lesson authoring '
+                    'is limited to your approved subjects and classes.',
+              )
+            : (
+                'Teacher Verification Required',
+                'Lesson authoring is available to verified teachers with an '
+                    'active specialisation. Please complete teacher '
+                    'verification to continue.',
+              ),
+    };
+  }
+
   Widget _buildBreadcrumbStrip() {
     return Container(
       width: double.infinity,
@@ -1122,8 +1344,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
           constraints: const BoxConstraints(maxWidth: 1280),
           child: Row(
             children: [
-              const Icon(Icons.account_tree_outlined,
-                  size: 16, color: Colors.white70),
+              const Icon(
+                Icons.account_tree_outlined,
+                size: 16,
+                color: Colors.white70,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1139,8 +1364,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
               if (_phase == 1 && _lessonId == null)
                 TextButton.icon(
                   onPressed: () => setState(() => _phase = 0),
-                  icon: const Icon(Icons.swap_horiz,
-                      size: 16, color: Colors.white),
+                  icon: const Icon(
+                    Icons.swap_horiz,
+                    size: 16,
+                    color: Colors.white,
+                  ),
                   label: const Text(
                     'Change Curriculum',
                     style: TextStyle(color: Colors.white, fontSize: 12),
@@ -1170,8 +1398,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             child: Text(
               _bannerMessage!,
               style: LearnTzTypography.bodySmall.copyWith(
-                color:
-                    _bannerIsError ? LearnTzColors.error : LearnTzColors.success,
+                color: _bannerIsError
+                    ? LearnTzColors.error
+                    : LearnTzColors.success,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1222,17 +1451,22 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
 
     final gradesAsync = curriculumId == null
         ? const AsyncValue<List<AuthoringGradeOption>>.data([])
-        : ref.watch(authoringGradesProvider(
-            (curriculumId: curriculumId, levelId: _selectedLevelId),
-          ));
+        : ref.watch(
+            authoringGradesProvider((
+              curriculumId: curriculumId,
+              levelId: _selectedLevelId,
+            )),
+          );
 
     final subjectsAsync = (curriculumId == null || _selectedGradeId == null)
         ? const AsyncValue<List<AuthoringSubjectOption>>.data([])
-        : ref.watch(authoringSubjectsProvider((
-            curriculumId: curriculumId,
-            gradeId: _selectedGradeId!,
-            levelId: _selectedLevelId,
-          )));
+        : ref.watch(
+            authoringSubjectsProvider((
+              curriculumId: curriculumId,
+              gradeId: _selectedGradeId!,
+              levelId: _selectedLevelId,
+            )),
+          );
 
     final mainCompsAsync = _selectedSubjectId == null
         ? const AsyncValue<List<AuthoringMainCompetenceOption>>.data([])
@@ -1250,7 +1484,8 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
         subjectsAsync.asData?.value ?? const <AuthoringSubjectOption>[];
     final mainComps =
         mainCompsAsync.asData?.value ?? const <AuthoringMainCompetenceOption>[];
-    final specComps = specCompsAsync.asData?.value ??
+    final specComps =
+        specCompsAsync.asData?.value ??
         const <AuthoringSpecificCompetenceOption>[];
 
     if (_selectedGradeId != null && _selectedGradeObj?.id != _selectedGradeId) {
@@ -1263,8 +1498,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     }
     if (_selectedSubjectId != null &&
         _selectedSubjectObj?.id != _selectedSubjectId) {
-      final found =
-          subjects.where((s) => s.id == _selectedSubjectId).firstOrNull;
+      final found = subjects
+          .where((s) => s.id == _selectedSubjectId)
+          .firstOrNull;
       if (found != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) setState(() => _selectedSubjectObj = found);
@@ -1309,8 +1545,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _stepPill(1, 'Select Official Curriculum Alignment', true),
-                  const Icon(Icons.chevron_right,
-                      size: 18, color: LearnTzColors.neutral400),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: LearnTzColors.neutral400,
+                  ),
                   _stepPill(2, 'Lesson Studio & Preview', false),
                 ],
               ),
@@ -1348,25 +1587,29 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: curriculumId == null,
                       disabledReason: 'No active curriculum selected',
                       errorMessage: gradesAsync.hasError
-                          ? gradesAsync.error.toString()
+                          ? formatUserFriendlyError(gradesAsync.error!)
                           : null,
                       onRetry: curriculumId == null
                           ? null
-                          : () => ref.invalidate(authoringGradesProvider((
+                          : () => ref.invalidate(
+                              authoringGradesProvider((
                                 curriculumId: curriculumId,
                                 levelId: _selectedLevelId,
-                              ))),
+                              )),
+                            ),
                       emptyMessage:
                           'No grades configured for this curriculum and education level.',
                       options: grades
-                          .map((g) => CurriculumDropdownOption<String>(
-                                value: g.id,
-                                label: g.name,
-                                code: g.code,
-                                subtitle: g.educationLevelName,
-                                badgeText: '${g.subjectCount} subjects',
-                                searchTerms: '${g.name} ${g.code}',
-                              ))
+                          .map(
+                            (g) => CurriculumDropdownOption<String>(
+                              value: g.id,
+                              label: g.name,
+                              code: g.code,
+                              subtitle: g.educationLevelName,
+                              badgeText: '${g.subjectCount} subjects',
+                              searchTerms: '${g.name} ${g.code}',
+                            ),
+                          )
                           .toList(),
                       onSelected: (val) => _onGradeChanged(val, grades),
                     ),
@@ -1383,28 +1626,32 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: _selectedGradeId == null,
                       disabledReason: 'Select Grade / Class first',
                       errorMessage: subjectsAsync.hasError
-                          ? subjectsAsync.error.toString()
+                          ? formatUserFriendlyError(subjectsAsync.error!)
                           : null,
-                      onRetry: (curriculumId == null || _selectedGradeId == null)
+                      onRetry:
+                          (curriculumId == null || _selectedGradeId == null)
                           ? null
-                          : () => ref.invalidate(authoringSubjectsProvider((
+                          : () => ref.invalidate(
+                              authoringSubjectsProvider((
                                 curriculumId: curriculumId,
                                 gradeId: _selectedGradeId!,
                                 levelId: _selectedLevelId,
-                              ))),
+                              )),
+                            ),
                       emptyMessage:
                           'No published grade-scoped subjects available for this grade yet.',
                       options: subjects
-                          .map((s) => CurriculumDropdownOption<String>(
-                                value: s.id,
-                                label: s.name,
-                                code: s.code,
-                                subtitle: s.officialName,
-                                badgeText:
-                                    '${s.mainCompetenceCount} competences',
-                                searchTerms:
-                                    '${s.name} ${s.officialName} ${s.code}',
-                              ))
+                          .map(
+                            (s) => CurriculumDropdownOption<String>(
+                              value: s.id,
+                              label: s.name,
+                              code: s.code,
+                              subtitle: s.officialName,
+                              badgeText: '${s.mainCompetenceCount} competences',
+                              searchTerms:
+                                  '${s.name} ${s.officialName} ${s.code}',
+                            ),
+                          )
                           .toList(),
                       onSelected: (val) => _onSubjectChanged(val, subjects),
                     ),
@@ -1421,25 +1668,28 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: _selectedSubjectId == null,
                       disabledReason: 'Select Subject first',
                       errorMessage: mainCompsAsync.hasError
-                          ? mainCompsAsync.error.toString()
+                          ? formatUserFriendlyError(mainCompsAsync.error!)
                           : null,
                       onRetry: _selectedSubjectId == null
                           ? null
                           : () => ref.invalidate(
-                                authoringMainCompetencesProvider(
-                                    _selectedSubjectId!),
+                              authoringMainCompetencesProvider(
+                                _selectedSubjectId!,
                               ),
+                            ),
                       emptyMessage:
                           'No official main competences have been ingested for this subject.',
                       options: mainComps
-                          .map((m) => CurriculumDropdownOption<String>(
-                                value: m.id,
-                                label: m.title,
-                                code: m.code,
-                                badgeText:
-                                    '${m.specificCompetenceCount} specific',
-                                searchTerms: '${m.code} ${m.title}',
-                              ))
+                          .map(
+                            (m) => CurriculumDropdownOption<String>(
+                              value: m.id,
+                              label: m.title,
+                              code: m.code,
+                              badgeText:
+                                  '${m.specificCompetenceCount} specific',
+                              searchTerms: '${m.code} ${m.title}',
+                            ),
+                          )
                           .toList(),
                       onSelected: (val) =>
                           _onMainCompetenceChanged(val, mainComps),
@@ -1448,8 +1698,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
 
                     // Dropdown 4: Specific Competence
                     SearchableCurriculumDropdown<String>(
-                      fieldKey:
-                          const Key('author-specific-competence-dropdown'),
+                      fieldKey: const Key(
+                        'author-specific-competence-dropdown',
+                      ),
                       stepNumber: 4,
                       label: 'Specific Competence',
                       hint: 'Select official specific competence...',
@@ -1458,31 +1709,35 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: _selectedMainCompetenceId == null,
                       disabledReason: 'Select Main Competence first',
                       errorMessage: specCompsAsync.hasError
-                          ? specCompsAsync.error.toString()
+                          ? formatUserFriendlyError(specCompsAsync.error!)
                           : null,
                       onRetry: _selectedMainCompetenceId == null
                           ? null
                           : () => ref.invalidate(
-                                authoringSpecificCompetencesProvider(
-                                    _selectedMainCompetenceId!),
+                              authoringSpecificCompetencesProvider(
+                                _selectedMainCompetenceId!,
                               ),
+                            ),
                       emptyMessage:
                           'No specific competences found under this main competence.',
                       options: specComps
-                          .map((sc) => CurriculumDropdownOption<String>(
-                                value: sc.id,
-                                label: sc.title,
-                                code: sc.code,
-                                subtitle: sc.assessmentCriteria ??
-                                    (sc.periodAllocation != null
-                                        ? '${sc.periodAllocation} periods'
-                                        : null),
-                                badgeText: sc.periodAllocation != null
-                                    ? '${sc.periodAllocation} periods'
-                                    : null,
-                                searchTerms:
-                                    '${sc.code} ${sc.title} ${sc.assessmentCriteria ?? ''}',
-                              ))
+                          .map(
+                            (sc) => CurriculumDropdownOption<String>(
+                              value: sc.id,
+                              label: sc.title,
+                              code: sc.code,
+                              subtitle:
+                                  sc.assessmentCriteria ??
+                                  (sc.periodAllocation != null
+                                      ? '${sc.periodAllocation} periods'
+                                      : null),
+                              badgeText: sc.periodAllocation != null
+                                  ? '${sc.periodAllocation} periods'
+                                  : null,
+                              searchTerms:
+                                  '${sc.code} ${sc.title} ${sc.assessmentCriteria ?? ''}',
+                            ),
+                          )
                           .toList(),
                       onSelected: (val) =>
                           _onSpecificCompetenceChanged(val, specComps),
@@ -1495,11 +1750,14 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF15803D).withValues(alpha: 0.06),
+                          color: const Color(
+                            0xFF15803D,
+                          ).withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color:
-                                const Color(0xFF15803D).withValues(alpha: 0.3),
+                            color: const Color(
+                              0xFF15803D,
+                            ).withValues(alpha: 0.3),
                           ),
                         ),
                         child: Column(
@@ -1507,8 +1765,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.verified,
-                                    size: 16, color: Color(0xFF15803D)),
+                                const Icon(
+                                  Icons.verified,
+                                  size: 16,
+                                  color: Color(0xFF15803D),
+                                ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
@@ -1524,10 +1785,12 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                             const SizedBox(height: 6),
                             Text(
                               'Code ${_selectedSpecCompObj!.code}: ${_selectedSpecCompObj!.title}',
-                              style: LearnTzTypography.bodySmall
-                                  .copyWith(fontWeight: FontWeight.w600),
+                              style: LearnTzTypography.bodySmall.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                            if (_selectedSpecCompObj!.assessmentCriteria != null)
+                            if (_selectedSpecCompObj!.assessmentCriteria !=
+                                null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
@@ -1630,6 +1893,320 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     );
   }
 
+  /// Simple Lesson Builder — Step 2 (Create Lesson) for teachers.
+  /// Exposes only four primary content types: Video, Presentation (PPT/PPTX/PDF),
+  /// Images, and Text, while preserving any legacy blocks on existing lessons.
+  Widget _buildSimpleCreateLessonStep() {
+    return _studioScrollContainer(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: LearnTzColors.surface,
+              borderRadius: BorderRadius.circular(LearnTzRadii.md),
+              border: Border.all(color: LearnTzColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Lesson Details',
+                  style: LearnTzTypography.h3.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: LearnTzColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('simple-lesson-title-input'),
+                  controller: _titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Lesson Title *',
+                    hintText: 'e.g. Introduction to Fractions',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('simple-lesson-description-input'),
+                  controller: _shortDescCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Short Description (optional)',
+                    hintText: 'What will learners understand after this lesson?',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule_outlined,
+                      size: 18,
+                      color: LearnTzColors.textSecondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Estimated duration: $_estimatedMinutes min',
+                      style: LearnTzTypography.bodySmall.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: _estimatedMinutes.clamp(5, 120).toDouble(),
+                        min: 5,
+                        max: 120,
+                        divisions: 23,
+                        activeColor: LearnTzColors.deepBlue,
+                        label: '$_estimatedMinutes min',
+                        onChanged: (v) =>
+                            setState(() => _estimatedMinutes = v.round()),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Add Lesson Content',
+            style: LearnTzTypography.h3.copyWith(
+              fontWeight: FontWeight.w700,
+              color: LearnTzColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Choose from Video, Presentation (PPT, PPTX, PDF), Images, or Text. You can combine and reorder blocks.',
+            style: LearnTzTypography.bodySmall.copyWith(
+              color: LearnTzColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SimpleBlockAddBar(
+            isBusy: _isSaving,
+            onAddBlock: (type) => _addOrEditSimpleBlock(initialType: type),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Text(
+                'Lesson Content (${_contentBlocks.length})',
+                style: LearnTzTypography.bodyLarge.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_contentBlocks.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: LearnTzColors.surface,
+                borderRadius: BorderRadius.circular(LearnTzRadii.md),
+                border: Border.all(color: LearnTzColors.border),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.upload_file_outlined,
+                    size: 36,
+                    color: LearnTzColors.deepBlue,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No lesson content yet',
+                    style: LearnTzTypography.bodyRegular.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tap Video, Presentation, Images, or Text above to add your first teaching material.',
+                    textAlign: TextAlign.center,
+                    style: LearnTzTypography.bodySmall.copyWith(
+                      color: LearnTzColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (var i = 0; i < _contentBlocks.length; i++)
+              SimpleLessonContentBlockCard(
+                key: ValueKey(_contentBlocks[i].id),
+                block: _contentBlocks[i],
+                index: i,
+                totalCount: _contentBlocks.length,
+                onMoveUp: () async {
+                  setState(() {
+                    final item = _contentBlocks.removeAt(i);
+                    _contentBlocks.insert(i - 1, item);
+                  });
+                  await _autoBackupLocalDraft();
+                },
+                onMoveDown: () async {
+                  setState(() {
+                    final item = _contentBlocks.removeAt(i);
+                    _contentBlocks.insert(i + 1, item);
+                  });
+                  await _autoBackupLocalDraft();
+                },
+                onEdit: () => _addOrEditSimpleBlock(editIndex: i),
+                onDelete: () async {
+                  setState(() => _contentBlocks.removeAt(i));
+                  await _autoBackupLocalDraft();
+                },
+              ),
+          const SizedBox(height: 20),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              AppButton(
+                label: 'Back to Curriculum',
+                variant: AppButtonVariant.outlined,
+                icon: Icons.arrow_back_rounded,
+                onPressed: () => setState(() => _phase = 0),
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  AppButton(
+                    key: const Key('simple-save-draft-btn'),
+                    label: 'Save Draft',
+                    variant: AppButtonVariant.outlined,
+                    icon: Icons.save_outlined,
+                    isLoading: _isSaving,
+                    onPressed: _isSaving ? null : _saveDraft,
+                  ),
+                  AppButton(
+                    key: const Key('simple-continue-preview-btn'),
+                    label: 'Preview & Submit',
+                    variant: AppButtonVariant.primary,
+                    icon: Icons.arrow_forward_rounded,
+                    onPressed: () => setState(() => _phase = 2),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Simple Lesson Builder — Step 3 (Preview & Submit) for teachers.
+  Widget _buildSimplePreviewSubmitStep(
+    LessonAuthoringCapabilities capabilities,
+  ) {
+    final hasCurriculum = _selectedSpecificCompetenceId != null;
+    final hasTitle = _titleCtrl.text.trim().isNotEmpty;
+    final hasContent = _contentBlocks.isNotEmpty;
+    final canSubmit = hasCurriculum && hasTitle && hasContent && !_isSaving;
+
+    return _studioScrollContainer(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SimpleLessonValidationSummary(
+            hasCurriculum: hasCurriculum,
+            hasTitle: hasTitle,
+            hasContent: hasContent,
+            workflowStatus: _workflowStatus,
+            isPublished: _isPublished,
+          ),
+          const SizedBox(height: 16),
+          LessonPreviewPane(
+            title: _titleCtrl.text,
+            shortDescription: _shortDescCtrl.text,
+            breadcrumb: _breadcrumbText,
+            estimatedMinutes: _estimatedMinutes,
+            languageCode: _languageCode,
+            difficultyLevel: _difficultyLevel,
+            lessonType: _lessonType,
+            learningObjectives: _learningObjectives,
+            learningOutcomes: _learningOutcomes,
+            contentBlocks: _contentBlocks,
+            activities: _teachingActivities,
+            questions: _questions,
+            mainCompetenceLabel: _selectedMainCompObj?.title,
+            specificCompetenceLabel: _selectedSpecCompObj?.title,
+          ),
+          const SizedBox(height: 20),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              AppButton(
+                label: 'Back to Editor',
+                variant: AppButtonVariant.outlined,
+                icon: Icons.arrow_back_rounded,
+                onPressed: () => setState(() => _phase = 1),
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  if (capabilities.canAuthorContent &&
+                      (_workflowStatus == 'draft' ||
+                          _workflowStatus == 'revision_requested'))
+                    AppButton(
+                      key: const Key('simple-preview-save-draft-btn'),
+                      label: 'Save Draft',
+                      variant: AppButtonVariant.outlined,
+                      icon: Icons.save_outlined,
+                      isLoading: _isSaving,
+                      onPressed: _isSaving ? null : _saveDraft,
+                    ),
+                  if (capabilities.canAuthorContent &&
+                      (_workflowStatus == 'draft' ||
+                          _workflowStatus == 'revision_requested'))
+                    AppButton(
+                      key: const Key('simple-submit-review-btn'),
+                      label: 'Submit for Review',
+                      variant: AppButtonVariant.primary,
+                      icon: Icons.send_outlined,
+                      isLoading: _isSaving,
+                      onPressed: canSubmit
+                          ? () => _transitionWorkflow('submit_for_review')
+                          : null,
+                    ),
+                  if (capabilities.canPublish &&
+                      _workflowStatus == 'approved' &&
+                      !_isPublished)
+                    AppButton(
+                      key: const Key('simple-publish-btn'),
+                      label: 'Publish Lesson',
+                      variant: AppButtonVariant.primary,
+                      icon: Icons.publish_outlined,
+                      isLoading: _isSaving,
+                      onPressed: _isSaving
+                          ? null
+                          : () => _transitionWorkflow('publish'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   /// STEP 2: Full Lesson Studio Workspace (Sections A–G + Review & Version History)
   Widget _buildLessonStudioWorkspace(LessonAuthoringCapabilities capabilities) {
     return Column(
@@ -1643,7 +2220,10 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             unselectedLabelColor: LearnTzColors.textSecondary,
             indicatorColor: const Color(0xFF0F4C81),
             tabs: [
-              const Tab(icon: Icon(Icons.info_outline, size: 18), text: 'A. Lesson Info'),
+              const Tab(
+                icon: Icon(Icons.info_outline, size: 18),
+                text: 'A. Lesson Info',
+              ),
               Tab(
                 icon: const Icon(Icons.verified_outlined, size: 18),
                 text: 'B. Outcomes (${_learningOutcomes.length})',
@@ -1704,7 +2284,8 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
 
   /// Section A: Lesson Information
   Widget _buildSectionALessonInfo() {
-    final subtopics = _selectedSpecCompObj?.subtopics ?? const <AuthoringSubtopicOption>[];
+    final subtopics =
+        _selectedSpecCompObj?.subtopics ?? const <AuthoringSubtopicOption>[];
 
     return _studioScrollContainer(
       AppCard(
@@ -1734,8 +2315,18 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                 spacing: 12,
                 runSpacing: 8,
                 children: [
-                  _metaChip('Grade', _selectedGradeObj?.name ?? _authoringContext?.gradeName ?? '—'),
-                  _metaChip('Subject', _selectedSubjectObj?.name ?? _authoringContext?.subjectName ?? '—'),
+                  _metaChip(
+                    'Grade',
+                    _selectedGradeObj?.name ??
+                        _authoringContext?.gradeName ??
+                        '—',
+                  ),
+                  _metaChip(
+                    'Subject',
+                    _selectedSubjectObj?.name ??
+                        _authoringContext?.subjectName ??
+                        '—',
+                  ),
                   _metaChip(
                     'Main Competence',
                     _selectedMainCompObj != null
@@ -1799,7 +2390,8 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                     : null,
                 isExpanded: true,
                 decoration: const InputDecoration(
-                  labelText: 'Subtopic / Specific Learning Activity (Official Syllabus)',
+                  labelText:
+                      'Subtopic / Specific Learning Activity (Official Syllabus)',
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -1833,8 +2425,12 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDense: true,
                     ),
                     items: const [10, 15, 20, 25, 30, 35, 40, 45, 60]
-                        .map((m) => DropdownMenuItem(
-                            value: m, child: Text('$m minutes')))
+                        .map(
+                          (m) => DropdownMenuItem(
+                            value: m,
+                            child: Text('$m minutes'),
+                          ),
+                        )
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _estimatedMinutes = v);
@@ -1849,9 +2445,18 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDense: true,
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'en', child: Text('English (en)')),
-                      DropdownMenuItem(value: 'sw', child: Text('Kiswahili (sw)')),
-                      DropdownMenuItem(value: 'fr', child: Text('Français (fr)')),
+                      DropdownMenuItem(
+                        value: 'en',
+                        child: Text('English (en)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'sw',
+                        child: Text('Kiswahili (sw)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'fr',
+                        child: Text('Français (fr)'),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _languageCode = v);
@@ -1867,13 +2472,21 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                     ),
                     items: const [
                       DropdownMenuItem(
-                          value: 'foundational', child: Text('Foundational')),
+                        value: 'foundational',
+                        child: Text('Foundational'),
+                      ),
                       DropdownMenuItem(
-                          value: 'standard', child: Text('Standard')),
+                        value: 'standard',
+                        child: Text('Standard'),
+                      ),
                       DropdownMenuItem(
-                          value: 'intermediate', child: Text('Intermediate')),
+                        value: 'intermediate',
+                        child: Text('Intermediate'),
+                      ),
                       DropdownMenuItem(
-                          value: 'advanced', child: Text('Advanced')),
+                        value: 'advanced',
+                        child: Text('Advanced'),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _difficultyLevel = v);
@@ -1889,20 +2502,29 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                     ),
                     items: const [
                       DropdownMenuItem(
-                          value: 'core_instruction',
-                          child: Text('Core Instruction')),
+                        value: 'core_instruction',
+                        child: Text('Core Instruction'),
+                      ),
                       DropdownMenuItem(
-                          value: 'guided_practice',
-                          child: Text('Guided Practice')),
+                        value: 'guided_practice',
+                        child: Text('Guided Practice'),
+                      ),
                       DropdownMenuItem(
-                          value: 'practical', child: Text('Practical')),
+                        value: 'practical',
+                        child: Text('Practical'),
+                      ),
                       DropdownMenuItem(
-                          value: 'revision', child: Text('Revision')),
+                        value: 'revision',
+                        child: Text('Revision'),
+                      ),
                       DropdownMenuItem(
-                          value: 'assessment_prep',
-                          child: Text('Assessment Preparation')),
+                        value: 'assessment_prep',
+                        child: Text('Assessment Preparation'),
+                      ),
                       DropdownMenuItem(
-                          value: 'enrichment', child: Text('Enrichment')),
+                        value: 'enrichment',
+                        child: Text('Enrichment'),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _lessonType = v);
@@ -1943,8 +2565,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             // Learning Objectives List
             Text(
               'Learning Objectives *',
-              style: LearnTzTypography.bodyLarge
-                  .copyWith(fontWeight: FontWeight.w700),
+              style: LearnTzTypography.bodyLarge.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 6),
             Row(
@@ -1977,15 +2600,19 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             if (_learningObjectives.isEmpty)
               Text(
                 'Add at least one learning objective (required before submitting for review).',
-                style: LearnTzTypography.caption
-                    .copyWith(color: LearnTzColors.textSecondary),
+                style: LearnTzTypography.caption.copyWith(
+                  color: LearnTzColors.textSecondary,
+                ),
               )
             else
               ..._learningObjectives.asMap().entries.map((entry) {
                 return ListTile(
                   dense: true,
-                  leading: const Icon(Icons.flag_outlined,
-                      size: 18, color: Color(0xFF15803D)),
+                  leading: const Icon(
+                    Icons.flag_outlined,
+                    size: 18,
+                    color: Color(0xFF15803D),
+                  ),
                   title: Text(entry.value),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline, size: 18),
@@ -2058,8 +2685,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
             const SizedBox(height: 6),
             Text(
               'Define assessable, grade-appropriate outcomes aligned to Specific Competence ${_selectedSpecCompObj?.code ?? ''}.',
-              style: LearnTzTypography.bodySmall
-                  .copyWith(color: LearnTzColors.textSecondary),
+              style: LearnTzTypography.bodySmall.copyWith(
+                color: LearnTzColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -2086,15 +2714,25 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                     ),
                     items: const [
                       DropdownMenuItem(
-                          value: 'knowledge', child: Text('Knowledge')),
+                        value: 'knowledge',
+                        child: Text('Knowledge'),
+                      ),
                       DropdownMenuItem(
-                          value: 'comprehension', child: Text('Comprehension')),
+                        value: 'comprehension',
+                        child: Text('Comprehension'),
+                      ),
                       DropdownMenuItem(
-                          value: 'application', child: Text('Application')),
+                        value: 'application',
+                        child: Text('Application'),
+                      ),
                       DropdownMenuItem(
-                          value: 'analysis', child: Text('Analysis')),
+                        value: 'analysis',
+                        child: Text('Analysis'),
+                      ),
                       DropdownMenuItem(
-                          value: 'synthesis', child: Text('Synthesis')),
+                        value: 'synthesis',
+                        child: Text('Synthesis'),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _outcomeCognitiveLevel = v);
@@ -2157,8 +2795,10 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                 return Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
-                    leading: const Icon(Icons.verified_outlined,
-                        color: Color(0xFF15803D)),
+                    leading: const Icon(
+                      Icons.verified_outlined,
+                      color: Color(0xFF15803D),
+                    ),
                     title: Text(lo.outcome),
                     subtitle: Text(
                       'Level: ${lo.cognitiveLevel}'
@@ -2207,8 +2847,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                           const SizedBox(height: 4),
                           Text(
                             'Organize instructional sections in a logical teaching sequence. Supports all 12 block types and Media Library integration.',
-                            style: LearnTzTypography.bodySmall
-                                .copyWith(color: LearnTzColors.textSecondary),
+                            style: LearnTzTypography.bodySmall.copyWith(
+                              color: LearnTzColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -2231,10 +2872,10 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                                     type: asset.mediaType == 'audio'
                                         ? LessonContentBlockType.audio
                                         : asset.mediaType == 'video'
-                                            ? LessonContentBlockType.video
-                                            : asset.mediaType == 'diagram'
-                                                ? LessonContentBlockType.diagram
-                                                : LessonContentBlockType.image,
+                                        ? LessonContentBlockType.video
+                                        : asset.mediaType == 'diagram'
+                                        ? LessonContentBlockType.diagram
+                                        : LessonContentBlockType.image,
                                     title: asset.title,
                                     content: asset.altText ?? '',
                                     mediaAssetId: asset.id,
@@ -2271,8 +2912,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.view_agenda_outlined,
-                            size: 36, color: LearnTzColors.neutral400),
+                        const Icon(
+                          Icons.view_agenda_outlined,
+                          size: 36,
+                          color: LearnTzColors.neutral400,
+                        ),
                         const SizedBox(height: 8),
                         const Text(
                           'No content sections yet. Add headings, explanations, worked examples, multimedia, vocabulary, and a summary.',
@@ -2303,29 +2947,40 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                               children: [
                                 IconButton(
                                   tooltip: 'Move Up',
-                                  icon: const Icon(Icons.arrow_upward, size: 18),
+                                  icon: const Icon(
+                                    Icons.arrow_upward,
+                                    size: 18,
+                                  ),
                                   onPressed: idx == 0
                                       ? null
                                       : () {
                                           setState(() {
-                                            final item =
-                                                _contentBlocks.removeAt(idx);
-                                            _contentBlocks.insert(idx - 1, item);
+                                            final item = _contentBlocks
+                                                .removeAt(idx);
+                                            _contentBlocks.insert(
+                                              idx - 1,
+                                              item,
+                                            );
                                           });
                                           _autoBackupLocalDraft();
                                         },
                                 ),
                                 IconButton(
                                   tooltip: 'Move Down',
-                                  icon:
-                                      const Icon(Icons.arrow_downward, size: 18),
+                                  icon: const Icon(
+                                    Icons.arrow_downward,
+                                    size: 18,
+                                  ),
                                   onPressed: idx == _contentBlocks.length - 1
                                       ? null
                                       : () {
                                           setState(() {
-                                            final item =
-                                                _contentBlocks.removeAt(idx);
-                                            _contentBlocks.insert(idx + 1, item);
+                                            final item = _contentBlocks
+                                                .removeAt(idx);
+                                            _contentBlocks.insert(
+                                              idx + 1,
+                                              item,
+                                            );
                                           });
                                           _autoBackupLocalDraft();
                                         },
@@ -2343,7 +2998,8 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                                         WrapCrossAlignment.center,
                                     children: [
                                       AppBadge(
-                                        label: '${idx + 1}. ${block.type.label}',
+                                        label:
+                                            '${idx + 1}. ${block.type.label}',
                                         variant: AppBadgeVariant.primary,
                                         size: AppBadgeSize.sm,
                                       ),
@@ -2351,7 +3007,8 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                                         block.title,
                                         style: LearnTzTypography.bodyRegular
                                             .copyWith(
-                                                fontWeight: FontWeight.w700),
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -2383,8 +3040,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                             ),
                             IconButton(
                               tooltip: 'Delete Section',
-                              icon: const Icon(Icons.delete_outline,
-                                  size: 18, color: LearnTzColors.error),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                                color: LearnTzColors.error,
+                              ),
                               onPressed: () {
                                 setState(() => _contentBlocks.removeAt(idx));
                                 _autoBackupLocalDraft();
@@ -2427,8 +3087,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       const SizedBox(height: 4),
                       Text(
                         'Design individual, pair, group, practical, and interactive learner activities.',
-                        style: LearnTzTypography.bodySmall
-                            .copyWith(color: LearnTzColors.textSecondary),
+                        style: LearnTzTypography.bodySmall.copyWith(
+                          color: LearnTzColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -2464,15 +3125,19 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       spacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(act.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                          act.title,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                         AppBadge(
                           label: act.activityType.toUpperCase(),
                           variant: AppBadgeVariant.warning,
                           size: AppBadgeSize.sm,
                         ),
-                        Text('${act.estimatedMinutes} min',
-                            style: LearnTzTypography.caption),
+                        Text(
+                          '${act.estimatedMinutes} min',
+                          style: LearnTzTypography.caption,
+                        ),
                       ],
                     ),
                     subtitle: Column(
@@ -2481,11 +3146,15 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                         const SizedBox(height: 4),
                         Text(act.instructions),
                         if (act.requiredMaterials.isNotEmpty)
-                          Text('Materials: ${act.requiredMaterials}',
-                              style: LearnTzTypography.caption),
+                          Text(
+                            'Materials: ${act.requiredMaterials}',
+                            style: LearnTzTypography.caption,
+                          ),
                         if (act.assessmentCriteria.isNotEmpty)
-                          Text('Criteria: ${act.assessmentCriteria}',
-                              style: LearnTzTypography.caption),
+                          Text(
+                            'Criteria: ${act.assessmentCriteria}',
+                            style: LearnTzTypography.caption,
+                          ),
                       ],
                     ),
                     trailing: Row(
@@ -2496,8 +3165,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                           onPressed: () => _addOrEditActivity(idx),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              size: 18, color: LearnTzColors.error),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: LearnTzColors.error,
+                          ),
                           onPressed: () {
                             setState(() => _teachingActivities.removeAt(idx));
                             _autoBackupLocalDraft();
@@ -2538,8 +3210,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       const SizedBox(height: 4),
                       Text(
                         'Questions are stored directly in the shared LearnTZ Question Bank and linked to this lesson and its learning outcomes.',
-                        style: LearnTzTypography.bodySmall
-                            .copyWith(color: LearnTzColors.textSecondary),
+                        style: LearnTzTypography.bodySmall.copyWith(
+                          color: LearnTzColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -2599,8 +3272,11 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                           onPressed: () => _addOrEditQuestion(idx),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              size: 18, color: LearnTzColors.error),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: LearnTzColors.error,
+                          ),
                           onPressed: () => _deleteQuestion(idx),
                         ),
                       ],
@@ -2662,14 +3338,16 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                 Text(
                   'Lifecycle: Draft → Submitted for Review → Revision Requested / Approved → Published. '
                   'Drafts remain strictly unpublished until approved and published by an authorized publishing role.',
-                  style: LearnTzTypography.bodySmall
-                      .copyWith(color: LearnTzColors.textSecondary),
+                  style: LearnTzTypography.bodySmall.copyWith(
+                    color: LearnTzColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _changeSummaryCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Draft Change Summary (recorded in version history)',
+                    labelText:
+                        'Draft Change Summary (recorded in version history)',
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -2692,7 +3370,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    if (capabilities.canAuthor &&
+                    if (capabilities.canAuthorContent &&
                         (_workflowStatus == 'draft' ||
                             _workflowStatus == 'revision_requested'))
                       AppButton(
@@ -2703,7 +3381,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                         isLoading: _isSaving,
                         onPressed: _isSaving ? null : _saveDraft,
                       ),
-                    if (capabilities.canAuthor &&
+                    if (capabilities.canAuthorContent &&
                         (_workflowStatus == 'draft' ||
                             _workflowStatus == 'revision_requested'))
                       AppButton(
@@ -2781,15 +3459,17 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
               children: [
                 Text(
                   'Version History (${_revisions.length})',
-                  style: LearnTzTypography.h3
-                      .copyWith(fontWeight: FontWeight.w700),
+                  style: LearnTzTypography.h3.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 if (_revisions.isEmpty)
                   Text(
                     'Version snapshots will appear here once the draft is saved.',
-                    style: LearnTzTypography.bodySmall
-                        .copyWith(color: LearnTzColors.textSecondary),
+                    style: LearnTzTypography.bodySmall.copyWith(
+                      color: LearnTzColors.textSecondary,
+                    ),
                   )
                 else
                   ..._revisions.map(
@@ -2819,15 +3499,17 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
               children: [
                 Text(
                   'Academic Review Audit Trail (${_reviewEvents.length})',
-                  style: LearnTzTypography.h3
-                      .copyWith(fontWeight: FontWeight.w700),
+                  style: LearnTzTypography.h3.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 if (_reviewEvents.isEmpty)
                   Text(
                     'Workflow events and reviewer feedback will be logged here.',
-                    style: LearnTzTypography.bodySmall
-                        .copyWith(color: LearnTzColors.textSecondary),
+                    style: LearnTzTypography.bodySmall.copyWith(
+                      color: LearnTzColors.textSecondary,
+                    ),
                   )
                 else
                   ..._reviewEvents.map(

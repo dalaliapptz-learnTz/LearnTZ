@@ -6,12 +6,10 @@ import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
 import '../exam_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class ExamResultsAnalyticsScreen extends ConsumerStatefulWidget {
-  const ExamResultsAnalyticsScreen({
-    required this.attemptId,
-    super.key,
-  });
+  const ExamResultsAnalyticsScreen({required this.attemptId, super.key});
 
   final String attemptId;
 
@@ -44,14 +42,20 @@ class _ExamResultsAnalyticsScreenState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.error_outline,
-                      size: 48, color: LearnTzColors.error),
+                  const Icon(
+                    Icons.error_outline,
+                    size: 48,
+                    color: LearnTzColors.error,
+                  ),
                   const SizedBox(height: 12),
                   Text('Failed to load examination results: $err'),
                   const SizedBox(height: 16),
                   AppButton(
                     label: 'Back to Exam Centre',
-                    onPressed: () => context.go(AppRoutes.examCentre),
+                    onPressed: () => AppNavigator.goBack(
+                      context,
+                      fallback: AppRoutes.examCentre,
+                    ),
                   ),
                 ],
               ),
@@ -60,16 +64,19 @@ class _ExamResultsAnalyticsScreenState
         ),
         data: (result) {
           if (result == null) {
-            return const Center(child: Text('No results found for this attempt'));
+            return const Center(
+              child: Text('No results found for this attempt'),
+            );
           }
 
           final isHighPass = result.percentage >= 65.0;
-          final isCreditPass = result.percentage >= 45.0 && result.percentage < 65.0;
+          final isCreditPass =
+              result.percentage >= 45.0 && result.percentage < 65.0;
           final gradeColor = isHighPass
               ? LearnTzColors.success
               : isCreditPass
-                  ? LearnTzColors.warning
-                  : LearnTzColors.error;
+              ? LearnTzColors.warning
+              : LearnTzColors.error;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -119,7 +126,10 @@ class _ExamResultsAnalyticsScreenState
                       label: 'Exam Centre',
                       icon: Icons.assignment_outlined,
                       variant: AppButtonVariant.secondary,
-                      onPressed: () => context.go(AppRoutes.examCentre),
+                      onPressed: () => AppNavigator.goBack(
+                        context,
+                        fallback: AppRoutes.examCentre,
+                      ),
                     ),
                   ],
                 ),
@@ -222,8 +232,8 @@ class _ExamResultsAnalyticsScreenState
                       final secColor = sec.percentage >= 65.0
                           ? LearnTzColors.success
                           : sec.percentage >= 45.0
-                              ? LearnTzColors.warning
-                              : LearnTzColors.error;
+                          ? LearnTzColors.warning
+                          : LearnTzColors.error;
                       return Expanded(
                         child: Container(
                           margin: const EdgeInsets.only(right: 12),
@@ -257,7 +267,8 @@ class _ExamResultsAnalyticsScreenState
                                     value: sec.percentage / 100.0,
                                     backgroundColor: LearnTzColors.neutral200,
                                     valueColor: AlwaysStoppedAnimation<Color>(
-                                        secColor),
+                                      secColor,
+                                    ),
                                     minHeight: 6,
                                   ),
                                 ),
@@ -286,8 +297,11 @@ class _ExamResultsAnalyticsScreenState
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.warning_amber_rounded,
-                                color: LearnTzColors.warning, size: 22),
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              color: LearnTzColors.warning,
+                              size: 22,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               'Targeted Topic Deficits Identified (<60% Mastery)',
@@ -310,12 +324,17 @@ class _ExamResultsAnalyticsScreenState
                           runSpacing: 8,
                           children: result.topicDeficits.map((td) {
                             return Chip(
-                              backgroundColor:
-                                  LearnTzColors.warning.withValues(alpha: 0.12),
+                              backgroundColor: LearnTzColors.warning.withValues(
+                                alpha: 0.12,
+                              ),
                               side: const BorderSide(
-                                  color: LearnTzColors.warning),
-                              avatar: const Icon(Icons.flag_outlined,
-                                  size: 16, color: LearnTzColors.warning),
+                                color: LearnTzColors.warning,
+                              ),
+                              avatar: const Icon(
+                                Icons.flag_outlined,
+                                size: 16,
+                                color: LearnTzColors.warning,
+                              ),
                               label: Text(
                                 '${td.title} (${td.accuracyPct.toStringAsFixed(0)}%)',
                                 style: const TextStyle(
@@ -362,8 +381,9 @@ class _ExamResultsAnalyticsScreenState
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: LearnTzColors.primary
-                                      .withValues(alpha: 0.1),
+                                  color: LearnTzColors.primary.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Icon(
@@ -374,15 +394,14 @@ class _ExamResultsAnalyticsScreenState
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       les.title,
-                                      style:
-                                          LearnTzTypography.bodyLarge.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      style: LearnTzTypography.bodyLarge
+                                          .copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
@@ -398,7 +417,9 @@ class _ExamResultsAnalyticsScreenState
                                 variant: AppButtonVariant.primary,
                                 size: AppButtonSize.sm,
                                 onPressed: () {
-                                  context.go(AppRoutes.lessonReader(les.lessonId));
+                                  context.push(
+                                    AppRoutes.lessonReader(les.lessonId),
+                                  );
                                 },
                               ),
                             ],
@@ -420,8 +441,9 @@ class _ExamResultsAnalyticsScreenState
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: LearnTzColors.accent
-                                      .withValues(alpha: 0.1),
+                                  color: LearnTzColors.accent.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Icon(
@@ -432,15 +454,14 @@ class _ExamResultsAnalyticsScreenState
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       deck.title,
-                                      style:
-                                          LearnTzTypography.bodyLarge.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      style: LearnTzTypography.bodyLarge
+                                          .copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
@@ -456,7 +477,9 @@ class _ExamResultsAnalyticsScreenState
                                 variant: AppButtonVariant.secondary,
                                 size: AppButtonSize.sm,
                                 onPressed: () {
-                                  context.go(AppRoutes.flashcardStudy(deck.deckId));
+                                  context.push(
+                                    AppRoutes.flashcardStudy(deck.deckId),
+                                  );
                                 },
                               ),
                             ],
@@ -514,8 +537,7 @@ class _ExamResultsAnalyticsScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Wrap(
                                   spacing: 8,
@@ -530,8 +552,8 @@ class _ExamResultsAnalyticsScreenState
                                       variant: isCorrect
                                           ? AppBadgeVariant.success
                                           : q.isZeroMarks
-                                              ? AppBadgeVariant.error
-                                              : AppBadgeVariant.warning,
+                                          ? AppBadgeVariant.error
+                                          : AppBadgeVariant.warning,
                                     ),
                                   ],
                                 ),
@@ -539,13 +561,13 @@ class _ExamResultsAnalyticsScreenState
                                   isCorrect
                                       ? Icons.check_circle
                                       : q.isZeroMarks
-                                          ? Icons.cancel
-                                          : Icons.change_circle_outlined,
+                                      ? Icons.cancel
+                                      : Icons.change_circle_outlined,
                                   color: isCorrect
                                       ? LearnTzColors.success
                                       : q.isZeroMarks
-                                          ? LearnTzColors.error
-                                          : LearnTzColors.warning,
+                                      ? LearnTzColors.error
+                                      : LearnTzColors.warning,
                                 ),
                               ],
                             ),
@@ -564,8 +586,7 @@ class _ExamResultsAnalyticsScreenState
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     'Your Answer: ${q.learnerAnswer ?? '(No response submitted)'}',
@@ -580,8 +601,7 @@ class _ExamResultsAnalyticsScreenState
                                     const SizedBox(height: 4),
                                     Text(
                                       'Official Solution: ${q.correctAnswer}',
-                                      style:
-                                          LearnTzTypography.caption.copyWith(
+                                      style: LearnTzTypography.caption.copyWith(
                                         fontWeight: FontWeight.w600,
                                         color: LearnTzColors.textPrimary,
                                       ),

@@ -1,0 +1,32 @@
+id,name_local,name_en,slug,lat,lon,level_code,country_code,source_id,source_record_id,valid_from,valid_to,is_active
+TZ01,Dodoma,Dodoma,dodoma,-5.845,36.008,REGION,TZ,openadmin-tz-2026-12-18,TZ01,2026-12-18,,True
+TZ02,Arusha,Arusha,arusha,-2.918,36.089,REGION,TZ,openadmin-tz-2026-12-18,TZ02,2026-12-18,,True
+TZ03,Kilimanjaro,Kilimanjaro,kilimanjaro,-3.732,37.647,REGION,TZ,openadmin-tz-2026-12-18,TZ03,2026-12-18,,True
+TZ04,Tanga,Tanga,tanga,-5.064,38.12,REGION,TZ,openadmin-tz-2026-12-18,TZ04,2026-12-18,,True
+TZ05,Morogoro,Morogoro,morogoro,-7.861,36.92,REGION,TZ,openadmin-tz-2026-12-18,TZ05,2026-12-18,,True
+TZ06,Pwani,Pwani,pwani,-7.177,38.851,REGION,TZ,openadmin-tz-2026-12-18,TZ06,2026-12-18,,True
+TZ07,Dar-es-salaam,Dar-es-salaam,dar-es-salaam,-6.872,39.28,REGION,TZ,openadmin-tz-2026-12-18,TZ07,2026-12-18,,True
+TZ08,Lindi,Lindi,lindi,-9.334,38.424,REGION,TZ,openadmin-tz-2026-12-18,TZ08,2026-12-18,,True
+TZ09,Mtwara,Mtwara,mtwara,-10.771,39.222,REGION,TZ,openadmin-tz-2026-12-18,TZ09,2026-12-18,,True
+TZ10,Ruvuma,Ruvuma,ruvuma,-10.505,36.341,REGION,TZ,openadmin-tz-2026-12-18,TZ10,2026-12-18,,True
+TZ11,Iringa,Iringa,iringa,-7.964,35.519,REGION,TZ,openadmin-tz-2026-12-18,TZ11,2026-12-18,,True
+TZ12,Mbeya,Mbeya,mbeya,-8.292,33.931,REGION,TZ,openadmin-tz-2026-12-18,TZ12,2026-12-18,,True
+TZ26,Songwe,Songwe,songwe,-8.275,32.855,REGION,TZ,openadmin-tz-2026-12-18,TZ26,2026-12-18,,True
+TZ13,Singida,Singida,singida,-5.668,34.421,REGION,TZ,openadmin-tz-2026-12-18,TZ13,2026-12-18,,True
+TZ14,Tabora,Tabora,tabora,-5.427,32.64,REGION,TZ,openadmin-tz-2026-12-18,TZ14,2026-12-18,,True
+TZ15,Rukwa,Rukwa,rukwa,-7.979,31.477,REGION,TZ,openadmin-tz-2026-12-18,TZ15,2026-12-18,,True
+TZ16,Kigoma,Kigoma,kigoma,-4.699,30.541,REGION,TZ,openadmin-tz-2026-12-18,TZ16,2026-12-18,,True
+TZ17,Shinyanga,Shinyanga,shinyanga,-3.76,32.958,REGION,TZ,openadmin-tz-2026-12-18,TZ17,2026-12-18,,True
+TZ18,Kagera,Kagera,kagera,-2.172,31.514,REGION,TZ,openadmin-tz-2026-12-18,TZ18,2026-12-18,,True
+TZ19,Mwanza,Mwanza,mwanza,-2.551,32.861,REGION,TZ,openadmin-tz-2026-12-18,TZ19,2026-12-18,,True
+TZ20,Mara,Mara,mara,-1.762,34.234,REGION,TZ,openadmin-tz-2026-12-18,TZ20,2026-12-18,,True
+TZ21,Manyara,Manyara,manyara,-4.7,36.432,REGION,TZ,openadmin-tz-2026-12-18,TZ21,2026-12-18,,True
+TZ22,Njombe,Njombe,njombe,-9.601,34.667,REGION,TZ,openadmin-tz-2026-12-18,TZ22,2026-12-18,,True
+TZ23,Katavi,Katavi,katavi,-6.373,31.331,REGION,TZ,openadmin-tz-2026-12-18,TZ23,2026-12-18,,True
+TZ24,Simiyu,Simiyu,simiyu,-3.132,34.323,REGION,TZ,openadmin-tz-2026-12-18,TZ24,2026-12-18,,True
+TZ25,Geita,Geita,geita,-3.353,31.971,REGION,TZ,openadmin-tz-2026-12-18,TZ25,2026-12-18,,True
+TZ51,Kaskazini Unguja,Kaskazini Unguja,kaskazini-unguja,-5.881,39.291,REGION,TZ,openadmin-tz-2026-12-18,TZ51,2026-12-18,,True
+TZ52,Kusini Unguja,Kusini Unguja,kusini-unguja,-6.25,39.425,REGION,TZ,openadmin-tz-2026-12-18,TZ52,2026-12-18,,True
+TZ53,Mjini Magharibi,Mjini Magharibi,mjini-magharibi,-6.174,39.248,REGION,TZ,openadmin-tz-2026-12-18,TZ53,2026-12-18,,True
+TZ54,Kaskazini Pemba,Kaskazini Pemba,kaskazini-pemba,-5.036,39.753,REGION,TZ,openadmin-tz-2026-12-18,TZ54,2026-12-18,,True
+TZ55,Kusini Pemba,Kusini Pemba,kusini-pemba,-5.323,39.709,REGION,TZ,openadmin-tz-2026-12-18,TZ55,2026-12-18,,True

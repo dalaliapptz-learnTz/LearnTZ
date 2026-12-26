@@ -5,10 +5,6 @@ import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 
-const _teal = Color(0xFF0D9488);
-const _tealTint = Color(0xFFF0FDFA);
-const _tealBorder = Color(0xFF99F6E4);
-
 /// Four core learning feature cards with real destinations.
 class WelcomeFeatures extends StatelessWidget {
   const WelcomeFeatures({super.key, required this.l10n});
@@ -36,9 +32,9 @@ class WelcomeFeatures extends StatelessWidget {
       ),
       _FeatureCardData(
         icon: Icons.quiz_rounded,
-        iconColor: LearnTzColors.secondary,
-        cardTintColor: LearnTzColors.secondary50,
-        borderColor: LearnTzColors.secondary200,
+        iconColor: LearnTzColors.primary,
+        cardTintColor: LearnTzColors.surface,
+        borderColor: LearnTzColors.border,
         imageAsset: 'assets/images/welcome/feature_practice.jpg',
         badge: l10n.featurePracticeBadge,
         title: l10n.featurePracticeTitle,
@@ -48,9 +44,9 @@ class WelcomeFeatures extends StatelessWidget {
       ),
       _FeatureCardData(
         icon: Icons.assignment_turned_in_rounded,
-        iconColor: LearnTzColors.accent600,
-        cardTintColor: LearnTzColors.accent50,
-        borderColor: LearnTzColors.accent200,
+        iconColor: LearnTzColors.primary,
+        cardTintColor: LearnTzColors.surface,
+        borderColor: LearnTzColors.border,
         imageAsset: 'assets/images/welcome/feature_exams.jpg',
         badge: l10n.featureExamsBadge,
         title: l10n.featureExamsTitle,
@@ -60,9 +56,9 @@ class WelcomeFeatures extends StatelessWidget {
       ),
       _FeatureCardData(
         icon: Icons.insights_rounded,
-        iconColor: _teal,
-        cardTintColor: _tealTint,
-        borderColor: _tealBorder,
+        iconColor: LearnTzColors.primary,
+        cardTintColor: LearnTzColors.surface,
+        borderColor: LearnTzColors.border,
         imageAsset: 'assets/images/welcome/feature_analytics.jpg',
         badge: l10n.featureAnalyticsBadge,
         title: l10n.featureAnalyticsTitle,
@@ -198,11 +194,7 @@ class _FeatureCardState extends State<_FeatureCard> {
         duration: const Duration(milliseconds: 220),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Colors.white, data.cardTintColor],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+          color: LearnTzColors.surface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: _isHovered ? data.iconColor : data.borderColor,

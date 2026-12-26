@@ -28,6 +28,7 @@ class HelpScreen extends ConsumerWidget {
                   child: AppBrandLogo(
                     height: 48,
                     productName: country.productName,
+                    countryCode: country.countryCode,
                     showTagline: true,
                   ),
                 ),

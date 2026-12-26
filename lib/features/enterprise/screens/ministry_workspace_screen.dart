@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class MinistryWorkspaceScreen extends ConsumerWidget {
-  const MinistryWorkspaceScreen({
-    required this.orgId,
-    super.key,
-  });
+  const MinistryWorkspaceScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -31,7 +29,10 @@ class MinistryWorkspaceScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -169,7 +170,8 @@ class MinistryWorkspaceScreen extends ConsumerWidget {
                               variant: AppButtonVariant.ghost,
                               size: AppButtonSize.sm,
                               icon: Icons.account_tree_outlined,
-                              onPressed: () => context.push('/enterprise/directory'),
+                              onPressed: () =>
+                                  context.push('/enterprise/directory'),
                             ),
                           ],
                         ),
@@ -196,7 +198,8 @@ class MinistryWorkspaceScreen extends ConsumerWidget {
                               final school = kpis.recentSchools[index];
                               return ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: LearnTzColors.primary.withValues(alpha: 0.1),
+                                  backgroundColor: LearnTzColors.primary
+                                      .withValues(alpha: 0.1),
                                   child: const Icon(
                                     Icons.school,
                                     color: LearnTzColors.primary,
@@ -238,8 +241,11 @@ class MinistryWorkspaceScreen extends ConsumerWidget {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: LearnTzColors.error, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: LearnTzColors.error,
+                        size: 48,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Failed to load Ministry workspace data: $err',
@@ -252,7 +258,9 @@ class MinistryWorkspaceScreen extends ConsumerWidget {
                         label: 'Retry',
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.md,
-                        onPressed: () => ref.invalidate(ministryWorkspaceKpisProvider(orgId)),
+                        onPressed: () => ref.invalidate(
+                          ministryWorkspaceKpisProvider(orgId),
+                        ),
                       ),
                     ],
                   ),

@@ -43,7 +43,9 @@ class AdminDashboardScreen extends ConsumerWidget {
           );
         }
         if (value.isSuperAdmin) {
-          return const SuperAdminControlCentreScreen(initialModule: 'dashboard');
+          return const SuperAdminControlCentreScreen(
+            initialModule: 'dashboard',
+          );
         }
         return _AdminPortalContent(capabilities: value);
       },
@@ -168,10 +170,7 @@ class _AdminPortalContentState extends ConsumerState<_AdminPortalContent> {
               ),
               if (_statusMessage != null) ...[
                 const SizedBox(height: 16),
-                AuthInlineMessage(
-                  message: _statusMessage!,
-                  isError: _isError,
-                ),
+                AuthInlineMessage(message: _statusMessage!, isError: _isError),
               ],
               const SizedBox(height: 20),
               AppCard(
@@ -197,24 +196,57 @@ class _AdminPortalContentState extends ConsumerState<_AdminPortalContent> {
                           ),
                       ],
                     ),
-                    if (widget.capabilities.isCurriculumStaff) ...[
+                    if (widget.capabilities.isCurriculumStaff ||
+                        widget.capabilities.isCountryAdmin) ...[
                       const SizedBox(height: 16),
                       Wrap(
                         spacing: 12,
                         runSpacing: 8,
                         children: [
-                          FilledButton.icon(
-                            onPressed: () => context.go(AppRoutes.curriculumAdmin),
-                            icon: const Icon(Icons.menu_book_outlined),
-                            label: Text(l10n.adminOpenCurriculumAction),
-                          ),
-                          OutlinedButton.icon(
-                            key: const Key('admin-open-content-studio-btn'),
-                            onPressed: () =>
-                                context.push(AppRoutes.contentStudio),
-                            icon: const Icon(Icons.edit_note_outlined),
-                            label: const Text('Content Management Studio'),
-                          ),
+                          if (widget.capabilities.isCurriculumStaff)
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  context.push(AppRoutes.curriculumAdmin),
+                              icon: const Icon(Icons.menu_book_outlined),
+                              label: Text(l10n.adminOpenCurriculumAction),
+                            ),
+                          if (widget.capabilities.isCurriculumStaff)
+                            OutlinedButton.icon(
+                              key: const Key('admin-open-content-studio-btn'),
+                              onPressed: () =>
+                                  context.push(AppRoutes.contentStudio),
+                              icon: const Icon(Icons.edit_note_outlined),
+                              label: const Text('Content Management Studio'),
+                            ),
+                          if (widget.capabilities.isCountryAdmin) ...[
+                            FilledButton.icon(
+                              key: const Key('admin-open-teacher-access-btn'),
+                              onPressed: () =>
+                                  context.push(AppRoutes.adminTeacherAccess),
+                              icon: const Icon(Icons.school_outlined),
+                              label: Text(l10n.adminTeacherAccessTitle),
+                            ),
+                            FilledButton.icon(
+                              key: const Key(
+                                'admin-open-teacher-verification-btn',
+                              ),
+                              onPressed: () => context.push(
+                                AppRoutes.adminTeacherVerification,
+                              ),
+                              icon: const Icon(Icons.verified_outlined),
+                              label: Text(l10n.adminVerificationTitle),
+                            ),
+                            FilledButton.icon(
+                              key: const Key(
+                                'admin-open-school-verification-btn',
+                              ),
+                              onPressed: () => context.push(
+                                AppRoutes.adminSchoolVerification,
+                              ),
+                              icon: const Icon(Icons.account_balance_outlined),
+                              label: Text(l10n.schoolPagesVerificationCentre),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -229,10 +261,8 @@ class _AdminPortalContentState extends ConsumerState<_AdminPortalContent> {
                     child: CircularProgressIndicator(),
                   ),
                 ),
-                error: (error, stackTrace) => AuthInlineMessage(
-                  message: error.toString(),
-                  isError: true,
-                ),
+                error: (error, stackTrace) =>
+                    AuthInlineMessage(message: error.toString(), isError: true),
                 data: (data) => Wrap(
                   spacing: LearnTzSpacing.md,
                   runSpacing: LearnTzSpacing.md,
@@ -441,10 +471,7 @@ class _AuditLogsSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.adminAuditLogsTitle,
-            style: theme.textTheme.titleMedium,
-          ),
+          Text(l10n.adminAuditLogsTitle, style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),
           TextField(
             controller: filterController,
@@ -556,8 +583,8 @@ class _CountryManagementSectionState
                   Text(
                     'Regional Markets & Multi-Country Configuration',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -581,10 +608,8 @@ class _CountryManagementSectionState
                 child: CircularProgressIndicator(),
               ),
             ),
-            error: (err, _) => AuthInlineMessage(
-              message: err.toString(),
-              isError: true,
-            ),
+            error: (err, _) =>
+                AuthInlineMessage(message: err.toString(), isError: true),
             data: (countries) {
               if (countries.isEmpty) {
                 return const Text('No countries configured.');
@@ -667,4 +692,3 @@ class _CountryManagementSectionState
     );
   }
 }
-

@@ -21,22 +21,17 @@ class AppEnvironment {
       'SUPABASE_AUTH_REDIRECT_URL',
     );
 
-    // Default development to hosted remote Supabase if not explicitly overridden
-    final effectiveUrl = supabaseUrl.isNotEmpty
-        ? supabaseUrl
-        : (rawName == 'development'
-            ? 'https://jmllsuohmllklzhmhiva.supabase.co'
-            : null);
-    final effectiveKey = supabasePublishableKey.isNotEmpty
-        ? supabasePublishableKey
-        : (rawName == 'development'
-            ? 'sb_publishable_bicPB5xPkjcNeKpuG4fVjg_GnpVQtXp'
-            : null);
+    // Never silently default development to production Supabase.
+    // Developers must pass explicit --dart-define / --dart-define-from-file
+    // values (e.g. config/staging.json or local Supabase).
+    final effectiveUrl = supabaseUrl.isNotEmpty ? supabaseUrl : null;
+    final effectiveKey =
+        supabasePublishableKey.isNotEmpty ? supabasePublishableKey : null;
     final effectiveRedirect = authRedirectUrl.isNotEmpty
         ? authRedirectUrl
         : (rawName == 'development'
-            ? 'http://localhost:5056/auth/callback'
-            : null);
+              ? 'http://localhost:5056/auth/callback'
+              : null);
 
     return AppEnvironment.fromValues(
       environment: rawName,
@@ -66,6 +61,11 @@ class AppEnvironment {
     if (hasUrl != hasKey) {
       throw const FormatException(
         'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together.',
+      );
+    }
+    if (name == AppEnvironmentName.production && (!hasUrl || !hasKey)) {
+      throw const FormatException(
+        'Production builds require both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.',
       );
     }
 
@@ -124,6 +124,19 @@ class AppEnvironment {
   final String? supabaseUrl;
   final String? supabasePublishableKey;
   final String? authRedirectUrl;
+
+  /// Demo mode: set at build time with
+  /// `--dart-define=LEARNTZ_DEMO=true`. Gates demo banner/chips client-side;
+  /// server treats demo rows as ordinary rows flagged `is_demo`.
+  static const bool isDemoMode = bool.fromEnvironment(
+    'LEARNTZ_DEMO',
+    defaultValue: false,
+  );
+
+  /// Whether demo-flagged rows may be included in feeds/lists. Production
+  /// builds (no `LEARNTZ_DEMO`) always exclude demo data; demo builds opt in
+  /// explicitly. Never hardcode `true` at call sites.
+  static const bool includeDemoInFeed = isDemoMode;
 
   bool get hasSupabaseConfiguration =>
       supabaseUrl != null && supabasePublishableKey != null;

@@ -31,5 +31,40 @@ sign_in_sign_ups = 30
 token_verifications = 30
 token_refresh = 150
 
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [functions.mobile-money-webhook]
+verify_jwt = false
+
+# Session learners hold no Supabase auth JWT (anon key only), so JWT
+# verification must stay off; the handler itself is unauthenticated-safe
+# (it only registers/rejects rows for known pending storage paths via
+# the service-role RPCs). See supabase/functions/verify-social-media.
+[functions.verify-social-media]
+verify_jwt = false
+
+[functions.sign-social-media]
+verify_jwt = false
+
+[functions.verify-profile-picture]
+verify_jwt = false
+
+[functions.sign-profile-picture]
+verify_jwt = false
+
+# Session learners hold no Supabase auth JWT (anon/publishable key only);
+# the handler requires a Bearer token and delegates all parent-JWT and
+# learner session-token authorization to get_learner_lesson_media_signed_path.
+[functions.issue-learner-lesson-media-url]
+verify_jwt = false
+
+# External Safaricom Daraja STK Push callbacks carry no Supabase Auth JWT;
+# daraja-stk-notice enforces a constant-time DARAJA_CALLBACK_TOKEN check and
+# mandatory server-to-server stkpushquery confirmation before settlement.
+[functions.daraja-stk-notice]
 verify_jwt = false

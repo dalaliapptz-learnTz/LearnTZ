@@ -50,7 +50,7 @@ class _OrganizationDirectoryScreenState
                       label: 'Register Institution',
                       icon: Icons.add_business_outlined,
                       size: AppButtonSize.md,
-                      onPressed: () => context.go('/enterprise/register'),
+                      onPressed: () => context.push('/enterprise/register'),
                     ),
                   ],
                 );
@@ -101,11 +101,7 @@ class _OrganizationDirectoryScreenState
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    headerInfo,
-                    const SizedBox(height: 16),
-                    actions,
-                  ],
+                  children: [headerInfo, const SizedBox(height: 16), actions],
                 );
               },
             ),
@@ -338,10 +334,7 @@ class _OrganizationDirectoryScreenState
                   children: [
                     Row(
                       children: [
-                        AppBadge(
-                          label: org.type.label,
-                          variant: badgeVariant,
-                        ),
+                        AppBadge(label: org.type.label, variant: badgeVariant),
                         const SizedBox(width: 8),
                         Text(
                           '${org.countryCode} • ${org.slug}',
@@ -378,7 +371,7 @@ class _OrganizationDirectoryScreenState
                 runSpacing: 6,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: () => context.go('/workspace/${org.id}/staff'),
+                    onPressed: () => context.push('/workspace/${org.id}/staff'),
                     icon: const Icon(Icons.people_outline, size: 16),
                     label: const Text('Staff'),
                   ),
@@ -484,12 +477,15 @@ class _OrganizationDirectoryScreenState
                             child: CircularProgressIndicator(),
                           ),
                         ),
-                        error: (err, _) => Text('Error loading hierarchy: $err'),
+                        error: (err, _) =>
+                            Text('Error loading hierarchy: $err'),
                         data: (items) {
                           if (items.isEmpty) {
                             return const Padding(
                               padding: EdgeInsets.all(12),
-                              child: Text('No subordinate entities registered.'),
+                              child: Text(
+                                'No subordinate entities registered.',
+                              ),
                             );
                           }
                           return Column(
@@ -513,11 +509,12 @@ class _OrganizationDirectoryScreenState
                                       Expanded(
                                         child: Text(
                                           '${item.name} (${item.type.label})',
-                                          style: LearnTzTypography.bodyRegular.copyWith(
-                                            fontWeight: item.depth == 0
-                                                ? FontWeight.bold
-                                                : FontWeight.normal,
-                                          ),
+                                          style: LearnTzTypography.bodyRegular
+                                              .copyWith(
+                                                fontWeight: item.depth == 0
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                              ),
                                         ),
                                       ),
                                     ],

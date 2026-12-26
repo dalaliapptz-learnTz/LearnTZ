@@ -4,7 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/auth_repository.dart';
+import '../../core/geography/models/geography_selection.dart';
+import '../../core/geography/providers/geography_providers.dart';
+import '../../core/geography/widgets/geography_selector.dart';
 import '../../core/routing/app_router.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
@@ -14,7 +18,10 @@ import '../billing/widgets/entitlement_widgets.dart';
 import 'learner_models.dart';
 import 'learner_providers.dart';
 import '../gamification/gamification_providers.dart';
-import '../gamification/widgets/gamification_widgets.dart';
+import '../social/social_providers.dart';
+import '../social/widgets/social_achievement_widgets.dart';
+import '../social/widgets/social_curriculum_widgets.dart';
+import '../progression/widgets/learner_progression_card.dart';
 import 'learner_repository.dart';
 
 class LearnerFormScreen extends ConsumerWidget {
@@ -86,6 +93,10 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
   String? _error;
   bool _isSaving = false;
   final List<School> _addedSchools = [];
+  GeographySelection _geoSelection = const GeographySelection(
+    countryCode: 'TZ',
+  );
+  bool _geoTouched = false;
 
   @override
   void initState() {
@@ -103,6 +114,29 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
     _schoolId = learner?.schoolId;
     _gender = learner?.gender;
     _dateOfBirth = learner?.dateOfBirth;
+    if (learner != null) {
+      _geoSelection = GeographySelection(countryCode: learner.countryCode);
+      Future.microtask(() async {
+        try {
+          final assignments = await ref
+              .read(socialRepositoryProvider)
+              .getLearnerAdministrativeAssignments(learner.id);
+          if (!mounted || _geoTouched || assignments.isEmpty) return;
+          final deepId = assignments.last.administrativeAreaId;
+          final geoService = ref.read(geographyServiceProvider);
+          if (geoService == null) return;
+          final hydrated = await geoService.hydrateFromAreaId(
+            countryCode: learner.countryCode,
+            areaId: deepId,
+          );
+          if (mounted && !_geoTouched) {
+            setState(() => _geoSelection = hydrated);
+          }
+        } catch (_) {
+          // Non-fatal: learner form remains usable even if location preload fails.
+        }
+      });
+    }
   }
 
   @override
@@ -172,6 +206,7 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
           gradeId: gradeId,
           schoolId: _schoolId,
         );
+        await _saveLearnerGeography(newLearner.id, countryCode);
         ref.invalidate(parentLearnersProvider);
         await ref.read(activeLearnerProvider.notifier).select(newLearner.id);
         if (mounted) context.go(AppRoutes.parentDashboard);
@@ -191,6 +226,7 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
           gradeId: gradeId,
           schoolId: _schoolId,
         );
+        await _saveLearnerGeography(updatedLearner.id, countryCode);
         if (ref.read(activeLearnerProvider)?.id == learner.id) {
           await ref
               .read(activeLearnerProvider.notifier)
@@ -211,6 +247,25 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _saveLearnerGeography(
+    String learnerId,
+    String countryCode,
+  ) async {
+    if (!_geoTouched) return;
+    final geoService = ref.read(geographyServiceProvider);
+    if (geoService == null) return;
+    final levels = await geoService.resolveLevelsForCountry(countryCode);
+    final leaf = _geoSelection.leafArea(levels);
+    if (leaf == null) return;
+    await ref
+        .read(socialRepositoryProvider)
+        .setLearnerAdministrativeAssignment(
+          learnerId: learnerId,
+          levelCode: leaf.levelCode,
+          administrativeAreaId: leaf.id,
+        );
   }
 
   Future<void> _showAddSchoolDialog({
@@ -316,13 +371,12 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                           Navigator.of(dialogContext).pop(school);
                         }
                       } catch (e) {
-                        setDialogState(() {
-                          isSubmitting = false;
-                          dialogError = e.toString().replaceAll(
-                            'Exception: ',
-                            '',
-                          );
-                        });
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            isSubmitting = false;
+                            dialogError = formatUserFriendlyError(e);
+                          });
+                        }
                       }
                     },
               child: isSubmitting
@@ -514,6 +568,9 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                         value == null ? l10n.requiredField : null,
                     onChanged: (value) => setState(() {
                       _countryCode = value;
+                      if (value != null) {
+                        _geoSelection = _geoSelection.withCountryChanged(value);
+                      }
                       _educationSystemId = null;
                       _curriculumId = null;
                       _educationLevelId = null;
@@ -650,6 +707,31 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                         ),
                       ),
                     ),
+                  if (selectedCountryCode != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'sw'
+                          ? 'Mahali Anapoishi Mwanafunzi (Hiari)'
+                          : 'Learner Residential Location (Optional)',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    GeographySelector(
+                      initialSelection:
+                          _geoSelection.countryCode ==
+                              selectedCountryCode.toUpperCase()
+                          ? _geoSelection
+                          : GeographySelection(
+                              countryCode: selectedCountryCode.toUpperCase(),
+                            ),
+                      showLocalityInput: false,
+                      allowReportMissingLocality: false,
+                      onChanged: (selection) {
+                        _geoTouched = true;
+                        _geoSelection = selection;
+                      },
+                    ),
+                  ],
                   if (_error != null)
                     AuthInlineMessage(message: _error!, isError: true),
                   const SizedBox(height: 16),
@@ -660,7 +742,7 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                     onPressed: _isSaving ? null : _save,
                   ),
                   TextButton(
-                    onPressed: () => context.go(AppRoutes.account),
+                    onPressed: () => context.push(AppRoutes.account),
                     child: Text(l10n.cancelAction),
                   ),
                 ],
@@ -897,12 +979,12 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
                     tooltip: 'Academic Identity & Social',
                     icon: const Icon(Icons.badge_outlined),
                     onPressed: () =>
-                        context.go(AppRoutes.socialProfileFor(learner.id)),
+                        context.push(AppRoutes.socialProfileFor(learner.id)),
                   ),
                   IconButton(
                     tooltip: l10n.editLearnerAction,
                     onPressed: isActive
-                        ? () => context.go(AppRoutes.editLearner(learner.id))
+                        ? () => context.push(AppRoutes.editLearner(learner.id))
                         : null,
                     icon: const Icon(Icons.edit_outlined),
                   ),
@@ -973,8 +1055,18 @@ class _LearnerProfileScreenState extends ConsumerState<LearnerProfileScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              // DS3 owner learning context (country/system/curriculum/
+              // level/grade/school from the authorized learner + catalog).
+              SocialCurriculumSection(learner: learner, catalog: catalog),
+              const SizedBox(height: 20),
+              LearnerProgressionCard(learner: learner, catalog: catalog),
+              const SizedBox(height: 20),
+              // DS3 achievements showcase (earned/in-progress stars &
+              // badges only — locked items never surface here). Same
+              // parent-gated overview provider as before; the legacy
+              // ProfileAchievementsView is retained for other surfaces.
               if (overview != null) ...[
-                ProfileAchievementsView(overview: overview),
+                SocialAchievementsShowcase(overview: overview),
                 const SizedBox(height: 20),
               ],
               _GuardianInvitationsSection(
@@ -1257,23 +1349,26 @@ class _GuardianInvitationsSection extends ConsumerWidget {
     // resolved state so parents are not sent into a guaranteed RPC denial.
     final entitlements =
         ref.watch(parentEntitlementsProvider).asData?.value ??
-            ref.watch(learnerEntitlementProvider).asData?.value;
+        ref.watch(learnerEntitlementProvider).asData?.value;
     final limits = entitlements?.limits;
     final canInviteAdult =
-        isActive && entitlements != null && limits != null && limits.canInviteAdult;
+        isActive &&
+        entitlements != null &&
+        limits != null &&
+        limits.canInviteAdult;
     final isFamily = entitlements?.isFamily ?? false;
     final adultLimitMessage = entitlements == null || limits == null
         ? null
         : !isFamily
-            ? l10n.familyAdultsLimitMessage(
-                limits.maxAdditionalAdults > 0 ? limits.maxAdditionalAdults : 2,
-              )
-            : !limits.canInviteAdult
-                ? l10n.familyAdultsAtLimitMessage(
-                    limits.maxAdditionalAdults,
-                    limits.currentAdditionalAdults,
-                  )
-                : null;
+        ? l10n.familyAdultsLimitMessage(
+            limits.maxAdditionalAdults > 0 ? limits.maxAdditionalAdults : 2,
+          )
+        : !limits.canInviteAdult
+        ? l10n.familyAdultsAtLimitMessage(
+            limits.maxAdditionalAdults,
+            limits.currentAdditionalAdults,
+          )
+        : null;
 
     return AppCard(
       child: Column(
