@@ -12,6 +12,7 @@ import 'billing_models.dart';
 import 'billing_providers.dart';
 import 'entitlement_models.dart';
 import 'entitlement_providers.dart';
+import 'widgets/daraja_stk_checkout_sheet.dart';
 import '../../core/routing/app_navigator.dart';
 
 /// Parent subscription surface backed by the entitlement engine:
@@ -29,12 +30,39 @@ class SubscriptionsScreen extends ConsumerStatefulWidget {
       _SubscriptionsScreenState();
 }
 
-class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
+class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen>
+    with WidgetsBindingObserver {
   UpgradeCheckoutResult? _lastCheckout;
   String? _statusMessage;
   bool _isSubmitting = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.invalidate(parentSubscriptionsProvider);
+      ref.invalidate(parentTransactionsProvider);
+      ref.invalidate(parentEntitlementsProvider);
+      ref.read(learnerEntitlementProvider.notifier).refresh();
+    }
+  }
+
   Future<void> _startUpgrade(SubscriptionPlan plan) async {
+    if (isDarajaEligiblePlan(plan)) {
+      await showDarajaStkCheckoutSheet(context, plan: plan);
+      return;
+    }
     setState(() {
       _isSubmitting = true;
       _statusMessage = null;

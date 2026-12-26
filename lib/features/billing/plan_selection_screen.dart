@@ -11,6 +11,7 @@ import 'billing_models.dart';
 import 'billing_providers.dart';
 import 'entitlement_models.dart';
 import 'entitlement_providers.dart';
+import 'widgets/daraja_stk_checkout_sheet.dart';
 
 class PlanSelectionScreen extends ConsumerStatefulWidget {
   const PlanSelectionScreen({super.key, this.onFreeSelected});
@@ -59,14 +60,20 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
       if (current != null && plan.planTier.rank < current.planTier.rank) {
       return;
     }
-    if (plan.planTier == PlanTier.free) {
+      if (plan.planTier == PlanTier.free) {
         // Free is provisioned server-side on account creation; just confirm.
         widget.onFreeSelected?.call();
         if (!mounted) return;
         context.go(AppRoutes.parentDashboard);
         return;
       }
-      // Paid plans always go through the entitlement-aware upgrade checkout:
+      if (isDarajaEligiblePlan(plan)) {
+        setState(() => _submitting = false);
+        if (!mounted) return;
+        await showDarajaStkCheckoutSheet(context, plan: plan);
+        return;
+      }
+      // Paid plans for non-Daraja countries go through start_upgrade_checkout.
       // the legacy mobile-money checkout requires a real provider/msisdn and
       // creates a parallel pending subscription instead of superseding the
       // current one. start_upgrade_checkout handles FREE→BASIC,

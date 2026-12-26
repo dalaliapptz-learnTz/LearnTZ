@@ -9,6 +9,7 @@ import '../billing_models.dart';
 import '../billing_providers.dart';
 import '../entitlement_models.dart';
 import '../entitlement_providers.dart';
+import 'daraja_stk_checkout_sheet.dart';
 
 /// Dimmed overlay shown on locked destinations (Free plan) with a lock
 /// badge and upgrade CTA ("locked upgrade prompt").
@@ -202,6 +203,15 @@ class _UpgradeBottomSheetState extends ConsumerState<_UpgradeBottomSheet> {
   UpgradeCheckoutResult? _result;
 
   Future<void> _startUpgrade(SubscriptionPlan plan) async {
+    if (_isSubmitting) return;
+    if (isDarajaEligiblePlan(plan)) {
+      final navigator = Navigator.of(context);
+      final hostContext = navigator.context;
+      navigator.pop();
+      if (!hostContext.mounted) return;
+      await showDarajaStkCheckoutSheet(hostContext, plan: plan);
+      return;
+    }
     setState(() {
       _isSubmitting = true;
       _error = null;
