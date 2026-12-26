@@ -61,6 +61,51 @@ export function toSafeRpcAmount(amountMinor: bigint): number {
   return Number(amountMinor);
 }
 
+/**
+ * Normalizes a Kenyan mobile number into Daraja's 12-digit MSISDN format (`254[17]XXXXXXXX`).
+ */
+export function normalizeKenyanMsisdn(rawPhone: string): string {
+  if (typeof rawPhone !== "string") {
+    throw new WebhookSettlementError(400, "Phone number is required", "invalid_phone");
+  }
+  const cleaned = rawPhone.replace(/[\s\-()]/g, "");
+  let normalized: string;
+  if (/^\+254[17]\d{8}$/.test(cleaned)) {
+    normalized = cleaned.slice(1);
+  } else if (/^254[17]\d{8}$/.test(cleaned)) {
+    normalized = cleaned;
+  } else if (/^0[17]\d{8}$/.test(cleaned)) {
+    normalized = `254${cleaned.slice(1)}`;
+  } else if (/^[17]\d{8}$/.test(cleaned)) {
+    normalized = `254${cleaned}`;
+  } else {
+    throw new WebhookSettlementError(400, "Valid Kenyan mobile number is required", "invalid_phone");
+  }
+  return normalized;
+}
+
+/**
+ * Converts LearnTZ internal ×100 KES minor units into Daraja whole-shilling Amount.
+ * Rejects fractional KES minor units (must be exact multiple of 100n); never rounds.
+ */
+export function toDarajaWholeKesAmount(amountMinor: bigint): number {
+  if (typeof amountMinor !== "bigint" || amountMinor <= 0n) {
+    throw new WebhookSettlementError(422, "Payment amount must be positive", "invalid_amount");
+  }
+  if (amountMinor % 100n !== 0n) {
+    throw new WebhookSettlementError(
+      422,
+      "Daraja STK Push requires whole KES amounts without cents",
+      "fractional_kes_unsupported",
+    );
+  }
+  const whole = amountMinor / 100n;
+  if (whole <= 0n || whole > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new WebhookSettlementError(422, "Payment amount out of range", "unsafe_kes_amount");
+  }
+  return Number(whole);
+}
+
 export type DarajaStkCallbackParsed = {
   merchantRequestId: string;
   checkoutRequestId: string;
@@ -434,5 +479,365 @@ export async function handleDarajaStkNotice(
       status: 500,
     }));
     return jsonAck(500, { error: "Internal settlement error" });
+  }
+}
+
+
+export type DarajaStkInitiateResult = {
+  responseCode: string;
+  responseDescription: string;
+  merchantRequestId: string;
+  checkoutRequestId: string;
+  customerMessage: string;
+};
+
+export async function initiateDarajaStkPush(params: {
+  baseUrl: string;
+  consumerKey: string;
+  consumerSecret: string;
+  businessShortCode: string;
+  passkey: string;
+  amountWholeKes: number;
+  phoneNumberMsisdn: string;
+  callbackUrl: string;
+  accountReference: string;
+  transactionDesc: string;
+  now?: Date;
+  timeoutMs?: number;
+  fetchFn?: typeof fetch;
+}): Promise<DarajaStkInitiateResult> {
+  const origin = validateDarajaBaseUrl(params.baseUrl);
+  if (!Number.isSafeInteger(params.amountWholeKes) || params.amountWholeKes <= 0) {
+    throw new WebhookSettlementError(422, "Invalid STK Push amount", "invalid_stk_amount");
+  }
+  const msisdn = normalizeKenyanMsisdn(params.phoneNumberMsisdn);
+  const fetchImpl = params.fetchFn ?? fetch;
+  const timeoutMs = params.timeoutMs ?? DARAJA_HTTP_TIMEOUT_MS;
+  const basicAuth = btoa(`${params.consumerKey}:${params.consumerSecret}`);
+
+  let tokenResp: Response;
+  try {
+    tokenResp = await fetchImpl(
+      `${origin}/oauth/v1/generate?grant_type=client_credentials`,
+      {
+        method: "GET",
+        headers: { Authorization: `Basic ${basicAuth}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+  } catch {
+    throw new WebhookSettlementError(
+      504,
+      "Payment provider verification timed out",
+      "daraja_oauth_timeout",
+    );
+  }
+  if (!tokenResp.ok) {
+    throw new WebhookSettlementError(
+      502,
+      "Payment provider authentication failed",
+      "daraja_oauth_error",
+    );
+  }
+  const tokenJson = (await tokenResp.json()) as Record<string, unknown>;
+  const accessToken =
+    typeof tokenJson.access_token === "string" ? tokenJson.access_token : "";
+  if (!accessToken) {
+    throw new WebhookSettlementError(
+      502,
+      "Payment provider authentication failed",
+      "daraja_oauth_missing_token",
+    );
+  }
+
+  const timestamp = formatDarajaTimestamp(params.now);
+  const password = btoa(`${params.businessShortCode}${params.passkey}${timestamp}`);
+  let stkResp: Response;
+  try {
+    stkResp = await fetchImpl(`${origin}/mpesa/stkpush/v1/processrequest`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        BusinessShortCode: params.businessShortCode,
+        Password: password,
+        Timestamp: timestamp,
+        TransactionType: "CustomerPayBillOnline",
+        Amount: params.amountWholeKes,
+        PartyA: msisdn,
+        PartyB: params.businessShortCode,
+        PhoneNumber: msisdn,
+        CallBackURL: params.callbackUrl,
+        AccountReference: params.accountReference.slice(0, 12),
+        TransactionDesc: params.transactionDesc.slice(0, 13),
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new WebhookSettlementError(
+      504,
+      "Payment initiation timed out; verify status before retrying",
+      "daraja_stk_timeout_ambiguous",
+    );
+  }
+
+  if (!stkResp.ok) {
+    throw new WebhookSettlementError(
+      502,
+      "Payment provider rejected initiation request",
+      "daraja_stk_http_error",
+    );
+  }
+
+  const body = (await stkResp.json()) as Record<string, unknown>;
+  const responseCode = String(body.ResponseCode ?? "").trim();
+  const merchantRequestId = String(body.MerchantRequestID ?? "").trim();
+  const checkoutRequestId = String(body.CheckoutRequestID ?? "").trim();
+  if (responseCode !== "0" || !merchantRequestId || !checkoutRequestId) {
+    throw new WebhookSettlementError(
+      502,
+      "Payment provider did not accept STK Push",
+      "daraja_stk_rejected",
+    );
+  }
+
+  return {
+    responseCode,
+    responseDescription: String(body.ResponseDescription ?? "").trim(),
+    merchantRequestId,
+    checkoutRequestId,
+    customerMessage: String(body.CustomerMessage ?? "").trim(),
+  };
+}
+
+export type DarajaInitiationRecord = {
+  transactionId: string;
+  reference: string;
+  amountMinor: bigint;
+  currency: string;
+  status: string;
+  initiationState: string | null;
+  checkoutRequestId: string | null;
+  merchantRequestId: string | null;
+};
+
+export type DarajaInitiationClaimResult =
+  | {
+    kind: "claimed";
+    record: DarajaInitiationRecord;
+  }
+  | {
+    kind: "existing";
+    record: DarajaInitiationRecord;
+  }
+  | {
+    kind: "conflict";
+    transactionId: string;
+    initiationState: string;
+  };
+
+export interface DarajaInitiationDependencies {
+  authenticateParent: (bearerJwt: string) => Promise<string | null>;
+  claimInitiation: (args: {
+    bearerJwt: string;
+    parentUserId: string;
+    targetPlanId: string;
+    idempotencyKey: string;
+    msisdn: string;
+  }) => Promise<DarajaInitiationClaimResult>;
+  recordInitiationResult: (args: {
+    parentUserId: string;
+    transactionId: string;
+    initiationState: "queued" | "ambiguous_timeout" | "rejected" | "reconciliation_required";
+    checkoutRequestId?: string;
+    merchantRequestId?: string;
+    providerMeta?: Record<string, unknown>;
+  }) => Promise<void>;
+  sendStkPush: (args: {
+    amountWholeKes: number;
+    msisdn: string;
+    accountReference: string;
+  }) => Promise<DarajaStkInitiateResult>;
+}
+
+export async function handleDarajaStkInitiate(
+  req: Request,
+  deps: DarajaInitiationDependencies,
+): Promise<Response> {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { status: 200 });
+  }
+  if (req.method !== "POST") {
+    return jsonAck(405, { error: "Method not allowed" });
+  }
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const bearer = authHeader.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length).trim()
+    : "";
+  if (!bearer) {
+    return jsonAck(401, { error: "Unauthorized" });
+  }
+
+  const parentUserId = await deps.authenticateParent(bearer);
+  if (!parentUserId) {
+    return jsonAck(401, { error: "Unauthorized" });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const decoded = await req.json();
+    if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) {
+      return jsonAck(400, { error: "Invalid request payload" });
+    }
+    body = decoded as Record<string, unknown>;
+  } catch {
+    return jsonAck(400, { error: "Malformed JSON payload" });
+  }
+
+  const targetPlanId = typeof body.target_plan_id === "string" ? body.target_plan_id.trim() : "";
+  const rawPhone = typeof body.phone_number === "string" ? body.phone_number : "";
+  const idempotencyKey =
+    typeof body.idempotency_key === "string" ? body.idempotency_key.trim() : "";
+
+  if (!targetPlanId) return jsonAck(400, { error: "target_plan_id is required" });
+  if (idempotencyKey.length < 8 || idempotencyKey.length > 100) {
+    return jsonAck(400, { error: "Valid idempotency_key (8-100 chars) is required" });
+  }
+
+  let msisdn: string;
+  try {
+    msisdn = normalizeKenyanMsisdn(rawPhone);
+  } catch (err) {
+    return jsonAck(400, {
+      error: err instanceof WebhookSettlementError ? err.publicMessage : "Invalid phone number",
+    });
+  }
+
+  let claim: DarajaInitiationClaimResult;
+  try {
+    claim = await deps.claimInitiation({
+      bearerJwt: bearer,
+      parentUserId,
+      targetPlanId,
+      idempotencyKey,
+      msisdn,
+    });
+  } catch (err) {
+    if (err instanceof WebhookSettlementError) {
+      return jsonAck(err.statusCode, { error: err.publicMessage });
+    }
+    return jsonAck(422, { error: "Unable to initiate pending checkout" });
+  }
+
+  if (claim.kind === "existing") {
+    const existing = claim.record;
+    if (existing.initiationState === "queued" && existing.checkoutRequestId) {
+      return jsonAck(200, {
+        ok: true,
+        idempotent: true,
+        transaction_id: existing.transactionId,
+        reference: existing.reference,
+        checkout_request_id: existing.checkoutRequestId,
+        merchant_request_id: existing.merchantRequestId,
+        status: existing.status,
+        initiation_state: "queued",
+      });
+    }
+    return jsonAck(409, {
+      error: "Checkout already in progress or ambiguous; reconcile before retrying",
+      transaction_id: existing.transactionId,
+      initiation_state: existing.initiationState ?? "unknown",
+    });
+  }
+
+  if (claim.kind === "conflict") {
+    return jsonAck(409, {
+      error: "Another checkout initiation is already active for this subscription",
+      transaction_id: claim.transactionId,
+      initiation_state: claim.initiationState,
+    });
+  }
+
+  const pending = claim.record;
+  if (pending.currency !== "KES") {
+    return jsonAck(422, { error: "Daraja STK Push supports KES plans only" });
+  }
+
+  let wholeKes: number;
+  try {
+    wholeKes = toDarajaWholeKesAmount(pending.amountMinor);
+  } catch (err) {
+    return jsonAck(
+      err instanceof WebhookSettlementError ? err.statusCode : 422,
+      { error: err instanceof WebhookSettlementError ? err.publicMessage : "Invalid amount" },
+    );
+  }
+
+  let stk: DarajaStkInitiateResult;
+  try {
+    stk = await deps.sendStkPush({
+      amountWholeKes: wholeKes,
+      msisdn,
+      accountReference: pending.reference,
+    });
+  } catch (err) {
+    const isTimeout =
+      err instanceof WebhookSettlementError &&
+      (err.category === "daraja_stk_timeout_ambiguous" || err.category === "daraja_oauth_timeout");
+    try {
+      await deps.recordInitiationResult({
+        parentUserId,
+        transactionId: pending.transactionId,
+        initiationState: isTimeout ? "ambiguous_timeout" : "rejected",
+      });
+    } catch {
+      // Best-effort state transition; transaction remains in 'sending' (blocks duplicate STK)
+    }
+    if (err instanceof WebhookSettlementError) {
+      return jsonAck(err.statusCode, { error: err.publicMessage });
+    }
+    return jsonAck(502, { error: "Payment initiation failed" });
+  }
+
+  try {
+    await deps.recordInitiationResult({
+      parentUserId,
+      transactionId: pending.transactionId,
+      initiationState: "queued",
+      checkoutRequestId: stk.checkoutRequestId,
+      merchantRequestId: stk.merchantRequestId,
+      providerMeta: {
+        daraja_response_code: stk.responseCode,
+        daraja_queued_at: new Date().toISOString(),
+      },
+    });
+    return jsonAck(200, {
+      ok: true,
+      idempotent: false,
+      transaction_id: pending.transactionId,
+      reference: pending.reference,
+      checkout_request_id: stk.checkoutRequestId,
+      merchant_request_id: stk.merchantRequestId,
+      status: "pending",
+      initiation_state: "queued",
+    });
+  } catch {
+    try {
+      await deps.recordInitiationResult({
+        parentUserId,
+        transactionId: pending.transactionId,
+        initiationState: "reconciliation_required",
+      });
+    } catch {
+      // Transaction stays in 'sending' and blocks duplicate STK Pushes
+    }
+    return jsonAck(503, {
+      error: "Payment initiated with provider; reconciliation required",
+      transaction_id: pending.transactionId,
+      initiation_state: "reconciliation_required",
+    });
   }
 }
