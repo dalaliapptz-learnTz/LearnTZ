@@ -62,3 +62,9 @@ verify_jwt = false
 # learner session-token authorization to get_learner_lesson_media_signed_path.
 [functions.issue-learner-lesson-media-url]
 verify_jwt = false
+
+# External Safaricom Daraja STK Push callbacks carry no Supabase Auth JWT;
+# daraja-stk-notice enforces a constant-time DARAJA_CALLBACK_TOKEN check and
+# mandatory server-to-server stkpushquery confirmation before settlement.
+[functions.daraja-stk-notice]
+verify_jwt = false
