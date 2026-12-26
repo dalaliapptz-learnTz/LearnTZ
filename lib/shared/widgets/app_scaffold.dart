@@ -228,19 +228,21 @@ class AppScaffold extends ConsumerWidget {
     return PopScope(
       canPop: canPopShell,
       child: Scaffold(
-        appBar: AppBar(
-          leading: canPopShell ? const AppBackButton() : null,
-          // The public landing (WelcomeScreen) renders its own
-          // WelcomeHeader, which owns the `nav-<route>` key namespace and
-          // the visible header row. Suppress the shell title/actions there
-          // so the two headers don't duplicate keys/targets; other shell
-          // routes keep the full AppBar chrome.
-          title: location == AppRoutes.welcome
-              ? const SizedBox.shrink()
-              : const _BrandMark(),
-          actions: location == AppRoutes.welcome
-              ? const []
-              : [
+        appBar: (location == AppRoutes.welcome && !canPopShell)
+            ? null
+            : AppBar(
+                leading: canPopShell ? const AppBackButton() : null,
+                // The public landing (WelcomeScreen) renders its own
+                // WelcomeHeader, which owns the `nav-<route>` key namespace and
+                // the visible header row. Suppress the shell title/actions there
+                // so the two headers don't duplicate keys/targets; other shell
+                // routes keep the full AppBar chrome.
+                title: location == AppRoutes.welcome
+                    ? const SizedBox.shrink()
+                    : const _BrandMark(),
+                actions: location == AppRoutes.welcome
+                    ? const []
+                    : [
                   if (isWide)
                     for (final (index, destination) in topDestinations.indexed)
                       TextButton(
