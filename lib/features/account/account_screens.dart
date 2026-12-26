@@ -13,6 +13,7 @@ import '../../core/geography/models/geography_selection.dart';
 import '../../core/geography/providers/geography_providers.dart';
 import '../../core/geography/widgets/geography_selector.dart';
 import '../../core/storage/profile_picture_avatar.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../core/storage/profile_picture_providers.dart';
 import '../../core/storage/profile_picture_service.dart';
 import '../../core/routing/app_router.dart';
@@ -441,11 +442,7 @@ class AccountScreen extends ConsumerWidget {
         children: [
           Container(
             height: 4,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF0F4C81), Color(0xFF15803D)],
-              ),
-            ),
+            color: LearnTzColors.primary,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -606,7 +603,7 @@ class AccountScreen extends ConsumerWidget {
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureSaveFailed(error.toString()))),
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureSaveFailed(formatUserFriendlyError(error)))),
         );
       }
     }
@@ -1186,13 +1183,9 @@ class _EmptyLearnersSnapshotCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEFF6FF), Color(0xFFF0FDF4)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: LearnTzColors.primary50,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
+        border: Border.all(color: LearnTzColors.primary200),
       ),
       child: Column(
         children: [

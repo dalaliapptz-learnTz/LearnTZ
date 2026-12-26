@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 import '../lesson_authoring_models.dart';
@@ -929,7 +930,7 @@ class _LessonMediaLibraryPickerDialogState
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = formatUserFriendlyError(e);
           _isUploading = false;
         });
       }
@@ -1108,7 +1109,7 @@ class _LessonMediaLibraryPickerDialogState
               )
             : assetsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Error loading media: $e')),
+                error: (e, _) => Center(child: Text(formatUserFriendlyError(e))),
                 data: (assets) {
                   if (assets.isEmpty) {
                     return const Center(

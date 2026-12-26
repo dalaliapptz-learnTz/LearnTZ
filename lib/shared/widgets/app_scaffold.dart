@@ -69,9 +69,14 @@ class AppScaffold extends ConsumerWidget {
         location.startsWith('${AppRoutes.teacher}/');
     final isTeacher = ref.watch(isProvisionedTeacherProvider) == true;
     final showTeacherNav = isTeacherRoute && isTeacher;
+    final isParentShellRoute =
+        location == AppRoutes.parentDashboard ||
+        location.startsWith('/parent/');
     final communityRoute = isLearner
         ? AppRoutes.communityFeed
-        : (isTeacher ? AppRoutes.teacherSocial : AppRoutes.parentSocial);
+        : (isTeacher && !isParentShellRoute
+            ? AppRoutes.teacherSocial
+            : AppRoutes.parentSocial);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = LearnTzBreakpoints.isCompact(context);
     // Teacher workspace on wide: Home / My Lessons / Profile, no Community.

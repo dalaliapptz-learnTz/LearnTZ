@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../models/learner_access_models.dart';
 import '../providers/learner_auth_providers.dart';
 import '../../../core/routing/app_navigator.dart';
@@ -71,7 +72,7 @@ class _ChildDeviceManagementScreenState
         setState(() => _isGenerating = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error generating code: $e'),
+            content: Text(formatUserFriendlyError(e)),
             backgroundColor: LearnTzColors.error,
           ),
         );
@@ -123,7 +124,7 @@ class _ChildDeviceManagementScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text(formatUserFriendlyError(e)),
             backgroundColor: LearnTzColors.error,
           ),
         );
@@ -215,7 +216,7 @@ class _ChildDeviceManagementScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text(formatUserFriendlyError(e)),
             backgroundColor: LearnTzColors.error,
           ),
         );
@@ -250,7 +251,7 @@ class _ChildDeviceManagementScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text(formatUserFriendlyError(e)),
             backgroundColor: LearnTzColors.error,
           ),
         );
@@ -281,7 +282,7 @@ class _ChildDeviceManagementScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Error loading device management: $err'),
+              Text(formatUserFriendlyError(err), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => ref.refresh(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import '../learners/learner_providers.dart';
@@ -226,7 +227,28 @@ class _ResourceLibraryScreenState extends ConsumerState<ResourceLibraryScreen> {
                 error: (e, _) => Center(
                   child: Padding(
                     padding: const EdgeInsets.all(40),
-                    child: Text('${l10n.requestFailed}: $e'),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatUserFriendlyError(e),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => ref.invalidate(
+                            learningResourcesProvider((
+                              countryCode: countryCode,
+                              curriculumId: curriculumId,
+                              subjectId: null,
+                              resourceType: _selectedResourceType,
+                            )),
+                          ),
+                          icon: const Icon(Icons.refresh, size: 16),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 data: (allResources) {

@@ -232,7 +232,7 @@ class _ContentMediaLibraryScreenState
               ),
               error: (err, _) => Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Failed to load media assets: $err'),
+                child: Text(formatUserFriendlyError(err)),
               ),
             ),
           ],

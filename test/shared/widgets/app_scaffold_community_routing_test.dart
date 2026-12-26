@@ -302,4 +302,24 @@ void main() {
       expect(navBar.indicatorColor, isNull);
     },
   );
+
+  testWidgets(
+    'dual-role teacher inside Parent Dashboard shell keeps Community routed to parentSocial',
+    (tester) async {
+      final router = await _pumpShell(
+        tester,
+        initialLocation: AppRoutes.parentDashboard,
+        size: const Size(390, 844),
+        signedIn: true,
+        isTeacher: true,
+        learnerIdentity: null,
+      );
+
+      final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(navBar.destinations.length, 5);
+      await tester.tap(find.text('Community'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.parentSocial);
+    },
+  );
 }

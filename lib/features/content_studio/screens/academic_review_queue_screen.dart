@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../lesson_authoring_models.dart';
 import '../review_queue_models.dart';
 import '../review_queue_providers.dart';
@@ -113,7 +114,7 @@ class _AcademicReviewQueueScreenState
       if (!mounted) return;
       setState(() {
         _claimingLessonId = null;
-        _feedbackBanner = e.toString().replaceFirst('Exception: ', '');
+        _feedbackBanner = formatUserFriendlyError(e);
         _feedbackIsError = true;
       });
     }
@@ -1349,7 +1350,7 @@ class _AcademicReviewQueueScreenState
           Text(
             isDenied
                 ? 'This workspace is restricted to authorized Academic Reviewers and Curriculum Administrators.'
-                : error.toString(),
+                : formatUserFriendlyError(error),
             style: LearnTzTypography.bodyRegular.copyWith(
               color: LearnTzColors.textSecondary,
             ),

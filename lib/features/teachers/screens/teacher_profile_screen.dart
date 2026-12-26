@@ -8,6 +8,7 @@ import '../../../core/geography/models/geography_selection.dart';
 import '../../../core/geography/providers/geography_providers.dart';
 import '../../../core/geography/widgets/geography_selector.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/storage/profile_picture_avatar.dart';
 import '../../../core/storage/profile_picture_providers.dart';
@@ -89,7 +90,7 @@ class _TeacherProfileScreenState extends ConsumerState<TeacherProfileScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(AppLocalizations.of(context)!.profilePictureSaveFailed(error.toString())),
+          content: Text(AppLocalizations.of(context)!.profilePictureSaveFailed(formatUserFriendlyError(error))),
         ));
       }
     }

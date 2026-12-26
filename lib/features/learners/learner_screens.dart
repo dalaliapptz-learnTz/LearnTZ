@@ -8,6 +8,7 @@ import '../../core/geography/models/geography_selection.dart';
 import '../../core/geography/providers/geography_providers.dart';
 import '../../core/geography/widgets/geography_selector.dart';
 import '../../core/routing/app_router.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
@@ -370,13 +371,12 @@ class _LearnerFormState extends ConsumerState<_LearnerForm> {
                           Navigator.of(dialogContext).pop(school);
                         }
                       } catch (e) {
-                        setDialogState(() {
-                          isSubmitting = false;
-                          dialogError = e.toString().replaceAll(
-                            'Exception: ',
-                            '',
-                          );
-                        });
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            isSubmitting = false;
+                            dialogError = formatUserFriendlyError(e);
+                          });
+                        }
                       }
                     },
               child: isSubmitting

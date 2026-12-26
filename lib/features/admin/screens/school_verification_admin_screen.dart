@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../social/social_providers.dart';
 import '../../social/social_repository.dart';
 
@@ -297,26 +298,35 @@ class _SchoolVerificationAdminScreenState
                         .map(
                           (document) => TextButton.icon(
                             onPressed: () async {
-                              final url = await _repository
-                                  .createSchoolEvidenceSignedUrl(
-                                    document['storage_path'].toString(),
-                                  );
-                              if (!context.mounted) return;
-                              if (document['storage_path']
-                                  .toString()
-                                  .toLowerCase()
-                                  .endsWith('.pdf')) {
-                                await launchUrl(Uri.parse(url));
-                                return;
-                              }
-                              await showDialog<void>(
-                                context: context,
-                                builder: (_) => Dialog(
-                                  child: InteractiveViewer(
-                                    child: Image.network(url),
+                              try {
+                                final url = await _repository
+                                    .createSchoolEvidenceSignedUrl(
+                                      document['storage_path'].toString(),
+                                    );
+                                if (!context.mounted) return;
+                                if (document['storage_path']
+                                    .toString()
+                                    .toLowerCase()
+                                    .endsWith('.pdf')) {
+                                  await launchUrl(Uri.parse(url));
+                                  return;
+                                }
+                                await showDialog<void>(
+                                  context: context,
+                                  builder: (_) => Dialog(
+                                    child: InteractiveViewer(
+                                      child: Image.network(url),
+                                    ),
                                   ),
-                                ),
-                              );
+                                );
+                              } catch (e) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(formatUserFriendlyError(e)),
+                                  ),
+                                );
+                              }
                             },
                             icon: const Icon(Icons.visibility_outlined),
                             label: Text(
@@ -403,7 +413,26 @@ class _SchoolVerificationAdminScreenState
         return const Center(child: CircularProgressIndicator());
       }
       if (snapshot.hasError) {
-        return Center(child: Text('${snapshot.error}'));
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formatUserFriendlyError(snapshot.error!),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _refreshAll,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        );
       }
       final data = snapshot.data ?? const {};
       final metrics = [
@@ -530,6 +559,28 @@ class _SchoolVerificationAdminScreenState
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatUserFriendlyError(snapshot.error!),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _refreshAll,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
             }
             final rows = snapshot.data ?? const [];
             if (rows.isEmpty) {
@@ -715,6 +766,28 @@ class _SchoolVerificationAdminScreenState
       if (snapshot.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
       }
+      if (snapshot.hasError) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formatUserFriendlyError(snapshot.error!),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _refreshAll,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       final rows = snapshot.data ?? const [];
       if (rows.isEmpty) {
         return const Center(child: Text('No reported school pages or posts.'));
@@ -743,12 +816,21 @@ class _SchoolVerificationAdminScreenState
                           label: 'Moderation reason (min 5 chars)',
                         );
                         if (reason == null) return;
-                        await _repository.moderateSchoolPagePostAdmin(
-                          postId: report['target_id'].toString(),
-                          status: 'hidden',
-                          reason: reason,
-                        );
-                        _refreshAll();
+                        try {
+                          await _repository.moderateSchoolPagePostAdmin(
+                            postId: report['target_id'].toString(),
+                            status: 'hidden',
+                            reason: reason,
+                          );
+                          _refreshAll();
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(formatUserFriendlyError(e)),
+                            ),
+                          );
+                        }
                       },
                       child: const Text('Hide Post'),
                     )
@@ -769,6 +851,28 @@ class _SchoolVerificationAdminScreenState
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formatUserFriendlyError(snapshot.error!),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _refreshAll,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        );
       }
       final logs = snapshot.data ?? const [];
       if (logs.isEmpty) {

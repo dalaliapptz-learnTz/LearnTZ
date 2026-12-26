@@ -16,6 +16,7 @@ import '../../../core/storage/profile_picture_avatar.dart';
 import '../../../core/storage/profile_picture_providers.dart';
 import '../../../core/storage/profile_picture_service.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../social/social_models.dart';
 import '../../social/social_providers.dart';
@@ -347,7 +348,7 @@ class _TeacherCommunityFeedScreenState
             children: [
               const Icon(Icons.error_outline, size: 48, color: Colors.red),
               const SizedBox(height: 12),
-              Text('Error loading posts: $err'),
+              Text(formatUserFriendlyError(err), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: () =>
@@ -401,7 +402,7 @@ class _TeacherCommunityFeedScreenState
                   } catch (e) {
                     if (mounted) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text('Could not refresh feed: $e')),
+                        SnackBar(content: Text(formatUserFriendlyError(e))),
                       );
                     }
                   }
@@ -925,7 +926,7 @@ class _TeacherPostCard extends ConsumerWidget {
                 if (context.mounted) {
                   ScaffoldMessenger.of(
                     context,
-                  ).showSnackBar(SnackBar(content: Text('Share error: $e')));
+                  ).showSnackBar(SnackBar(content: Text(formatUserFriendlyError(e))));
                 }
               }
             },
@@ -961,7 +962,7 @@ class _TeacherPostCard extends ConsumerWidget {
                 if (context.mounted) {
                   ScaffoldMessenger.of(
                     context,
-                  ).showSnackBar(SnackBar(content: Text('Save error: $e')));
+                  ).showSnackBar(SnackBar(content: Text(formatUserFriendlyError(e))));
                 }
               }
             },
@@ -1119,7 +1120,7 @@ class _TeacherPostCard extends ConsumerWidget {
                       e,
                       authorName: post.authorDisplayName,
                     )
-                  : 'Action failed: $e',
+                  : formatUserFriendlyError(e),
             ),
           ),
         );
@@ -1459,13 +1460,17 @@ class _CreateTeacherPostSheetState
   }
 
   String _errorMessage(Object e) {
-    if (e is PostgrestException) return e.message;
+    if (e is PostgrestException) {
+      return e.message.contains('SQLSTATE') || e.message.contains('relation "')
+          ? formatUserFriendlyError(e)
+          : e.message;
+    }
     if (e is FunctionException) return _functionExceptionMessage(e);
     if (e is StorageException) return e.message;
     if (e is AuthException) return e.message;
     if (e is StateError) return e.message;
     if (e is FormatException) return e.message;
-    return e.toString();
+    return formatUserFriendlyError(e);
   }
 
   String _functionExceptionMessage(FunctionException e) {
@@ -1474,18 +1479,20 @@ class _CreateTeacherPostSheetState
       for (final key in const ['error', 'message', 'detail', 'code']) {
         final value = details[key];
         if (value is String && value.trim().isNotEmpty) {
-          return value.trim();
+          final text = value.trim();
+          return text.contains('SQLSTATE') || text.contains('relation "')
+              ? formatUserFriendlyError(text)
+              : text;
         }
       }
     }
     if (details is String && details.trim().isNotEmpty) {
-      return details.trim();
+      final text = details.trim();
+      return text.contains('SQLSTATE') || text.contains('relation "')
+          ? formatUserFriendlyError(text)
+          : text;
     }
-    final message = e.toString().trim();
-    if (message.isNotEmpty && !message.startsWith('Closure:')) {
-      return message;
-    }
-    return 'Unexpected error';
+    return formatUserFriendlyError(e);
   }
 
   String _friendlyMediaError(String reason) {
@@ -1649,7 +1656,7 @@ class _CreateTeacherPostSheetState
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Post failed: $e')));
+        ).showSnackBar(SnackBar(content: Text(formatUserFriendlyError(e))));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -1879,7 +1886,7 @@ class _TeacherSavedPostsSheet extends ConsumerWidget {
             children: [
               const Icon(Icons.error_outline, size: 48, color: Colors.red),
               const SizedBox(height: 12),
-              Text('Error loading saved posts: $err'),
+              Text(formatUserFriendlyError(err), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: () => ref.invalidate(teacherSavedPostsProvider),
@@ -2030,7 +2037,7 @@ class _EditTeacherSocialProfileSheetState
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Save failed: $e')));
+        ).showSnackBar(SnackBar(content: Text(formatUserFriendlyError(e))));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -2400,7 +2407,7 @@ class _TeacherLessonPickerField extends ConsumerWidget {
       error: (err, _) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
-          'Could not load shareable lessons: $err',
+          formatUserFriendlyError(err),
           style: TextStyle(color: Colors.red.shade700, fontSize: 13),
         ),
       ),

@@ -1,12 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:learntz/app.dart';
 import 'package:learntz/core/routing/app_router.dart';
 import 'package:learntz/core/state/app_providers.dart';
 import 'package:learntz/features/learners/models/learner_access_models.dart';
 import 'package:learntz/features/learners/providers/learner_auth_providers.dart';
+import 'package:learntz/features/social/social_providers.dart';
+import 'package:learntz/features/social/social_repository.dart';
 import 'package:learntz/features/teachers/teacher_models.dart';
 import 'package:learntz/features/teachers/teacher_providers.dart';
 
@@ -177,4 +180,151 @@ void main() {
       expect(AppRoutes.account == AppRoutes.teacher, isFalse);
     },
   );
+
+  testWidgets(
+    'teacher and school applicants reach their onboarding routes while parents stay blocked',
+    (tester) async {
+      Future<String> resolveRoute({
+        required String? accountRole,
+        required String targetPath,
+        TeacherProfile? profile,
+      }) async {
+        final fakeClient = _FakeSupabaseClient(accountRole: accountRole);
+        final container = ProviderContainer(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(fakeClient),
+            socialRepositoryProvider.overrideWithValue(_FakeSocialRepository()),
+            activeLearnerSessionProvider.overrideWith(_NoSessionNotifier.new),
+            myTeacherProfileProvider.overrideWith((ref) async => profile),
+            myTeacherAccessApplicationProvider.overrideWith((ref) async => null),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container.read(myTeacherProfileProvider.future);
+        await container.read(myTeacherAccessApplicationProvider.future);
+        await _pumpRouter(tester, container);
+
+        container.read(appRouterProvider).go(targetPath);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        return container
+            .read(appRouterProvider)
+            .routeInformationProvider
+            .value
+            .uri
+            .path;
+      }
+
+      // Parent account remains blocked from both teacher and school application routes.
+      expect(
+        await resolveRoute(
+          accountRole: 'parent',
+          targetPath: AppRoutes.becomeTeacher,
+        ),
+        AppRoutes.account,
+      );
+      expect(
+        await resolveRoute(
+          accountRole: 'parent',
+          targetPath: AppRoutes.schoolApplicationForm,
+        ),
+        AppRoutes.account,
+      );
+
+      // Authenticated teacher applicant reaches becomeTeacher, stays blocked from schoolApplicationForm & /teacher.
+      expect(
+        await resolveRoute(
+          accountRole: 'teacher',
+          targetPath: AppRoutes.becomeTeacher,
+        ),
+        AppRoutes.becomeTeacher,
+      );
+      expect(
+        await resolveRoute(
+          accountRole: 'teacher',
+          targetPath: AppRoutes.schoolApplicationForm,
+        ),
+        AppRoutes.account,
+      );
+      expect(
+        await resolveRoute(
+          accountRole: 'teacher',
+          targetPath: AppRoutes.teacher,
+        ),
+        AppRoutes.account,
+      );
+
+      // Authenticated school applicant reaches schoolApplicationForm, stays blocked from becomeTeacher & /teacher.
+      expect(
+        await resolveRoute(
+          accountRole: 'school',
+          targetPath: AppRoutes.schoolApplicationForm,
+        ),
+        AppRoutes.schoolApplicationForm,
+      );
+      expect(
+        await resolveRoute(
+          accountRole: 'school',
+          targetPath: AppRoutes.becomeTeacher,
+        ),
+        AppRoutes.account,
+      );
+
+      // Provisioned teacher reaches all.
+      expect(
+        await resolveRoute(
+          accountRole: 'teacher',
+          targetPath: AppRoutes.teacher,
+          profile: _teacherProfile,
+        ),
+        AppRoutes.teacher,
+      );
+    },
+  );
+}
+
+class _FakeSupabaseClient extends Fake implements SupabaseClient {
+  _FakeSupabaseClient({required String? accountRole})
+      : _auth = _FakeGoTrueClient(accountRole: accountRole);
+
+  final _FakeGoTrueClient _auth;
+
+  @override
+  GoTrueClient get auth => _auth;
+}
+
+class _FakeGoTrueClient extends Fake implements GoTrueClient {
+  _FakeGoTrueClient({required String? accountRole})
+      : _session = Session(
+          accessToken: 'test-token',
+          tokenType: 'bearer',
+          user: User(
+            id: 'user-1',
+            appMetadata: const {},
+            userMetadata: accountRole == null
+                ? const {}
+                : {'account_role': accountRole},
+            aud: 'authenticated',
+            createdAt: '2026-01-01T00:00:00Z',
+          ),
+        );
+
+  final Session _session;
+
+  @override
+  Session? get currentSession => _session;
+
+  @override
+  User? get currentUser => _session.user;
+
+  @override
+  Stream<AuthState> get onAuthStateChange => const Stream<AuthState>.empty();
+}
+
+class _FakeSocialRepository extends SocialRepository {
+  _FakeSocialRepository() : super.uninitialized();
+
+  @override
+  Future<List<Map<String, dynamic>>> getSchoolOwnershipOptions() async =>
+      const [];
 }

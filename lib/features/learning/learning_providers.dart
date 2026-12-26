@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/state/app_providers.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../learners/providers/learner_auth_providers.dart';
 import '../learners/learner_providers.dart';
 import 'learning_models.dart';
@@ -317,7 +318,10 @@ class OfflineSyncNotifier extends Notifier<OfflineSyncState> {
     } catch (error) {
       _restoreError = error;
       state = state.copyWith(
-        lastSyncError: 'Could not load offline progress: $error',
+        lastSyncError: formatUserFriendlyError(
+          error,
+          fallback: 'Could not load offline progress.',
+        ),
       );
     }
   }
@@ -381,7 +385,10 @@ class OfflineSyncNotifier extends Notifier<OfflineSyncState> {
       );
       return result;
     } catch (error) {
-      state = state.copyWith(isSyncing: false, lastSyncError: error.toString());
+      state = state.copyWith(
+        isSyncing: false,
+        lastSyncError: formatUserFriendlyError(error),
+      );
       return null;
     }
   }

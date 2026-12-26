@@ -189,22 +189,31 @@ class TeacherHomeScreen extends ConsumerWidget {
               if (showProfilePrompt && dashboard?.needsAttention != true) ...[
                 const SizedBox(height: LearnTzSpacing.md),
                 AppCard(
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(Icons.edit_note_outlined),
-                      const SizedBox(width: LearnTzSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          l10n.teacherHomeProfilePendingBody,
-                          style: LearnTzTypography.bodyRegular.copyWith(
-                            color: LearnTzColors.textSecondary,
+                      Row(
+                        children: [
+                          const Icon(Icons.edit_note_outlined),
+                          const SizedBox(width: LearnTzSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              l10n.teacherHomeProfilePendingBody,
+                              style: LearnTzTypography.bodyRegular.copyWith(
+                                color: LearnTzColors.textSecondary,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                      TextButton(
-                        onPressed: () =>
-                            context.push(AppRoutes.teacherOnboarding),
-                        child: Text(l10n.teacherStartOnboardingAction),
+                      const SizedBox(height: LearnTzSpacing.xs),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () =>
+                              context.push(AppRoutes.teacherOnboarding),
+                          child: Text(l10n.teacherStartOnboardingAction),
+                        ),
                       ),
                     ],
                   ),

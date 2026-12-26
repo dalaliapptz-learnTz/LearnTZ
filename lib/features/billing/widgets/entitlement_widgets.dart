@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../billing_models.dart';
 import '../billing_providers.dart';
@@ -217,7 +218,7 @@ class _UpgradeBottomSheetState extends ConsumerState<_UpgradeBottomSheet> {
       if (mounted) setState(() => _result = result);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().replaceAll('Exception: ', ''));
+        setState(() => _error = formatUserFriendlyError(e));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

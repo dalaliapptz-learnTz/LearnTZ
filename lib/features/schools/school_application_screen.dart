@@ -674,6 +674,15 @@ class _SchoolApplicationFormScreenState
   }) => FutureBuilder<List<Map<String, dynamic>>>(
     future: options,
     builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'Could not load $label options.',
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        );
+      }
       if (!snapshot.hasData) {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),

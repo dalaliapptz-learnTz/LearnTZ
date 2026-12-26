@@ -257,7 +257,7 @@ class _SchoolPublicPageScreenState
     final repo = ref.read(socialRepositoryProvider);
     _page = repo.getSchoolPagePublicProfile(widget.schoolPageId);
     _posts = repo.getSchoolPagePosts(widget.schoolPageId);
-    _media = repo.getSchoolPageMedia(widget.schoolPageId).catchError((_) => <Map<String, dynamic>>[]);
+    _media = repo.getSchoolPageMedia(widget.schoolPageId);
   }
 
   @override
@@ -538,6 +538,24 @@ class _SchoolPublicPageScreenState
                               child: CircularProgressIndicator(),
                             );
                           }
+                          if (postSnap.hasError) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(formatUserFriendlyError(postSnap.error!)),
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  onPressed: () => setState(() {
+                                    _posts = ref
+                                        .read(socialRepositoryProvider)
+                                        .getSchoolPagePosts(widget.schoolPageId);
+                                  }),
+                                  icon: const Icon(Icons.refresh, size: 16),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            );
+                          }
                           final posts = postSnap.data ?? const [];
                           if (posts.isEmpty) {
                             return const Text('No school posts yet.');
@@ -600,6 +618,31 @@ class _SchoolPublicPageScreenState
                       FutureBuilder<List<Map<String, dynamic>>>(
                         future: _media,
                         builder: (context, mediaSnap) {
+                          if (mediaSnap.connectionState !=
+                              ConnectionState.done) {
+                            return const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: CircularProgressIndicator(),
+                            );
+                          }
+                          if (mediaSnap.hasError) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(formatUserFriendlyError(mediaSnap.error!)),
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  onPressed: () => setState(() {
+                                    _media = ref
+                                        .read(socialRepositoryProvider)
+                                        .getSchoolPageMedia(widget.schoolPageId);
+                                  }),
+                                  icon: const Icon(Icons.refresh, size: 16),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            );
+                          }
                           final items = mediaSnap.data ?? const [];
                           if (items.isEmpty) {
                             return const Text('No public media uploaded yet.');

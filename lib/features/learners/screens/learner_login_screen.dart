@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../providers/learner_auth_providers.dart';
 
 class LearnerLoginScreen extends ConsumerStatefulWidget {
@@ -83,7 +84,7 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = formatUserFriendlyError(e);
           _isSubmitting = false;
         });
       }
@@ -123,7 +124,7 @@ class _LearnerLoginScreenState extends ConsumerState<LearnerLoginScreen>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _linkErrorMessage = e.toString().replaceAll('Exception: ', '');
+          _linkErrorMessage = formatUserFriendlyError(e);
           _isLinking = false;
         });
       }

@@ -218,9 +218,24 @@ class ParentDashboardScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               overviewAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => AuthInlineMessage(
-                  message: l10n.requestFailed,
-                  isError: true,
+                error: (error, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AuthInlineMessage(
+                      message: l10n.requestFailed,
+                      isError: true,
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            ref.invalidate(parentDashboardOverviewProvider),
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Retry'),
+                      ),
+                    ),
+                  ],
                 ),
                 data: (learners) {
                   if (learners.isEmpty) {

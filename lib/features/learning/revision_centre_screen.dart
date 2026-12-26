@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
+import '../../core/utils/user_friendly_error.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_card.dart';
 import 'learning_models.dart';
@@ -99,7 +101,19 @@ class _RevisionOverviewHeader extends ConsumerWidget {
       error: (e, _) => AppCard(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('${l10n.requestFailed}: $e'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(formatUserFriendlyError(e), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ref.invalidate(learnerRevisionOverviewProvider(learnerId)),
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       ),
       data: (overview) {
@@ -165,36 +179,53 @@ class _RevisionOverviewHeader extends ConsumerWidget {
                 const SizedBox(height: 20),
                 const Divider(),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    _MetricPill(
-                      label: l10n.masteredTopicsCount,
-                      value: '${overview.masteredTopicsCount}',
-                      icon: Icons.check_circle_outline,
-                      color: Colors.green,
-                    ),
-                    const SizedBox(width: 12),
-                    _MetricPill(
-                      label: l10n.proficientTopicsCount,
-                      value: '${overview.proficientTopicsCount}',
-                      icon: Icons.trending_up_outlined,
-                      color: Colors.blue,
-                    ),
-                    const SizedBox(width: 12),
-                    _MetricPill(
-                      label: l10n.flashcardsAvailable,
-                      value: '${overview.flashcardDecksCount}',
-                      icon: Icons.style_outlined,
-                      color: Colors.purple,
-                    ),
-                    const SizedBox(width: 12),
-                    _MetricPill(
-                      label: l10n.resourcesAvailable,
-                      value: '${overview.learningResourcesCount}',
-                      icon: Icons.folder_open_outlined,
-                      color: Colors.teal,
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final pills = [
+                      _MetricPill(
+                        label: l10n.masteredTopicsCount,
+                        value: '${overview.masteredTopicsCount}',
+                        icon: Icons.check_circle_outline,
+                        color: LearnTzColors.success,
+                      ),
+                      _MetricPill(
+                        label: l10n.proficientTopicsCount,
+                        value: '${overview.proficientTopicsCount}',
+                        icon: Icons.trending_up_outlined,
+                        color: LearnTzColors.primary,
+                      ),
+                      _MetricPill(
+                        label: l10n.flashcardsAvailable,
+                        value: '${overview.flashcardDecksCount}',
+                        icon: Icons.style_outlined,
+                        color: LearnTzColors.info,
+                      ),
+                      _MetricPill(
+                        label: l10n.resourcesAvailable,
+                        value: '${overview.learningResourcesCount}',
+                        icon: Icons.folder_open_outlined,
+                        color: LearnTzColors.primary600,
+                      ),
+                    ];
+                    if (constraints.maxWidth >= 560) {
+                      return Row(
+                        children: [
+                          for (var i = 0; i < pills.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 12),
+                            Expanded(child: pills[i]),
+                          ],
+                        ],
+                      );
+                    }
+                    final itemWidth = (constraints.maxWidth - 12) / 2;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: pills
+                          .map((p) => SizedBox(width: itemWidth, child: p))
+                          .toList(),
+                    );
+                  },
                 ),
               ],
             ),
@@ -220,9 +251,8 @@ class _MetricPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(8),
@@ -254,7 +284,6 @@ class _MetricPill extends StatelessWidget {
               ),
             ),
           ],
-        ),
       ),
     );
   }
@@ -290,7 +319,20 @@ class _WeakTopicDrillsSectionState
       error: (e, _) => AppCard(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('${l10n.requestFailed}: $e'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(formatUserFriendlyError(e), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => ref.invalidate(
+                  learnerRevisionDrillCatalogProvider(widget.learnerId),
+                ),
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       ),
       data: (subjects) {
@@ -664,7 +706,28 @@ class _FlashcardDecksSection extends ConsumerWidget {
         const SizedBox(height: 12),
         decksAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Text('${l10n.requestFailed}: $e'),
+          error: (e, _) => AppCard(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(formatUserFriendlyError(e), textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => ref.invalidate(
+                      flashcardDecksProvider((
+                        learnerId: learnerId,
+                        subjectId: null,
+                      )),
+                    ),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
           data: (decks) {
             if (decks.isEmpty) {
               return AppCard(

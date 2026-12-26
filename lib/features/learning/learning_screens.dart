@@ -948,17 +948,13 @@ class _ContinueLearningHeroCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F4C81), Color(0xFF1D63A1)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: LearnTzColors.primary,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F4C81).withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: LearnTzColors.primary.withValues(alpha: 0.18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -1958,7 +1954,7 @@ class _LessonReaderScreenState extends ConsumerState<LessonReaderScreen> {
           }
         } catch (queueError) {
           if (mounted) {
-            setState(() => _statusMessage = queueError.toString());
+            setState(() => _statusMessage = formatUserFriendlyError(queueError));
           }
         }
       } else if (mounted) {

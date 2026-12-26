@@ -443,6 +443,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Strict asymmetric Parent identity separation:
       // Parent-only accounts cannot access Teacher conversion or School Page
       // creation/administration routes via normal navigation or deep links.
+      // Authenticated Teacher/School applicants may access their respective
+      // application routes without granting Teacher workspace privileges.
+      final accountRole =
+          client?.auth.currentSession?.user.userMetadata?['account_role']
+              ?.toString() ??
+          onboardingSession.accountRole;
+      final isTeacherApplicantAllowed =
+          path == AppRoutes.becomeTeacher && accountRole == 'teacher';
+      final isSchoolApplicantAllowed =
+          (path == AppRoutes.schoolApplicationForm ||
+              path == AppRoutes.schoolApplications) &&
+          accountRole == 'school';
       final isParentRestrictedRoute =
           path == AppRoutes.becomeTeacher ||
           path == AppRoutes.schoolPageCreate ||
@@ -450,7 +462,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path == AppRoutes.schoolApplicationForm ||
           (path.endsWith('/manage') &&
               path.startsWith('${AppRoutes.schoolPageDirectory}/'));
-      if (isSignedIn && isParentRestrictedRoute) {
+      if (isSignedIn &&
+          isParentRestrictedRoute &&
+          !isTeacherApplicantAllowed &&
+          !isSchoolApplicantAllowed) {
         final isTeacher = ref.read(isProvisionedTeacherProvider);
         if (isTeacher == false) {
           return AppRoutes.account;

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design_system/components/components.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/utils/user_friendly_error.dart';
 import 'teacher_economy_models.dart';
 import 'teacher_economy_providers.dart';
 
@@ -628,130 +629,232 @@ class _TeacherEconomyScreenState extends ConsumerState<TeacherEconomyScreen> {
     );
   }
 
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? LearnTzColors.error : LearnTzColors.primary,
+      ),
+    );
+  }
+
   Future<void> _generateReferralCode() async {
+    if (_isActionBusy) return;
     final repo = ref.read(teacherEconomyRepositoryProvider);
     if (repo == null) return;
     setState(() => _isActionBusy = true);
     try {
       await repo.getOrCreateReferralCode();
       ref.invalidate(teacherEconomyDashboardProvider);
+      _showSnack('Referral code is ready.');
+    } catch (e) {
+      _showSnack(formatUserFriendlyError(e), isError: true);
     } finally {
       if (mounted) setState(() => _isActionBusy = false);
     }
   }
 
   Future<void> _showWithdrawalDialog(TeacherEconomyDashboard d) async {
+    if (_isActionBusy) return;
     final amountController = TextEditingController();
     final destController = TextEditingController();
     String method = 'mobile_money';
+    String? validationError;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Request Withdrawal'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: amountController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: 'Amount (${d.currency} major units, e.g. 1500)',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Request Withdrawal'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: amountController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Amount (${d.currency} major units, e.g. 1500)',
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: method,
-              items: const [
-                DropdownMenuItem(value: 'mobile_money', child: Text('Mobile Money')),
-                DropdownMenuItem(value: 'bank_transfer', child: Text('Bank Transfer')),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: method,
+                items: const [
+                  DropdownMenuItem(
+                    value: 'mobile_money',
+                    child: Text('Mobile Money'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'bank_transfer',
+                    child: Text('Bank Transfer'),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v != null) method = v;
+                },
+                decoration: const InputDecoration(labelText: 'Payout Method'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: destController,
+                decoration: const InputDecoration(
+                  labelText: 'Phone / Bank Account',
+                ),
+              ),
+              if (validationError != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  validationError!,
+                  style: const TextStyle(
+                    color: LearnTzColors.error,
+                    fontSize: 12,
+                  ),
+                ),
               ],
-              onChanged: (v) {
-                if (v != null) method = v;
-              },
-              decoration: const InputDecoration(labelText: 'Payout Method'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: destController,
-              decoration: const InputDecoration(
-                labelText: 'Phone / Bank Account',
-              ),
+            ElevatedButton(
+              onPressed: () {
+                final major = int.tryParse(amountController.text.trim()) ?? 0;
+                final dest = destController.text.trim();
+                if (major <= 0) {
+                  setDialogState(
+                    () => validationError = 'Enter a valid amount greater than 0.',
+                  );
+                  return;
+                }
+                if (dest.length < 4) {
+                  setDialogState(
+                    () => validationError =
+                        'Enter a valid payout destination (at least 4 characters).',
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Submit'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Submit'),
-          ),
-        ],
       ),
     );
-    if (confirmed == true) {
+    if (confirmed == true && mounted && !_isActionBusy) {
       final major = int.tryParse(amountController.text.trim()) ?? 0;
-      if (major > 0 && destController.text.trim().length >= 4) {
-        final repo = ref.read(teacherEconomyRepositoryProvider);
-        await repo?.requestWithdrawal(
-          currency: d.currency,
-          amountMinor: major * 100,
-          payoutMethod: method,
-          payoutDestination: destController.text.trim(),
-        );
-        ref.invalidate(teacherEconomyDashboardProvider);
+      final dest = destController.text.trim();
+      final repo = ref.read(teacherEconomyRepositoryProvider);
+      if (repo != null && major > 0 && dest.length >= 4) {
+        setState(() => _isActionBusy = true);
+        try {
+          await repo.requestWithdrawal(
+            currency: d.currency,
+            amountMinor: major * 100,
+            payoutMethod: method,
+            payoutDestination: dest,
+          );
+          ref.invalidate(teacherEconomyDashboardProvider);
+          _showSnack('Withdrawal request submitted.');
+        } catch (e) {
+          _showSnack(formatUserFriendlyError(e), isError: true);
+        } finally {
+          if (mounted) setState(() => _isActionBusy = false);
+        }
       }
     }
-    amountController.dispose();
-    destController.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      amountController.dispose();
+      destController.dispose();
+    });
   }
 
   Future<void> _showPaySubscriptionDialog(TeacherEconomyDashboard d) async {
+    if (_isActionBusy) return;
     final parentController = TextEditingController();
     final planController = TextEditingController();
+    String? validationError;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Pay Learner Subscription from Wallet'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: parentController,
-              decoration: const InputDecoration(labelText: 'Parent User ID (UUID)'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Pay Learner Subscription from Wallet'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: parentController,
+                decoration: const InputDecoration(
+                  labelText: 'Parent User ID (UUID)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: planController,
+                decoration: const InputDecoration(labelText: 'Plan ID (UUID)'),
+              ),
+              if (validationError != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  validationError!,
+                  style: const TextStyle(
+                    color: LearnTzColors.error,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: planController,
-              decoration: const InputDecoration(labelText: 'Plan ID (UUID)'),
+            ElevatedButton(
+              onPressed: () {
+                if (parentController.text.trim().isEmpty ||
+                    planController.text.trim().isEmpty) {
+                  setDialogState(
+                    () => validationError =
+                        'Both Parent User ID and Plan ID are required.',
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Pay from Wallet'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Pay from Wallet'),
-          ),
-        ],
       ),
     );
-    if (confirmed == true &&
-        parentController.text.trim().isNotEmpty &&
-        planController.text.trim().isNotEmpty) {
+    if (confirmed == true && mounted && !_isActionBusy) {
+      final parentId = parentController.text.trim();
+      final planId = planController.text.trim();
       final repo = ref.read(teacherEconomyRepositoryProvider);
-      await repo?.payLearnerSubscriptionFromWallet(
-        parentUserId: parentController.text.trim(),
-        planId: planController.text.trim(),
-      );
-      ref.invalidate(teacherEconomyDashboardProvider);
+      if (repo != null && parentId.isNotEmpty && planId.isNotEmpty) {
+        setState(() => _isActionBusy = true);
+        try {
+          await repo.payLearnerSubscriptionFromWallet(
+            parentUserId: parentId,
+            planId: planId,
+          );
+          ref.invalidate(teacherEconomyDashboardProvider);
+          _showSnack('Learner subscription payment completed.');
+        } catch (e) {
+          _showSnack(formatUserFriendlyError(e), isError: true);
+        } finally {
+          if (mounted) setState(() => _isActionBusy = false);
+        }
+      }
     }
-    parentController.dispose();
-    planController.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      parentController.dispose();
+      planController.dispose();
+    });
   }
 }

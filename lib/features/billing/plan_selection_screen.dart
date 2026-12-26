@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
+import '../../core/utils/user_friendly_error.dart';
 import 'billing_models.dart';
 import 'billing_providers.dart';
 import 'entitlement_models.dart';
@@ -55,7 +56,10 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
       if (repo == null) {
         throw Exception('Authentication backend is not connected.');
       }
-      if (plan.planTier == PlanTier.free) {
+      if (current != null && plan.planTier.rank < current.planTier.rank) {
+      return;
+    }
+    if (plan.planTier == PlanTier.free) {
         // Free is provisioned server-side on account creation; just confirm.
         widget.onFreeSelected?.call();
         if (!mounted) return;
@@ -76,7 +80,7 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
       await ref.read(learnerEntitlementProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().replaceAll('Exception: ', ''));
+        setState(() => _error = formatUserFriendlyError(e));
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -211,6 +215,8 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
             : 'Family';
     final fg = highlight ? Colors.white : LearnTzColors.textPrimary;
     final sub = highlight ? Colors.white : LearnTzColors.textSecondary;
+    final isLowerTier =
+        current != null && plan.planTier.rank < current.planTier.rank;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
@@ -303,7 +309,7 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: _submitting || isCurrent
+                  onPressed: _submitting || isCurrent || isLowerTier
                       ? null
                       : () => _handleConfirm(plan, current),
                   style: FilledButton.styleFrom(
@@ -319,12 +325,15 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
                   child: Text(
                     isCurrent
                         ? 'Current plan'
-                        : tier == PlanTier.free
-                            ? 'Continue with Free'
-                            : current != null &&
-                                    plan.planTier.rank > current.planTier.rank
-                                ? 'Upgrade to $tierName'
-                                : 'Choose $tierName',
+                        : isLowerTier
+                            ? 'Included in current plan'
+                            : tier == PlanTier.free
+                                ? 'Continue with Free'
+                                : current != null &&
+                                        plan.planTier.rank >
+                                            current.planTier.rank
+                                    ? 'Upgrade to $tierName'
+                                    : 'Choose $tierName',
                   ),
                 ),
               ),

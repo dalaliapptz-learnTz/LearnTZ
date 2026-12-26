@@ -597,7 +597,9 @@ void main() {
       final social = _StubSocialRepository()
         ..feedError = StateError('network down');
       await _pump(tester, social);
-      expect(find.textContaining('Error loading posts'), findsOneWidget);
+      expect(find.text('network down'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.textContaining('Bad state:'), findsNothing);
       expect(
         find.text('Nothing is trending in the last 7 days yet.'),
         findsNothing,

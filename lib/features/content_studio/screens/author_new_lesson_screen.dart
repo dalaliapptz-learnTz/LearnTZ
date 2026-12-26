@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 import '../lesson_authoring_models.dart';
@@ -172,7 +173,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _contextError = e.toString();
+        _contextError = formatUserFriendlyError(e);
         _isLoadingContext = false;
       });
     }
@@ -360,7 +361,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _bannerMessage = 'Could not load lesson bundle: $e';
+        _bannerMessage = formatUserFriendlyError(e);
         _bannerIsError = true;
       });
     }
@@ -715,7 +716,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return false;
       setState(() {
-        _bannerMessage = 'Save failed: $e';
+        _bannerMessage = formatUserFriendlyError(e);
         _bannerIsError = true;
       });
       return false;
@@ -788,7 +789,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _bannerMessage = 'Workflow action failed: $e';
+        _bannerMessage = formatUserFriendlyError(e);
         _bannerIsError = true;
       });
     } finally {
@@ -934,8 +935,9 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
         // keep the teacher workspace fresh without a manual refresh.
         _invalidateTeacherWorkspace();
       } catch (e) {
+        if (!mounted) return;
         setState(() {
-          _bannerMessage = 'Failed to save assessment question: $e';
+          _bannerMessage = formatUserFriendlyError(e);
           _bannerIsError = true;
         });
       }
@@ -958,7 +960,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
       } catch (e) {
         if (mounted) {
           setState(() {
-            _bannerMessage = 'Failed to delete question: $e';
+            _bannerMessage = formatUserFriendlyError(e);
             _bannerIsError = true;
           });
         }
@@ -1585,7 +1587,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: curriculumId == null,
                       disabledReason: 'No active curriculum selected',
                       errorMessage: gradesAsync.hasError
-                          ? gradesAsync.error.toString()
+                          ? formatUserFriendlyError(gradesAsync.error!)
                           : null,
                       onRetry: curriculumId == null
                           ? null
@@ -1624,7 +1626,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: _selectedGradeId == null,
                       disabledReason: 'Select Grade / Class first',
                       errorMessage: subjectsAsync.hasError
-                          ? subjectsAsync.error.toString()
+                          ? formatUserFriendlyError(subjectsAsync.error!)
                           : null,
                       onRetry:
                           (curriculumId == null || _selectedGradeId == null)
@@ -1666,7 +1668,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: _selectedSubjectId == null,
                       disabledReason: 'Select Subject first',
                       errorMessage: mainCompsAsync.hasError
-                          ? mainCompsAsync.error.toString()
+                          ? formatUserFriendlyError(mainCompsAsync.error!)
                           : null,
                       onRetry: _selectedSubjectId == null
                           ? null
@@ -1707,7 +1709,7 @@ class _AuthorNewLessonScreenState extends ConsumerState<AuthorNewLessonScreen>
                       isDisabled: _selectedMainCompetenceId == null,
                       disabledReason: 'Select Main Competence first',
                       errorMessage: specCompsAsync.hasError
-                          ? specCompsAsync.error.toString()
+                          ? formatUserFriendlyError(specCompsAsync.error!)
                           : null,
                       onRetry: _selectedMainCompetenceId == null
                           ? null

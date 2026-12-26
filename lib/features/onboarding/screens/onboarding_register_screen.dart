@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../providers/onboarding_providers.dart';
 
 class OnboardingRegisterScreen extends ConsumerStatefulWidget {
@@ -176,10 +177,11 @@ class _OnboardingRegisterScreenState
         _errorMessage = e.message;
       });
     } catch (e) {
-      setState(() {
-        _errorMessage =
-            'Registration could not be completed: ${e.toString().replaceAll('Exception: ', '')}';
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = formatUserFriendlyError(e);
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {

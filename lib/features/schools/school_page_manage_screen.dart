@@ -151,7 +151,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = formatUserFriendlyError(e);
         _loading = false;
       });
     }
@@ -1049,7 +1049,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Reaction failed: $e')));
+      ).showSnackBar(SnackBar(content: Text(formatUserFriendlyError(e))));
     }
   }
 
@@ -1105,7 +1105,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Comment failed: $e')));
+      ).showSnackBar(SnackBar(content: Text(formatUserFriendlyError(e))));
     }
   }
 

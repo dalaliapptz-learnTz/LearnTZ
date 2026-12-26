@@ -395,5 +395,33 @@ void main() {
       expect(find.text('Size: Unknown'), findsOneWidget);
       expect(find.text('Size: 0.0 KB'), findsNothing);
     });
+
+    testWidgets(
+        'ContentMediaLibraryScreen formats provider errors without exposing raw exceptions',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            contentMediaAssetsProvider.overrideWith(
+              (ref) async => throw Exception(
+                'PostgrestException(message: permission denied for table content_media_assets, code: 42501)',
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            home: ContentMediaLibraryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('PostgrestException'), findsNothing);
+      expect(find.textContaining('42501'), findsNothing);
+      expect(find.textContaining('content_media_assets'), findsNothing);
+      expect(
+        find.text('You do not have permission to perform this action.'),
+        findsOneWidget,
+      );
+    });
   });
 }

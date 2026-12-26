@@ -61,7 +61,36 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     }
   }
 
+  Future<void> _confirmAndCancelSubscription(String subscriptionId) async {
+    if (_isSubmitting) return;
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.cancelSubscriptionAction),
+        content: const Text(
+          'Are you sure you want to cancel this subscription? '
+          'Active access will remain until the end of the current period.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep subscription'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm cancellation'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _cancelSubscription(subscriptionId);
+    }
+  }
+
   Future<void> _cancelSubscription(String subscriptionId) async {
+    if (_isSubmitting) return;
     setState(() {
       _isSubmitting = true;
       _statusMessage = null;
@@ -282,7 +311,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                                     OutlinedButton(
                                       onPressed: _isSubmitting
                                           ? null
-                                          : () => _cancelSubscription(sub.id),
+                                          : () => _confirmAndCancelSubscription(
+                                                sub.id,
+                                              ),
                                       child: Text(
                                         l10n.cancelSubscriptionAction,
                                       ),

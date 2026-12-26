@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../billing/entitlement_models.dart';
 import '../../billing/entitlement_providers.dart';
 import '../../billing/widgets/entitlement_widgets.dart';
@@ -168,9 +169,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(
-                        'Signed out on this device, but server session revocation failed: $error',
-                      ),
+                      content: Text(formatUserFriendlyError(error)),
                     ),
                   );
                 }
@@ -208,7 +207,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Error loading learner profile: $err'),
+              Text(formatUserFriendlyError(err), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => context.go(AppRoutes.learnerLogin),
@@ -351,23 +350,17 @@ class LearnerDashboardScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Vibrant Illustrated Welcome Banner
+                    // DS 3.0 Welcome Banner
                     Container(
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF0F4C81), Color(0xFF1D5F99)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                        color: LearnTzColors.primary,
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(
-                              0xFF0F4C81,
-                            ).withValues(alpha: 0.22),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
+                            color: LearnTzColors.primary.withValues(alpha: 0.18),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
                         ],
                       ),
@@ -646,6 +639,9 @@ class LearnerDashboardScreen extends ConsumerWidget {
                           ),
                         ];
 
+                        final textScale = MediaQuery.textScalerOf(context)
+                            .scale(1.0)
+                            .clamp(1.0, 1.5);
                         return GridView.builder(
                           itemCount: hubs.length,
                           shrinkWrap: true,
@@ -655,7 +651,8 @@ class LearnerDashboardScreen extends ConsumerWidget {
                                 crossAxisCount: cols,
                                 crossAxisSpacing: 12,
                                 mainAxisSpacing: 12,
-                                mainAxisExtent: isCompact ? 196 : 248,
+                                mainAxisExtent:
+                                    (isCompact ? 196.0 : 248.0) * textScale,
                               ),
                           itemBuilder: (_, index) => hubs[index],
                         );
@@ -732,11 +729,7 @@ class LearnerDashboardScreen extends ConsumerWidget {
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.white, tint],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
+            color: LearnTzColors.surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: border, width: 1.3),
             boxShadow: [

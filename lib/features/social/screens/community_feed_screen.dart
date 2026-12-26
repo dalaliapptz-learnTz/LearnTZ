@@ -12,6 +12,7 @@ import '../../../core/config/app_environment.dart';
 import '../../../core/design_system/components/app_avatar.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../../core/widgets/post_timestamp.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../learning/learning_models.dart';
@@ -201,7 +202,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                               color: Colors.red,
                             ),
                             const SizedBox(height: 12),
-                            Text('Error loading posts: $err'),
+                            Text(formatUserFriendlyError(err), textAlign: TextAlign.center),
                             const SizedBox(height: 12),
                             ElevatedButton(
                               onPressed: () => ref
@@ -263,7 +264,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Could not refresh feed: $e',
+                                          formatUserFriendlyError(e),
                                         ),
                                       ),
                                     );
@@ -891,7 +892,7 @@ class _PostCard extends ConsumerWidget {
                       } catch (e) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Save error: $e')),
+                            SnackBar(content: Text(formatUserFriendlyError(e))),
                           );
                         }
                       }
@@ -1466,13 +1467,17 @@ class _CreatePostSheetState extends ConsumerState<CreateSocialPostSheet> {
   }
 
   String _errorMessage(Object e) {
-    if (e is PostgrestException) return e.message;
+    if (e is PostgrestException) {
+      return e.message.contains('SQLSTATE') || e.message.contains('relation "')
+          ? formatUserFriendlyError(e)
+          : e.message;
+    }
     if (e is FunctionException) return _functionExceptionMessage(e);
     if (e is StorageException) return e.message;
     if (e is AuthException) return e.message;
     if (e is StateError) return e.message;
     if (e is FormatException) return e.message;
-    return e.toString();
+    return formatUserFriendlyError(e);
   }
 
   String _functionExceptionMessage(FunctionException e) {
@@ -1481,18 +1486,20 @@ class _CreatePostSheetState extends ConsumerState<CreateSocialPostSheet> {
       for (final key in const ['error', 'message', 'detail', 'code']) {
         final value = details[key];
         if (value is String && value.trim().isNotEmpty) {
-          return value.trim();
+          final text = value.trim();
+          return text.contains('SQLSTATE') || text.contains('relation "')
+              ? formatUserFriendlyError(text)
+              : text;
         }
       }
     }
     if (details is String && details.trim().isNotEmpty) {
-      return details.trim();
+      final text = details.trim();
+      return text.contains('SQLSTATE') || text.contains('relation "')
+          ? formatUserFriendlyError(text)
+          : text;
     }
-    final message = e.toString().trim();
-    if (message.isNotEmpty && !message.startsWith('Closure:')) {
-      return message;
-    }
-    return 'Unexpected error';
+    return formatUserFriendlyError(e);
   }
 
   String _friendlyMediaError(String reason) {
@@ -1677,7 +1684,7 @@ class _CreatePostSheetState extends ConsumerState<CreateSocialPostSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to share post: $e'),
+            content: Text(formatUserFriendlyError(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -2157,7 +2164,7 @@ class _LessonPickerField extends ConsumerWidget {
       error: (err, _) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
-          'Could not load your lessons: $err',
+          formatUserFriendlyError(err),
           style: TextStyle(color: Colors.red.shade700, fontSize: 13),
         ),
       ),

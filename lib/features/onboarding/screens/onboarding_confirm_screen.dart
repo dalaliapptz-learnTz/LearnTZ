@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../../billing/entitlement_models.dart';
 import '../../billing/entitlement_providers.dart';
 import '../../learners/learner_providers.dart';
@@ -76,10 +77,11 @@ class _OnboardingConfirmScreenState
         context.go(AppRoutes.parentDashboard);
       }
     } catch (e) {
-      setState(() {
-        _errorMessage =
-            'Failed to save child profiles: ${e.toString().replaceAll("Exception: ", "")}';
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = formatUserFriendlyError(e);
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -437,22 +439,44 @@ class _OnboardingConfirmScreenState
                 icon: const Icon(Icons.delete_outline,
                     color: LearnTzColors.error, size: 20),
                 tooltip: 'Remove child',
-                onPressed: () {
-                  ref
-                      .read(onboardingSessionProvider.notifier)
-                      .removeChildDraft(child.id);
+                onPressed: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Remove child profile'),
+                      content: Text(
+                        'Remove ${child.fullName} from this setup?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Keep'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Remove'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true && context.mounted) {
+                    ref
+                        .read(onboardingSessionProvider.notifier)
+                        .removeChildDraft(child.id);
+                  }
                 },
               ),
             ],
           ),
           const Divider(height: 24),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               _buildDetailPill(
                 Icons.cake_outlined,
                 '${DateFormat("dd MMM yyyy").format(child.dateOfBirth)} (${child.ageYears} yrs)',
               ),
-              const SizedBox(width: 8),
               _buildDetailPill(
                 child.accessMode == 'independent_device'
                     ? Icons.tablet_mac_rounded
@@ -461,14 +485,11 @@ class _OnboardingConfirmScreenState
                     ? 'Own Device'
                     : "Parent's Device",
               ),
-              const SizedBox(width: 8),
               if (child.schoolName != null &&
                   child.schoolName!.trim().isNotEmpty)
-                Expanded(
-                  child: _buildDetailPill(
-                    Icons.school_outlined,
-                    child.schoolName!,
-                  ),
+                _buildDetailPill(
+                  Icons.school_outlined,
+                  child.schoolName!,
                 ),
             ],
           ),
