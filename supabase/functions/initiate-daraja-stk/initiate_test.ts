@@ -228,14 +228,34 @@ Deno.test("initiate: handles concurrent identical requests atomically, persisten
     (c1.status === 200 && c2.status === 409) || (c1.status === 409 && c2.status === 200),
     `Expected one 200 and one 409 while sending, got ${c1.status} and ${c2.status}`,
   );
+  const queuedRes = c1.status === 200 ? c1 : c2;
+  const queuedBody = await queuedRes.json();
+  assertEquals(queuedBody.ok, true);
+  assertEquals(queuedBody.idempotent, false);
+  assertEquals(queuedBody.transaction_id, "tx-ke-conc");
+  assertEquals(queuedBody.reference, "UPG-KE-CONC");
+  assertEquals(queuedBody.checkout_request_id, "ws_CO_conc");
+  assertEquals(queuedBody.merchant_request_id, "mr-conc");
+  assertEquals(queuedBody.amount_due_cents, 100000);
+  assertEquals(queuedBody.currency, "KES");
+  assertEquals(queuedBody.initiation_state, "queued");
 
-  // Subsequent replay after queued returns 200 idempotent: true
+  // Subsequent replay after queued returns 200 idempotent: true with identical amount and currency
   const r3 = await handleDarajaStkInitiate(
     makeReq({ target_plan_id: "plan-ke", phone_number: "0712345678", idempotency_key: "idem-conc-1" }),
     atomicDeps,
   );
   assertEquals(r3.status, 200);
-  assertEquals((await r3.json()).idempotent, true);
+  const replayBody = await r3.json();
+  assertEquals(replayBody.ok, true);
+  assertEquals(replayBody.idempotent, true);
+  assertEquals(replayBody.transaction_id, "tx-ke-conc");
+  assertEquals(replayBody.reference, "UPG-KE-CONC");
+  assertEquals(replayBody.checkout_request_id, "ws_CO_conc");
+  assertEquals(replayBody.merchant_request_id, "mr-conc");
+  assertEquals(replayBody.amount_due_cents, 100000);
+  assertEquals(replayBody.currency, "KES");
+  assertEquals(replayBody.initiation_state, "queued");
   assertEquals(stkCalls, 1);
 
   // Persistence failure after Daraja accepts -> 503 reconciliation_required, no second STK Push

@@ -272,6 +272,7 @@ class _DarajaStkCheckoutSheetState extends ConsumerState<DarajaStkCheckoutSheet>
                 message:
                     'Check your phone and enter your M-Pesa PIN. Your plan '
                     'will activate automatically once M-Pesa confirms payment.\n'
+                    '${_result!.formattedPayableAmount != null ? 'Amount charged: ${_result!.formattedPayableAmount}\n' : ''}'
                     'Reference: ${_result!.reference}',
               ),
               const SizedBox(height: 12),

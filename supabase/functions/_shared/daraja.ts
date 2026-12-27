@@ -777,6 +777,8 @@ export async function handleDarajaStkInitiate(
         reference: existing.reference,
         checkout_request_id: existing.checkoutRequestId,
         merchant_request_id: existing.merchantRequestId,
+        amount_due_cents: toSafeRpcAmount(existing.amountMinor),
+        currency: existing.currency,
         status: existing.status,
         initiation_state: "queued",
       });
@@ -869,6 +871,8 @@ export async function handleDarajaStkInitiate(
       reference: pending.reference,
       checkout_request_id: stk.checkoutRequestId,
       merchant_request_id: stk.merchantRequestId,
+      amount_due_cents: toSafeRpcAmount(pending.amountMinor),
+      currency: countryConfig.currency,
       status: "pending",
       initiation_state: "queued",
     });

@@ -81,6 +81,8 @@ class _FakeDarajaBillingRepository extends Fake implements BillingRepository {
       merchantRequestId: 'mr_TEST_123',
       status: 'pending',
       initiationState: DarajaInitiationState.queued,
+      amountDueCents: 125000,
+      currency: 'KES',
     );
   }
 }
@@ -252,11 +254,14 @@ void main() {
         merchantRequestId: 'mr_TEST_123',
         status: 'pending',
         initiationState: DarajaInitiationState.queued,
+        amountDueCents: 125000,
+        currency: 'KES',
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('M-Pesa prompt sent'), findsOneWidget);
+    expect(find.textContaining('Amount charged: KES 1,250'), findsOneWidget);
     expect(find.text('Check Payment Status'), findsOneWidget);
     expect(find.text('Subscription active'), findsNothing);
 
@@ -265,6 +270,102 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(repo.subscriptionsRefreshCalls, greaterThan(beforeResume));
+  });
+
+  group('DarajaInitiationResult formattedPayableAmount and idempotent display', () {
+    test('formats whole KES and returns null for null, zero, or negative amounts', () {
+      DarajaInitiationResult makeResult({int? amountDueCents, String? currency}) {
+        return DarajaInitiationResult(
+          ok: true,
+          idempotent: false,
+          transactionId: 'tx-fmt-1',
+          reference: 'UPG-FMT-1',
+          checkoutRequestId: 'ws_CO_FMT',
+          merchantRequestId: 'mr_FMT',
+          status: 'pending',
+          initiationState: DarajaInitiationState.queued,
+          amountDueCents: amountDueCents,
+          currency: currency,
+        );
+      }
+
+      expect(
+        makeResult(amountDueCents: 150000, currency: 'KES').formattedPayableAmount,
+        'KES 1,500',
+      );
+      expect(
+        makeResult(amountDueCents: 0, currency: 'KES').formattedPayableAmount,
+        isNull,
+      );
+      expect(
+        makeResult(amountDueCents: null, currency: 'KES').formattedPayableAmount,
+        isNull,
+      );
+      expect(
+        makeResult(amountDueCents: -100, currency: 'KES').formattedPayableAmount,
+        isNull,
+      );
+      expect(
+        makeResult(amountDueCents: 125000, currency: ' kes ').formattedPayableAmount,
+        'KES 1,250',
+      );
+      expect(
+        makeResult(amountDueCents: 125000, currency: null).formattedPayableAmount,
+        'KES 1,250',
+      );
+      expect(
+        makeResult(amountDueCents: 125000, currency: 'TZS').formattedPayableAmount,
+        'TZS 1,250',
+      );
+    });
+
+    testWidgets('idempotent replay renders the same payable amount as queued response',
+        (tester) async {
+      final repo = _FakeDarajaBillingRepository();
+      final completer = Completer<DarajaInitiationResult>();
+      repo.pendingCompleter = completer;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(repo),
+            parentEntitlementsProvider.overrideWith((ref) async => null),
+            learnerEntitlementProvider.overrideWith(
+              () => _FreeLearnerEntitlementNotifier(),
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(body: DarajaStkCheckoutSheet(plan: _kePlan())),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '0712345678');
+      await tester.tap(find.widgetWithText(FilledButton, 'Send M-Pesa STK Push'));
+      await tester.pump();
+
+      completer.complete(
+        const DarajaInitiationResult(
+          ok: true,
+          idempotent: true,
+          transactionId: 'tx-ke-1',
+          reference: 'UPG-KE-123',
+          checkoutRequestId: 'ws_CO_TEST_123',
+          merchantRequestId: 'mr_TEST_123',
+          status: 'pending',
+          initiationState: DarajaInitiationState.queued,
+          amountDueCents: 125000,
+          currency: 'KES',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('M-Pesa prompt sent'), findsOneWidget);
+      expect(find.textContaining('Amount charged: KES 1,250'), findsOneWidget);
+    });
   });
 
   testWidgets(

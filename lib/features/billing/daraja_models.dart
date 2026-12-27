@@ -163,6 +163,8 @@ class DarajaInitiationResult {
     required this.merchantRequestId,
     required this.status,
     required this.initiationState,
+    this.amountDueCents,
+    this.currency,
   });
 
   final bool ok;
@@ -173,6 +175,21 @@ class DarajaInitiationResult {
   final String? merchantRequestId;
   final String status;
   final DarajaInitiationState initiationState;
+  final int? amountDueCents;
+  final String? currency;
+
+  String? get formattedPayableAmount {
+    final cents = amountDueCents;
+    if (cents == null || cents <= 0) return null;
+    final curr = (currency ?? '').trim().toUpperCase();
+    final prefix = curr.isEmpty ? 'KES' : curr;
+    final whole = cents ~/ 100;
+    final formattedWhole = whole.toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return '$prefix $formattedWhole';
+  }
 
   factory DarajaInitiationResult.fromJson(Map<String, dynamic> json) {
     final ok = json['ok'] == true;
@@ -192,6 +209,10 @@ class DarajaInitiationResult {
       );
     }
 
+    final rawAmountDue = json['amount_due_cents'];
+    final parsedAmountDue = rawAmountDue is num ? rawAmountDue.toInt() : null;
+    final rawCurrency = (json['currency'] as String?)?.trim().toUpperCase();
+
     return DarajaInitiationResult(
       ok: ok,
       idempotent: json['idempotent'] == true,
@@ -201,6 +222,10 @@ class DarajaInitiationResult {
       merchantRequestId: (json['merchant_request_id'] as String?)?.trim(),
       status: (json['status'] as String? ?? 'pending').trim(),
       initiationState: state,
+      amountDueCents: parsedAmountDue,
+      currency: (rawCurrency != null && rawCurrency.isNotEmpty)
+          ? rawCurrency
+          : null,
     );
   }
 }

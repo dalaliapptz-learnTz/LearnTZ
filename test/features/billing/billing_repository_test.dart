@@ -171,6 +171,8 @@ void main() {
             'merchant_request_id': 'mr_12345',
             'status': 'pending',
             'initiation_state': 'queued',
+            'amount_due_cents': 125000,
+            'currency': 'KES',
           });
         } else {
           _writeJson(request, 404, {'message': 'Not found'});
@@ -195,6 +197,9 @@ void main() {
       expect(res.reference, 'UPG-KE-001');
       expect(res.checkoutRequestId, 'ws_CO_12345');
       expect(res.initiationState, DarajaInitiationState.queued);
+      expect(res.amountDueCents, 125000);
+      expect(res.currency, 'KES');
+      expect(res.formattedPayableAmount, 'KES 1,250');
 
       final fnReq = server.requests.last;
       expect(fnReq.path, '/functions/v1/initiate-daraja-stk');
