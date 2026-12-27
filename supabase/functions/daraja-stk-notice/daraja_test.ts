@@ -682,3 +682,89 @@ Deno.test("daraja-merchant-correlation: enforces persisted and STK Query Merchan
   assertEquals(rCross.status, 422);
   assertEquals(crossCountrySettles, 0);
 });
+
+Deno.test("daraja-stage-c: preserves terminal succeeded/failed states on out-of-order, duplicate cancellation, and duplicate pending callbacks", async () => {
+  const basePending: DarajaPendingPayment = {
+    reference: "UPG-KE-STAGEC",
+    amountMinor: 100000n,
+    currency: "KES",
+    status: "pending",
+    merchantRequestId: VALID_MERCHANT_ID,
+  };
+
+  // 1. Out-of-order cancellation (1032) after terminal 'succeeded' -> preserves 'succeeded', zero query/settlement
+  let queryCalls = 0;
+  let settleCalls = 0;
+  const rCancelAfterSuccess = await handleDarajaStkNotice(
+    makeReq(JSON.stringify(makeFailPayload(1032))),
+    {
+      expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
+      findPendingByCheckoutId: () => Promise.resolve({ ...basePending, status: "succeeded" }),
+      queryStkStatus: () => {
+        queryCalls++;
+        throw new Error("should not query after terminal succeeded");
+      },
+      settlePayment: () => {
+        settleCalls++;
+        throw new Error("should not settle after terminal succeeded");
+      },
+    },
+  );
+  assertEquals(rCancelAfterSuccess.status, 200);
+  assertEquals(queryCalls, 0);
+  assertEquals(settleCalls, 0);
+
+  // 2. Duplicate cancellation (1032) after terminal 'failed' -> zero query/settlement
+  const rDupCancel = await handleDarajaStkNotice(
+    makeReq(JSON.stringify(makeFailPayload(1032))),
+    {
+      expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
+      findPendingByCheckoutId: () => Promise.resolve({ ...basePending, status: "failed" }),
+      queryStkStatus: () => {
+        queryCalls++;
+        throw new Error("should not query after terminal failed");
+      },
+      settlePayment: () => {
+        settleCalls++;
+        throw new Error("should not settle after terminal failed");
+      },
+    },
+  );
+  assertEquals(rDupCancel.status, 200);
+  assertEquals(queryCalls, 0);
+  assertEquals(settleCalls, 0);
+
+  // 3. Duplicate pending (4999) callbacks -> keeps pending, zero settlement
+  for (let i = 0; i < 2; i++) {
+    const rDupPending = await handleDarajaStkNotice(
+      makeReq(JSON.stringify(makeFailPayload(4999))),
+      {
+        expectedToken: VALID_TOKEN,
+        expectedCountryCode: "KE",
+        expectedProvider: "mpesa_ke",
+        expectedCurrency: "KES",
+        findPendingByCheckoutId: () => Promise.resolve(basePending),
+        queryStkStatus: () =>
+          Promise.resolve({
+            responseCode: "0",
+            resultCode: "4999",
+            resultDesc: "Pending",
+            checkoutRequestId: "ws_CO_12345",
+            merchantRequestId: VALID_MERCHANT_ID,
+          }),
+        settlePayment: () => {
+          settleCalls++;
+          throw new Error("should not settle on 4999");
+        },
+      },
+    );
+    assertEquals(rDupPending.status, 200);
+  }
+  assertEquals(settleCalls, 0);
+});
