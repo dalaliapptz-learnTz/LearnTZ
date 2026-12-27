@@ -4,49 +4,34 @@ import {
   DARAJA_HTTP_TIMEOUT_MS,
   handleDarajaStkInitiate,
   initiateDarajaStkPush,
-  validateDarajaBaseUrl,
+  normalizeMsisdnForCountry,
   type DarajaInitiationClaimResult,
   type DarajaInitiationDependencies,
 } from "../_shared/daraja.ts";
+import {
+  assertDarajaCountryEnabled,
+  getDarajaConfigByCountry,
+  resolveDarajaCredentials,
+  validateDarajaCurrencyForConfig,
+  type DarajaCountryCredentials,
+} from "../_shared/daraja_config.ts";
 import { WebhookSettlementError } from "../_shared/mobile_money.ts";
 
 function createLiveDeps(): DarajaInitiationDependencies | null {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? serviceKey;
-  const darajaBaseUrl = Deno.env.get("DARAJA_BASE_URL");
-  const consumerKey = Deno.env.get("DARAJA_CONSUMER_KEY");
-  const consumerSecret = Deno.env.get("DARAJA_CONSUMER_SECRET");
-  const businessShortCode = Deno.env.get("DARAJA_BUSINESS_SHORTCODE");
-  const passkey = Deno.env.get("DARAJA_PASSKEY");
-  const callbackToken = Deno.env.get("DARAJA_CALLBACK_TOKEN");
 
-  if (
-    !supabaseUrl ||
-    !serviceKey ||
-    !anonKey ||
-    !darajaBaseUrl ||
-    !consumerKey ||
-    !consumerSecret ||
-    !businessShortCode ||
-    !passkey ||
-    !callbackToken ||
-    callbackToken.trim().length < 16
-  ) {
-    return null;
-  }
-
-  let validatedBaseUrl: string;
-  try {
-    validatedBaseUrl = validateDarajaBaseUrl(darajaBaseUrl);
-  } catch {
+  if (!supabaseUrl || !serviceKey || !anonKey) {
     return null;
   }
 
   const serviceClient = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false },
   });
-  const callbackUrl = `${supabaseUrl}/functions/v1/daraja-stk-notice?token=${encodeURIComponent(callbackToken.trim())}`;
+
+  // Bound per-request credentials resolved from the authoritative subscription plan
+  let activeCreds: DarajaCountryCredentials | null = null;
 
   return {
     async authenticateParent(bearerJwt: string): Promise<string | null> {
@@ -61,12 +46,36 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
       idempotencyKey,
       msisdn,
     }): Promise<DarajaInitiationClaimResult> {
-      // Fast-path check for existing idempotency_key before creating a pending checkout row
+      // 1. Resolve authoritative plan country & currency from DB
+      const { data: planRow, error: planErr } = await serviceClient
+        .from("subscription_plans")
+        .select("id, country_code, currency, is_active, plan_tier")
+        .eq("id", targetPlanId)
+        .limit(1)
+        .maybeSingle();
+
+      if (planErr || !planRow) {
+        throw new WebhookSettlementError(422, "Target subscription plan not found", "plan_not_found");
+      }
+
+      const countryConfig = getDarajaConfigByCountry(String(planRow.country_code ?? ""));
+      assertDarajaCountryEnabled(countryConfig);
+      validateDarajaCurrencyForConfig(String(planRow.currency ?? ""), countryConfig);
+
+      const creds = resolveDarajaCredentials(countryConfig);
+      if (!creds) {
+        throw new WebhookSettlementError(500, "Payment initiation not configured", "daraja_unconfigured");
+      }
+      activeCreds = creds;
+
+      const normalizedMsisdn = normalizeMsisdnForCountry(msisdn, countryConfig.countryCode);
+
+      // 2. Fast-path check for existing idempotency_key before creating a pending checkout row
       const { data: preRows, error: preErr } = await serviceClient
         .from("payment_transactions")
         .select("id, reference, amount, currency, status, metadata")
         .eq("parent_user_id", parentUserId)
-        .eq("provider", "mpesa_ke")
+        .eq("provider", creds.provider)
         .eq("metadata->>idempotency_key", idempotencyKey)
         .limit(1);
 
@@ -83,6 +92,8 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
             reference: String(row.reference),
             amountMinor: parseMinorAmountToBigInt(row.amount, String(row.currency)),
             currency: String(row.currency),
+            countryCode: creds.countryCode,
+            provider: creds.provider,
             status: String(row.status),
             initiationState: typeof meta.initiation_state === "string" ? meta.initiation_state : null,
             checkoutRequestId:
@@ -93,7 +104,7 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
         };
       }
 
-      // Create (or atomically reuse) authoritative pending checkout under the caller's parent JWT
+      // 3. Create (or atomically reuse) authoritative pending checkout under the caller's parent JWT
       const checkoutRes = await fetch(`${supabaseUrl}/rest/v1/rpc/start_upgrade_checkout`, {
         method: "POST",
         headers: {
@@ -103,7 +114,7 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
         },
         body: JSON.stringify({
           p_target_plan_id: targetPlanId,
-          p_payment_method: "mpesa_ke",
+          p_payment_method: creds.provider,
           p_idempotency_key: idempotencyKey,
         }),
         signal: AbortSignal.timeout(DARAJA_HTTP_TIMEOUT_MS),
@@ -117,15 +128,15 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
         throw new WebhookSettlementError(500, "Checkout returned invalid transaction", "checkout_invalid");
       }
 
-      // Atomically claim (parent_user_id, idempotency_key) & transition to 'sending'
+      // 4. Atomically claim (parent_user_id, provider, idempotency_key) & transition to 'sending'
       const { data: claimData, error: claimErr } = await serviceClient.rpc(
         "claim_daraja_stk_initiation",
         {
           p_parent_user_id: parentUserId,
           p_transaction_id: txId,
           p_idempotency_key: idempotencyKey,
-          p_msisdn: msisdn,
-          p_business_short_code: businessShortCode,
+          p_msisdn: normalizedMsisdn,
+          p_business_short_code: creds.businessShortCode,
         },
       );
       if (claimErr || !claimData) {
@@ -148,6 +159,8 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
             reference: String(c.reference),
             amountMinor: parseMinorAmountToBigInt(c.amount as number | string, String(c.currency)),
             currency: String(c.currency),
+            countryCode: creds.countryCode,
+            provider: creds.provider,
             status: String(c.status),
             initiationState: typeof c.initiation_state === "string" ? c.initiation_state : null,
             checkoutRequestId:
@@ -165,6 +178,8 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
           reference: String(c.reference),
           amountMinor: parseMinorAmountToBigInt(c.amount as number | string, String(c.currency)),
           currency: String(c.currency),
+          countryCode: creds.countryCode,
+          provider: creds.provider,
           status: String(c.status),
           initiationState: "sending",
           checkoutRequestId: null,
@@ -197,17 +212,24 @@ function createLiveDeps(): DarajaInitiationDependencies | null {
       }
     },
     sendStkPush({ amountWholeKes, msisdn, accountReference }) {
+      if (!activeCreds) {
+        throw new WebhookSettlementError(500, "Payment initiation not configured", "daraja_unconfigured");
+      }
+      const countryConfig = getDarajaConfigByCountry(activeCreds.countryCode);
+      const callbackUrl =
+        `${supabaseUrl}/functions/v1/daraja-stk-notice?provider=${encodeURIComponent(activeCreds.provider)}&token=${encodeURIComponent(activeCreds.callbackToken)}`;
       return initiateDarajaStkPush({
-        baseUrl: validatedBaseUrl,
-        consumerKey,
-        consumerSecret,
-        businessShortCode,
-        passkey,
+        baseUrl: activeCreds.baseUrl,
+        consumerKey: activeCreds.consumerKey,
+        consumerSecret: activeCreds.consumerSecret,
+        businessShortCode: activeCreds.businessShortCode,
+        passkey: activeCreds.passkey,
         amountWholeKes,
         phoneNumberMsisdn: msisdn,
+        countryCode: activeCreds.countryCode,
         callbackUrl,
         accountReference,
-        transactionDesc: "LearnTZ Sub",
+        transactionDesc: countryConfig.transactionDesc,
       });
     },
   };

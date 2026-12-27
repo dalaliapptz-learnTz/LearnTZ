@@ -187,6 +187,7 @@ void main() {
         targetPlanId: 'plan-ke-basic',
         phoneNumber: '0712 345 678',
         idempotencyKey: 'drj_test_key_001',
+        countryCode: 'KE',
       );
 
       expect(res.ok, isTrue);
@@ -214,6 +215,7 @@ void main() {
           targetPlanId: 'plan-ke-basic',
           phoneNumber: '0712345678',
           idempotencyKey: 'drj_test_key_001',
+          countryCode: 'KE',
         ),
         throwsA(isA<NotSignedInException>()),
       );
@@ -248,9 +250,23 @@ void main() {
           targetPlanId: 'plan-ke-basic',
           phoneNumber: '255712345678',
           idempotencyKey: 'drj_test_key_001',
+          countryCode: 'KE',
         ),
         throwsA(isA<DarajaValidationException>()),
       );
+
+      // Disabled TZ or missing countryCode rejected before HTTP call
+      for (final disabledCountry in ['TZ', '']) {
+        await expectLater(
+          () => repo.initiateDarajaStkPush(
+            targetPlanId: 'plan-tz-basic',
+            phoneNumber: '0712345678',
+            idempotencyKey: 'drj_test_key_tz_001',
+            countryCode: disabledCountry,
+          ),
+          throwsA(isA<DarajaValidationException>()),
+        );
+      }
 
       // 401 Unauthorized
       await expectLater(
@@ -258,6 +274,7 @@ void main() {
           targetPlanId: 'plan-ke-basic',
           phoneNumber: '0712345678',
           idempotencyKey: 'drj_test_key_001',
+          countryCode: 'KE',
         ),
         throwsA(
           isA<DarajaInitiationException>()
@@ -274,6 +291,7 @@ void main() {
           targetPlanId: 'plan-tz-basic',
           phoneNumber: '0712345678',
           idempotencyKey: 'drj_test_key_002',
+          countryCode: 'KE',
         ),
         throwsA(
           isA<DarajaInitiationException>()
@@ -296,6 +314,7 @@ void main() {
           targetPlanId: 'plan-ke-basic',
           phoneNumber: '0712345678',
           idempotencyKey: 'drj_test_key_003',
+          countryCode: 'KE',
         ),
         throwsA(
           isA<DarajaInitiationException>()
@@ -318,6 +337,7 @@ void main() {
           targetPlanId: 'plan-ke-basic',
           phoneNumber: '0712345678',
           idempotencyKey: 'drj_test_key_004',
+          countryCode: 'KE',
         ),
         throwsA(
           isA<DarajaInitiationException>()
@@ -336,6 +356,7 @@ void main() {
           targetPlanId: 'plan-ke-basic',
           phoneNumber: '0712345678',
           idempotencyKey: 'drj_test_key_005',
+          countryCode: 'KE',
         ),
         throwsA(
           isA<DarajaInitiationException>()

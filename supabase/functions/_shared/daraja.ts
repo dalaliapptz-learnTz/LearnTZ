@@ -1,13 +1,21 @@
 import { parseMajorAmountToMinorBigInt, parseMinorAmountToBigInt } from "./currency.ts";
+import {
+  ALLOWED_DARAJA_ORIGINS,
+  assertDarajaCountryEnabled,
+  constantTimeStringEquals,
+  getDarajaConfigByCountry,
+  validateDarajaBaseUrl,
+  validateDarajaCurrencyForConfig,
+  type DarajaCountryCode,
+  type DarajaCurrencyCode,
+  type DarajaProviderId,
+} from "./daraja_config.ts";
 import { WebhookSettlementError } from "./mobile_money.ts";
+
+export { ALLOWED_DARAJA_ORIGINS, constantTimeStringEquals, validateDarajaBaseUrl };
 
 export const MAX_DARAJA_CALLBACK_BYTES = 65_536;
 export const DARAJA_HTTP_TIMEOUT_MS = 10_000;
-
-export const ALLOWED_DARAJA_ORIGINS: ReadonlySet<string> = new Set([
-  "https://sandbox.safaricom.co.ke",
-  "https://api.safaricom.co.ke",
-]);
 
 /**
  * Independently verified Safaricom Daraja STK Push / Query terminal failure codes:
@@ -25,31 +33,6 @@ export const DARAJA_TERMINAL_FAILURE_CODES: ReadonlySet<string> = new Set([
   "2001",
 ]);
 
-export function validateDarajaBaseUrl(rawUrl: string): string {
-  if (typeof rawUrl !== "string" || rawUrl.trim().length === 0) {
-    throw new WebhookSettlementError(500, "Daraja configuration invalid", "invalid_daraja_url");
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new WebhookSettlementError(500, "Daraja configuration invalid", "invalid_daraja_url");
-  }
-  if (
-    parsed.protocol !== "https:" ||
-    parsed.username !== "" ||
-    parsed.password !== "" ||
-    parsed.port !== "" ||
-    parsed.search !== "" ||
-    parsed.hash !== "" ||
-    (parsed.pathname !== "" && parsed.pathname !== "/") ||
-    !ALLOWED_DARAJA_ORIGINS.has(parsed.origin)
-  ) {
-    throw new WebhookSettlementError(500, "Daraja configuration invalid", "invalid_daraja_url");
-  }
-  return parsed.origin;
-}
-
 export function toSafeRpcAmount(amountMinor: bigint): number {
   if (
     typeof amountMinor !== "bigint" ||
@@ -62,48 +45,76 @@ export function toSafeRpcAmount(amountMinor: bigint): number {
 }
 
 /**
- * Normalizes a Kenyan mobile number into Daraja's 12-digit MSISDN format (`254[17]XXXXXXXX`).
+ * Normalizes a mobile number into the country's Daraja 12-digit MSISDN format
+ * using the country registry (`KE` -> `254[17]XXXXXXXX`).
  */
-export function normalizeKenyanMsisdn(rawPhone: string): string {
+export function normalizeMsisdnForCountry(rawPhone: string, countryCode: string): string {
+  const cfg = getDarajaConfigByCountry(countryCode);
   if (typeof rawPhone !== "string") {
     throw new WebhookSettlementError(400, "Phone number is required", "invalid_phone");
   }
   const cleaned = rawPhone.replace(/[\s\-()]/g, "");
+  const withoutPlus = cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
+
   let normalized: string;
-  if (/^\+254[17]\d{8}$/.test(cleaned)) {
-    normalized = cleaned.slice(1);
-  } else if (/^254[17]\d{8}$/.test(cleaned)) {
-    normalized = cleaned;
-  } else if (/^0[17]\d{8}$/.test(cleaned)) {
-    normalized = `254${cleaned.slice(1)}`;
-  } else if (/^[17]\d{8}$/.test(cleaned)) {
-    normalized = `254${cleaned}`;
+  if (cfg.msisdnPattern.test(withoutPlus)) {
+    normalized = withoutPlus;
+  } else if (withoutPlus.startsWith("0") && cfg.localPrefixPattern.test(withoutPlus.slice(1))) {
+    normalized = `${cfg.dialCode}${withoutPlus.slice(1)}`;
+  } else if (cfg.localPrefixPattern.test(withoutPlus)) {
+    normalized = `${cfg.dialCode}${withoutPlus}`;
   } else {
-    throw new WebhookSettlementError(400, "Valid Kenyan mobile number is required", "invalid_phone");
+    throw new WebhookSettlementError(
+      400,
+      `Valid ${cfg.countryCode} mobile number is required`,
+      "invalid_phone",
+    );
   }
   return normalized;
 }
 
 /**
- * Converts LearnTZ internal ×100 KES minor units into Daraja whole-shilling Amount.
- * Rejects fractional KES minor units (must be exact multiple of 100n); never rounds.
+ * Compatibility wrapper for Kenyan MSISDN normalization (`254[17]XXXXXXXX`).
  */
-export function toDarajaWholeKesAmount(amountMinor: bigint): number {
+export function normalizeKenyanMsisdn(rawPhone: string): string {
+  return normalizeMsisdnForCountry(rawPhone, "KE");
+}
+
+/**
+ * Converts LearnTZ internal ×100 minor units into Daraja whole major-unit Amount.
+ * Rejects fractional minor units (must be exact multiple of 100n); never rounds.
+ */
+export function toDarajaWholeAmount(amountMinor: bigint, currency: string): number {
+  const code = currency.trim().toUpperCase();
+  if (code !== "KES" && code !== "TZS") {
+    throw new WebhookSettlementError(
+      422,
+      `Unsupported Daraja currency: ${code || "(empty)"}`,
+      "unsupported_currency",
+    );
+  }
   if (typeof amountMinor !== "bigint" || amountMinor <= 0n) {
     throw new WebhookSettlementError(422, "Payment amount must be positive", "invalid_amount");
   }
   if (amountMinor % 100n !== 0n) {
     throw new WebhookSettlementError(
       422,
-      "Daraja STK Push requires whole KES amounts without cents",
-      "fractional_kes_unsupported",
+      `Daraja STK Push requires whole ${code} amounts without cents`,
+      "fractional_amount_unsupported",
     );
   }
   const whole = amountMinor / 100n;
   if (whole <= 0n || whole > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new WebhookSettlementError(422, "Payment amount out of range", "unsafe_kes_amount");
+    throw new WebhookSettlementError(422, "Payment amount out of range", "unsafe_daraja_amount");
   }
   return Number(whole);
+}
+
+/**
+ * Compatibility wrapper for KES whole-shilling conversion.
+ */
+export function toDarajaWholeKesAmount(amountMinor: bigint): number {
+  return toDarajaWholeAmount(amountMinor, "KES");
 }
 
 export type DarajaStkCallbackParsed = {
@@ -120,8 +131,11 @@ export type DarajaStkCallbackParsed = {
 export type DarajaPendingPayment = {
   reference: string;
   amountMinor: bigint;
-  currency: "KES";
+  currency: DarajaCurrencyCode | string;
+  provider?: DarajaProviderId | string;
+  countryCode?: DarajaCountryCode | string;
   status: "pending" | "succeeded" | "failed" | "refunded";
+  merchantRequestId: string | null;
 };
 
 export type DarajaStkQueryResult = {
@@ -134,31 +148,21 @@ export type DarajaStkQueryResult = {
 
 export interface DarajaNoticeDependencies {
   expectedToken: string | undefined;
+  expectedCountryCode: DarajaCountryCode;
+  expectedProvider: DarajaProviderId;
+  expectedCurrency: DarajaCurrencyCode;
   findPendingByCheckoutId: (
     checkoutRequestId: string,
   ) => Promise<DarajaPendingPayment | null>;
   queryStkStatus: (checkoutRequestId: string) => Promise<DarajaStkQueryResult>;
   settlePayment: (args: {
+    provider: DarajaProviderId;
     reference: string;
     status: "succeeded" | "failed";
     amountMinor: bigint;
-    currency: "KES";
+    currency: DarajaCurrencyCode;
     rawResponse: Record<string, unknown>;
   }) => Promise<Record<string, unknown>>;
-}
-
-export function constantTimeStringEquals(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const bytesA = enc.encode(a);
-  const bytesB = enc.encode(b);
-  if (bytesA.length === 0 || bytesA.length !== bytesB.length) {
-    return false;
-  }
-  let diff = 0;
-  for (let i = 0; i < bytesA.length; i++) {
-    diff |= bytesA[i] ^ bytesB[i];
-  }
-  return diff === 0;
 }
 
 export function formatDarajaTimestamp(date: Date = new Date()): string {
@@ -177,6 +181,7 @@ export function formatDarajaTimestamp(date: Date = new Date()): string {
 
 export function parseDarajaStkCallback(
   payload: Record<string, unknown>,
+  currency: DarajaCurrencyCode,
 ): DarajaStkCallbackParsed {
   const body = payload.Body;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -224,7 +229,7 @@ export function parseDarajaStkCallback(
     if (typeof rawAmount !== "number" && typeof rawAmount !== "string") {
       throw new Error("Successful callback missing Amount");
     }
-    amountMinor = parseMajorAmountToMinorBigInt(rawAmount, "KES");
+    amountMinor = parseMajorAmountToMinorBigInt(rawAmount, currency);
 
     const rawReceipt = findVal("MpesaReceiptNumber");
     if (typeof rawReceipt !== "string" || rawReceipt.trim().length < 4) {
@@ -365,7 +370,13 @@ export async function handleDarajaStkNotice(
     return jsonAck(405, { error: "Method not allowed" });
   }
 
-  if (!deps.expectedToken || deps.expectedToken.trim().length < 16) {
+  if (
+    !deps.expectedToken ||
+    deps.expectedToken.trim().length < 16 ||
+    !deps.expectedCountryCode ||
+    !deps.expectedProvider ||
+    !deps.expectedCurrency
+  ) {
     return jsonAck(500, { error: "Callback endpoint not configured" });
   }
 
@@ -398,7 +409,7 @@ export async function handleDarajaStkNotice(
 
   let callback: DarajaStkCallbackParsed;
   try {
-    callback = parseDarajaStkCallback(parsedBody);
+    callback = parseDarajaStkCallback(parsedBody, deps.expectedCurrency);
   } catch {
     return jsonAck(400, { error: "Invalid STK callback structure" });
   }
@@ -407,11 +418,29 @@ export async function handleDarajaStkNotice(
   if (!pending) {
     return jsonAck(422, { error: "Unknown checkout reference" });
   }
-  if (pending.currency !== "KES") {
+  const expectedCurrency = deps.expectedCurrency;
+  const expectedProvider = deps.expectedProvider;
+
+  if (pending.currency !== expectedCurrency) {
     return jsonAck(422, { error: "Currency mismatch" });
+  }
+  if (pending.provider && pending.provider !== expectedProvider) {
+    return jsonAck(422, { error: "Provider mismatch" });
+  }
+  if (pending.countryCode && pending.countryCode !== deps.expectedCountryCode) {
+    return jsonAck(422, { error: "Country mismatch" });
   }
   if (pending.status !== "pending") {
     return jsonAck(200, { ResultCode: 0, ResultDesc: "Accepted" });
+  }
+
+  // Fail closed if persisted MerchantRequestID is missing/malformed or mismatches callback
+  const persistedMerchantId =
+    typeof pending.merchantRequestId === "string"
+      ? pending.merchantRequestId.trim()
+      : "";
+  if (!persistedMerchantId || persistedMerchantId !== callback.merchantRequestId) {
+    return jsonAck(422, { error: "Merchant request mismatch" });
   }
 
   // Reconcile callback amount before querying or settling
@@ -434,6 +463,14 @@ export async function handleDarajaStkNotice(
   if (!queryRes.checkoutRequestId || queryRes.checkoutRequestId !== callback.checkoutRequestId) {
     return jsonAck(422, { error: "Checkout verification mismatch" });
   }
+  // Safaricom STK Push Query normally returns MerchantRequestID alongside CheckoutRequestID;
+  // when supplied, it must match the callback/persisted MerchantRequestID.
+  if (
+    queryRes.merchantRequestId &&
+    queryRes.merchantRequestId !== callback.merchantRequestId
+  ) {
+    return jsonAck(422, { error: "Merchant verification mismatch" });
+  }
 
   if (queryRes.responseCode !== "0" || queryRes.resultCode === "4999") {
     // Still pending / transient: do not settle or fail
@@ -455,10 +492,11 @@ export async function handleDarajaStkNotice(
 
   try {
     await deps.settlePayment({
+      provider: expectedProvider,
       reference: pending.reference,
       status: targetStatus,
-      amountMinor: parseMinorAmountToBigInt(pending.amountMinor, "KES"),
-      currency: "KES",
+      amountMinor: parseMinorAmountToBigInt(pending.amountMinor, expectedCurrency),
+      currency: expectedCurrency,
       rawResponse: {
         daraja_checkout_request_id: callback.checkoutRequestId,
         daraja_merchant_request_id: callback.merchantRequestId,
@@ -473,7 +511,7 @@ export async function handleDarajaStkNotice(
     }
     console.error(JSON.stringify({
       event: "daraja_stk_settlement_error",
-      provider: "mpesa_ke",
+      provider: expectedProvider,
       reference: pending.reference,
       outcome: "internal_error",
       status: 500,
@@ -499,6 +537,7 @@ export async function initiateDarajaStkPush(params: {
   passkey: string;
   amountWholeKes: number;
   phoneNumberMsisdn: string;
+  countryCode: DarajaCountryCode;
   callbackUrl: string;
   accountReference: string;
   transactionDesc: string;
@@ -510,7 +549,7 @@ export async function initiateDarajaStkPush(params: {
   if (!Number.isSafeInteger(params.amountWholeKes) || params.amountWholeKes <= 0) {
     throw new WebhookSettlementError(422, "Invalid STK Push amount", "invalid_stk_amount");
   }
-  const msisdn = normalizeKenyanMsisdn(params.phoneNumberMsisdn);
+  const msisdn = normalizeMsisdnForCountry(params.phoneNumberMsisdn, params.countryCode);
   const fetchImpl = params.fetchFn ?? fetch;
   const timeoutMs = params.timeoutMs ?? DARAJA_HTTP_TIMEOUT_MS;
   const basicAuth = btoa(`${params.consumerKey}:${params.consumerSecret}`);
@@ -617,6 +656,8 @@ export type DarajaInitiationRecord = {
   reference: string;
   amountMinor: bigint;
   currency: string;
+  countryCode?: string;
+  provider?: string;
   status: string;
   initiationState: string | null;
   checkoutRequestId: string | null;
@@ -703,17 +744,11 @@ export async function handleDarajaStkInitiate(
     typeof body.idempotency_key === "string" ? body.idempotency_key.trim() : "";
 
   if (!targetPlanId) return jsonAck(400, { error: "target_plan_id is required" });
+  if (rawPhone.trim().length === 0) {
+    return jsonAck(400, { error: "phone_number is required" });
+  }
   if (idempotencyKey.length < 8 || idempotencyKey.length > 100) {
     return jsonAck(400, { error: "Valid idempotency_key (8-100 chars) is required" });
-  }
-
-  let msisdn: string;
-  try {
-    msisdn = normalizeKenyanMsisdn(rawPhone);
-  } catch (err) {
-    return jsonAck(400, {
-      error: err instanceof WebhookSettlementError ? err.publicMessage : "Invalid phone number",
-    });
   }
 
   let claim: DarajaInitiationClaimResult;
@@ -723,7 +758,7 @@ export async function handleDarajaStkInitiate(
       parentUserId,
       targetPlanId,
       idempotencyKey,
-      msisdn,
+      msisdn: rawPhone,
     });
   } catch (err) {
     if (err instanceof WebhookSettlementError) {
@@ -762,13 +797,26 @@ export async function handleDarajaStkInitiate(
   }
 
   const pending = claim.record;
-  if (pending.currency !== "KES") {
-    return jsonAck(422, { error: "Daraja STK Push supports KES plans only" });
+  if (!pending.countryCode || pending.countryCode.trim().length === 0) {
+    return jsonAck(422, { error: "Country context is required for Daraja initiation" });
+  }
+  let countryConfig;
+  let msisdn: string;
+  try {
+    countryConfig = getDarajaConfigByCountry(pending.countryCode);
+    assertDarajaCountryEnabled(countryConfig);
+    validateDarajaCurrencyForConfig(pending.currency, countryConfig);
+    msisdn = normalizeMsisdnForCountry(rawPhone, countryConfig.countryCode);
+  } catch (err) {
+    return jsonAck(
+      err instanceof WebhookSettlementError ? err.statusCode : 422,
+      { error: err instanceof WebhookSettlementError ? err.publicMessage : "Unsupported Daraja country or currency" },
+    );
   }
 
-  let wholeKes: number;
+  let wholeAmount: number;
   try {
-    wholeKes = toDarajaWholeKesAmount(pending.amountMinor);
+    wholeAmount = toDarajaWholeAmount(pending.amountMinor, countryConfig.currency);
   } catch (err) {
     return jsonAck(
       err instanceof WebhookSettlementError ? err.statusCode : 422,
@@ -779,7 +827,7 @@ export async function handleDarajaStkInitiate(
   let stk: DarajaStkInitiateResult;
   try {
     stk = await deps.sendStkPush({
-      amountWholeKes: wholeKes,
+      amountWholeKes: wholeAmount,
       msisdn,
       accountReference: pending.reference,
     });

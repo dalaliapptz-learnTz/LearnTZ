@@ -62,6 +62,7 @@ class _FakeDarajaBillingRepository extends Fake implements BillingRepository {
     required String targetPlanId,
     required String phoneNumber,
     required String idempotencyKey,
+    required String countryCode,
   }) async {
     darajaCalls += 1;
     seenKeys.add(idempotencyKey);
@@ -131,6 +132,9 @@ void main() {
       ),
       isFalse,
     );
+    expect(darajaConfigForCountry('KE')?.enabled, isTrue);
+    expect(darajaConfigForCountry('TZ')?.enabled, isFalse);
+    expect(darajaConfigForCountry('KE')?.phoneExample, '0712 345 678 or 254712345678');
   });
 
   testWidgets('Kenyan parent sees M-Pesa STK Push sheet and does not call startUpgradeCheckout',

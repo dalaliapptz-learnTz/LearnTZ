@@ -8,11 +8,13 @@ import '../daraja_models.dart';
 import '../entitlement_models.dart';
 import '../entitlement_providers.dart';
 
-/// Returns true only when [plan] is an eligible paid Kenyan (`KE` / `KES`)
-/// subscription plan that should use Safaricom Daraja STK Push.
+/// Returns true only when [plan] belongs to an enabled Daraja country
+/// with matching currency and a positive paid tier.
 bool isDarajaEligiblePlan(SubscriptionPlan plan) {
-  return plan.countryCode.trim().toUpperCase() == 'KE' &&
-      plan.currency.trim().toUpperCase() == 'KES' &&
+  final cfg = darajaConfigForCountry(plan.countryCode);
+  return cfg != null &&
+      cfg.enabled &&
+      plan.currency.trim().toUpperCase() == cfg.currency &&
       plan.planTier != PlanTier.free &&
       plan.priceCents > 0;
 }
@@ -111,7 +113,10 @@ class _DarajaStkCheckoutSheetState extends ConsumerState<DarajaStkCheckoutSheet>
 
     String normalizedMsisdn;
     try {
-      normalizedMsisdn = normalizeKenyanMsisdn(_phoneController.text);
+      normalizedMsisdn = normalizeMsisdnForCountry(
+        _phoneController.text,
+        widget.plan.countryCode,
+      );
     } on DarajaValidationException catch (e) {
       setState(() => _validationError = e.message);
       return;
@@ -138,6 +143,7 @@ class _DarajaStkCheckoutSheetState extends ConsumerState<DarajaStkCheckoutSheet>
         targetPlanId: widget.plan.id,
         phoneNumber: normalizedMsisdn,
         idempotencyKey: _idempotencyKey,
+        countryCode: widget.plan.countryCode,
       );
 
       if (!mounted) return;
@@ -328,7 +334,10 @@ class _DarajaStkCheckoutSheetState extends ConsumerState<DarajaStkCheckoutSheet>
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
                   labelText: 'M-Pesa phone number',
-                  hintText: '0712 345 678 or 254712345678',
+                  hintText:
+                      darajaConfigForCountry(widget.plan.countryCode)
+                          ?.phoneExample ??
+                      'Enter M-Pesa phone number',
                   prefixIcon: const Icon(Icons.phone_rounded),
                   errorText: _validationError,
                   border: OutlineInputBorder(

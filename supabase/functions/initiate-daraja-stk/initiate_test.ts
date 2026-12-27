@@ -2,11 +2,20 @@ import {
   handleDarajaStkInitiate,
   initiateDarajaStkPush,
   normalizeKenyanMsisdn,
+  normalizeMsisdnForCountry,
+  toDarajaWholeAmount,
   toDarajaWholeKesAmount,
   type DarajaInitiationClaimResult,
   type DarajaInitiationDependencies,
   type DarajaInitiationRecord,
 } from "../_shared/daraja.ts";
+import {
+  assertDarajaCountryEnabled,
+  authenticateDarajaCallbackCountry,
+  DARAJA_COUNTRY_REGISTRY,
+  getDarajaConfigByCountry,
+  resolveDarajaCredentials,
+} from "../_shared/daraja_config.ts";
 import { WebhookSettlementError } from "../_shared/mobile_money.ts";
 
 function assertEquals(actual: unknown, expected: unknown): void {
@@ -69,6 +78,7 @@ Deno.test("initiate: rejects unauthenticated callers, bad inputs, non-KES plans,
           reference: "UPG-KE-1",
           amountMinor: 100000n,
           currency: "KES",
+          countryCode: "KE",
           status: "pending",
           initiationState: "sending",
           checkoutRequestId: null,
@@ -172,6 +182,7 @@ Deno.test("initiate: handles concurrent identical requests atomically, persisten
         reference: "UPG-KE-CONC",
         amountMinor: 100000n,
         currency: "KES",
+        countryCode: "KE",
         status: "pending",
         initiationState: "sending",
         checkoutRequestId: null,
@@ -259,6 +270,7 @@ Deno.test("initiate: initiateDarajaStkPush sends verified Daraja payload and val
     passkey: "pk",
     amountWholeKes: 1000,
     phoneNumberMsisdn: "254712345678",
+    countryCode: "KE",
     callbackUrl: "https://example.supabase.co/functions/v1/daraja-stk-notice?token=abc",
     accountReference: "UPG-KE-123456",
     transactionDesc: "LearnTZ Subscription",
@@ -286,4 +298,152 @@ Deno.test("initiate: initiateDarajaStkPush sends verified Daraja payload and val
 
   assertEquals(res.checkoutRequestId, "ws_CO_1");
   assertEquals(calls.length, 2);
+});
+
+Deno.test("daraja-config: KE enabled, TZ disabled, TZ never falls back to KE credentials, and callback auth binds to enabled country", () => {
+  const ke = getDarajaConfigByCountry("KE");
+  const tz = getDarajaConfigByCountry("TZ");
+  assertEquals(ke.enabled, true);
+  assertEquals(ke.provider, "mpesa_ke");
+  assertEquals(ke.currency, "KES");
+  assertEquals(tz.enabled, false);
+  assertEquals(tz.provider, "mpesa_tz");
+  assertEquals(tz.currency, "TZS");
+  assertEquals(DARAJA_COUNTRY_REGISTRY.TZ.allowLegacyGlobalFallback, false);
+
+  // Disabled TZ throws 403
+  let tzDisabledErr = false;
+  try {
+    assertDarajaCountryEnabled(tz);
+  } catch {
+    tzDisabledErr = true;
+  }
+  assert(tzDisabledErr, "TZ must remain disabled for Daraja");
+
+  // Unsupported country rejected
+  let unsupportedErr = false;
+  try {
+    getDarajaConfigByCountry("UG");
+  } catch {
+    unsupportedErr = true;
+  }
+  assert(unsupportedErr, "Unsupported country must be rejected");
+
+  // Missing KE credentials fail safely (null)
+  assertEquals(resolveDarajaCredentials(ke, () => undefined), null);
+
+  // TZ never falls back to KE or global credentials even when TZ env vars exist
+  const envMap: Record<string, string> = {
+    DARAJA_BASE_URL: "https://sandbox.safaricom.co.ke",
+    DARAJA_CONSUMER_KEY: "ke-key",
+    DARAJA_CONSUMER_SECRET: "ke-sec",
+    DARAJA_BUSINESS_SHORTCODE: "174379",
+    DARAJA_PASSKEY: "ke-pass",
+    DARAJA_CALLBACK_TOKEN: "ke-callback-token-at-least-16-chars",
+    DARAJA_TZ_BASE_URL: "https://sandbox.safaricom.co.ke",
+    DARAJA_TZ_CONSUMER_KEY: "tz-key",
+    DARAJA_TZ_CONSUMER_SECRET: "tz-sec",
+    DARAJA_TZ_BUSINESS_SHORTCODE: "999999",
+    DARAJA_TZ_PASSKEY: "tz-pass",
+    DARAJA_TZ_CALLBACK_TOKEN: "tz-callback-token-at-least-16-chars",
+  };
+  const getMockEnv = (k: string) => envMap[k];
+
+  const keCreds = resolveDarajaCredentials(ke, getMockEnv);
+  assert(keCreds !== null, "KE resolves with legacy/KE credentials");
+  assertEquals(keCreds?.countryCode, "KE");
+  assertEquals(resolveDarajaCredentials(tz, getMockEnv), null);
+
+  // Callback authentication binds to enabled country & rejects disabled TZ
+  const cbOk = authenticateDarajaCallbackCountry("ke-callback-token-at-least-16-chars", "mpesa_ke", getMockEnv);
+  assertEquals(cbOk.status, "ok");
+  const cbTz = authenticateDarajaCallbackCountry("tz-callback-token-at-least-16-chars", "mpesa_tz", getMockEnv);
+  assertEquals(cbTz.status, "disabled");
+  const cbWrong = authenticateDarajaCallbackCountry("tz-callback-token-at-least-16-chars", "mpesa_ke", getMockEnv);
+  assertEquals(cbWrong.status, "unauthorized");
+
+  // Generalized MSISDN and whole-amount helpers
+  assertEquals(normalizeMsisdnForCountry("+254 712 345 678", "KE"), "254712345678");
+  assertEquals(toDarajaWholeAmount(100000n, "KES"), 1000);
+});
+
+Deno.test("initiate: rejects disabled TZ country even if claimed record is returned", async () => {
+  let stkCalls = 0;
+  const deps: DarajaInitiationDependencies = {
+    authenticateParent: () => Promise.resolve("parent-tz"),
+    claimInitiation: () =>
+      Promise.resolve({
+        kind: "claimed",
+        record: {
+          transactionId: "tx-tz-1",
+          reference: "UPG-TZ-1",
+          amountMinor: 100000n,
+          currency: "TZS",
+          countryCode: "TZ",
+          provider: "mpesa_tz",
+          status: "pending",
+          initiationState: "sending",
+          checkoutRequestId: null,
+          merchantRequestId: null,
+        },
+      }),
+    recordInitiationResult: () => Promise.resolve(),
+    sendStkPush: () => {
+      stkCalls++;
+      throw new Error("should not call Daraja for disabled TZ");
+    },
+  };
+
+  const res = await handleDarajaStkInitiate(
+    new Request("https://edge.local/initiate-daraja-stk", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer jwt-tz",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        target_plan_id: "plan-tz",
+        phone_number: "+255712345678",
+        idempotency_key: "idem-tz-disabled-1",
+      }),
+    }),
+    deps,
+  );
+  assertEquals(res.status, 403);
+  assertEquals(stkCalls, 0);
+
+  // Missing countryCode on claimed record fails closed (422) without silent KE fallback
+  const resNoCountry = await handleDarajaStkInitiate(
+    new Request("https://edge.local/initiate-daraja-stk", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer jwt-ke",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        target_plan_id: "plan-unknown",
+        phone_number: "0712345678",
+        idempotency_key: "idem-no-country-1",
+      }),
+    }),
+    {
+      ...deps,
+      claimInitiation: () =>
+        Promise.resolve({
+          kind: "claimed",
+          record: {
+            transactionId: "tx-missing-cc",
+            reference: "UPG-NONE-1",
+            amountMinor: 100000n,
+            currency: "KES",
+            status: "pending",
+            initiationState: "sending",
+            checkoutRequestId: null,
+            merchantRequestId: null,
+          },
+        }),
+    },
+  );
+  assertEquals(resNoCountry.status, 422);
+  assertEquals(stkCalls, 0);
 });

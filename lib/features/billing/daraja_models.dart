@@ -1,28 +1,97 @@
 import 'dart:math';
 
+/// Country-aware configuration for Daraja STK Push.
+///
+/// Only countries with [enabled] == true are eligible for Daraja checkout.
+class DarajaCountryConfig {
+  const DarajaCountryConfig({
+    required this.countryCode,
+    required this.countryAdjective,
+    required this.provider,
+    required this.currency,
+    required this.enabled,
+    required this.dialCode,
+    required this.phoneExample,
+    required this.msisdnPattern,
+    required this.localPrefixPattern,
+  });
+
+  final String countryCode;
+  final String countryAdjective;
+  final String provider;
+  final String currency;
+  final bool enabled;
+  final String dialCode;
+  final String phoneExample;
+  final RegExp msisdnPattern;
+  final RegExp localPrefixPattern;
+}
+
+final Map<String, DarajaCountryConfig> darajaCountryConfigs = {
+  'KE': DarajaCountryConfig(
+    countryCode: 'KE',
+    countryAdjective: 'Kenyan',
+    provider: 'mpesa_ke',
+    currency: 'KES',
+    enabled: true,
+    dialCode: '254',
+    phoneExample: '0712 345 678 or 254712345678',
+    msisdnPattern: RegExp(r'^254[17]\d{8}$'),
+    localPrefixPattern: RegExp(r'^[17]\d{8}$'),
+  ),
+  'TZ': DarajaCountryConfig(
+    countryCode: 'TZ',
+    countryAdjective: 'Tanzanian',
+    provider: 'mpesa_tz',
+    currency: 'TZS',
+    enabled: false,
+    dialCode: '255',
+    phoneExample: '0612/0712 345 678 or 2556/2557XXXXXXXX',
+    msisdnPattern: RegExp(r'^255[67]\d{8}$'),
+    localPrefixPattern: RegExp(r'^[67]\d{8}$'),
+  ),
+};
+
+DarajaCountryConfig? darajaConfigForCountry(String countryCode) {
+  return darajaCountryConfigs[countryCode.trim().toUpperCase()];
+}
+
+/// Normalizes a mobile number for [countryCode] matching the backend
+/// `normalizeMsisdnForCountry` contract.
+String normalizeMsisdnForCountry(String rawInput, String countryCode) {
+  final cfg = darajaConfigForCountry(countryCode);
+  if (cfg == null) {
+    throw const DarajaValidationException(
+      'Daraja M-Pesa is not supported for this country.',
+    );
+  }
+
+  final stripped = rawInput.replaceAll(RegExp(r'[\s\-\(\)]'), '');
+  final withoutPlus = stripped.startsWith('+') ? stripped.substring(1) : stripped;
+
+  if (cfg.msisdnPattern.hasMatch(withoutPlus)) {
+    return withoutPlus;
+  }
+  if (withoutPlus.startsWith('0') &&
+      cfg.localPrefixPattern.hasMatch(withoutPlus.substring(1))) {
+    return '${cfg.dialCode}${withoutPlus.substring(1)}';
+  }
+  if (cfg.localPrefixPattern.hasMatch(withoutPlus)) {
+    return '${cfg.dialCode}$withoutPlus';
+  }
+
+  throw DarajaValidationException(
+    'Enter a valid ${cfg.countryAdjective} M-Pesa number (e.g. ${cfg.phoneExample}).',
+  );
+}
+
 /// Normalizes a Kenyan mobile number into `254[17]XXXXXXXX` format matching
 /// the `initiate-daraja-stk` backend contract.
 ///
 /// Throws [DarajaValidationException] if the number is not a valid Kenyan
 /// Safaricom/mobile MSISDN.
 String normalizeKenyanMsisdn(String rawInput) {
-  final stripped = rawInput.replaceAll(RegExp(r'[\s\-\(\)]'), '');
-  final withoutPlus = stripped.startsWith('+') ? stripped.substring(1) : stripped;
-
-  String candidate;
-  if (RegExp(r'^254[17]\d{8}$').hasMatch(withoutPlus)) {
-    candidate = withoutPlus;
-  } else if (RegExp(r'^0[17]\d{8}$').hasMatch(withoutPlus)) {
-    candidate = '254${withoutPlus.substring(1)}';
-  } else if (RegExp(r'^[17]\d{8}$').hasMatch(withoutPlus)) {
-    candidate = '254$withoutPlus';
-  } else {
-    throw const DarajaValidationException(
-      'Enter a valid Kenyan M-Pesa number (e.g. 0712 345 678 or 254712345678).',
-    );
-  }
-
-  return candidate;
+  return normalizeMsisdnForCountry(rawInput, 'KE');
 }
 
 /// Generates a client idempotency key (8-100 chars) for one logical Daraja

@@ -5,38 +5,20 @@ import {
   handleDarajaStkNotice,
   queryDarajaStkPush,
   toSafeRpcAmount,
-  validateDarajaBaseUrl,
   type DarajaNoticeDependencies,
   type DarajaPendingPayment,
 } from "../_shared/daraja.ts";
+import {
+  authenticateDarajaCallbackCountry,
+  type DarajaCountryCredentials,
+} from "../_shared/daraja_config.ts";
 import { WebhookSettlementError } from "../_shared/mobile_money.ts";
 
-function createLiveDeps(): DarajaNoticeDependencies | null {
+function createLiveDeps(creds: DarajaCountryCredentials): DarajaNoticeDependencies | null {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const callbackToken = Deno.env.get("DARAJA_CALLBACK_TOKEN");
-  const darajaBaseUrl = Deno.env.get("DARAJA_BASE_URL");
-  const consumerKey = Deno.env.get("DARAJA_CONSUMER_KEY");
-  const consumerSecret = Deno.env.get("DARAJA_CONSUMER_SECRET");
-  const businessShortCode = Deno.env.get("DARAJA_BUSINESS_SHORTCODE");
-  const passkey = Deno.env.get("DARAJA_PASSKEY");
 
-  if (
-    !supabaseUrl ||
-    !serviceKey ||
-    !darajaBaseUrl ||
-    !consumerKey ||
-    !consumerSecret ||
-    !businessShortCode ||
-    !passkey
-  ) {
-    return null;
-  }
-
-  let validatedBaseUrl: string;
-  try {
-    validatedBaseUrl = validateDarajaBaseUrl(darajaBaseUrl);
-  } catch {
+  if (!supabaseUrl || !serviceKey) {
     return null;
   }
 
@@ -45,14 +27,18 @@ function createLiveDeps(): DarajaNoticeDependencies | null {
   });
 
   return {
-    expectedToken: callbackToken,
+    expectedToken: creds.callbackToken,
+    expectedCountryCode: creds.countryCode,
+    expectedProvider: creds.provider,
+    expectedCurrency: creds.currency,
     async findPendingByCheckoutId(
       checkoutRequestId: string,
     ): Promise<DarajaPendingPayment | null> {
       const { data, error } = await client
         .from("payment_transactions")
-        .select("reference, amount, currency, status")
-        .eq("provider", "mpesa_ke")
+        .select("reference, amount, currency, provider, status, metadata")
+        .eq("provider", creds.provider)
+        .eq("currency", creds.currency)
         .eq("metadata->>checkout_request_id", checkoutRequestId)
         .limit(2);
 
@@ -60,28 +46,41 @@ function createLiveDeps(): DarajaNoticeDependencies | null {
         return null;
       }
       const row = data[0];
-      if (row.currency !== "KES") {
+      const meta = (row.metadata as Record<string, unknown> | null) ?? {};
+      const toCountry =
+        typeof meta.to_country === "string"
+          ? meta.to_country.trim().toUpperCase()
+          : "";
+      if (toCountry && toCountry !== creds.countryCode) {
         return null;
       }
+      const rawMerchantId =
+        typeof meta.merchant_request_id === "string"
+          ? meta.merchant_request_id.trim()
+          : "";
       return {
         reference: String(row.reference),
-        amountMinor: parseMinorAmountToBigInt(row.amount, "KES"),
-        currency: "KES",
+        amountMinor: parseMinorAmountToBigInt(row.amount, creds.currency),
+        currency: creds.currency,
+        provider: creds.provider,
+        countryCode: creds.countryCode,
         status: row.status as DarajaPendingPayment["status"],
+        merchantRequestId: rawMerchantId || null,
       };
     },
     queryStkStatus(checkoutRequestId: string) {
       return queryDarajaStkPush({
-        baseUrl: validatedBaseUrl,
-        consumerKey,
-        consumerSecret,
-        businessShortCode,
-        passkey,
+        baseUrl: creds.baseUrl,
+        consumerKey: creds.consumerKey,
+        consumerSecret: creds.consumerSecret,
+        businessShortCode: creds.businessShortCode,
+        passkey: creds.passkey,
         checkoutRequestId,
       });
     },
-    async settlePayment({ reference, status, amountMinor, currency, rawResponse }) {
+    async settlePayment({ provider, reference, status, amountMinor, currency, rawResponse }) {
       const safeAmount = toSafeRpcAmount(amountMinor);
+      const effectiveProvider = provider ?? creds.provider;
       let res: Response;
       try {
         res = await fetch(`${supabaseUrl}/rest/v1/rpc/process_mobile_money_webhook`, {
@@ -92,7 +91,7 @@ function createLiveDeps(): DarajaNoticeDependencies | null {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            p_provider: "mpesa_ke",
+            p_provider: effectiveProvider,
             p_reference: reference,
             p_status: status,
             p_amount: safeAmount,
@@ -104,7 +103,7 @@ function createLiveDeps(): DarajaNoticeDependencies | null {
       } catch {
         console.error(JSON.stringify({
           event: "daraja_rpc_settlement_timeout",
-          provider: "mpesa_ke",
+          provider: effectiveProvider,
           reference,
           outcome: "settlement_timeout_ambiguous",
           status: 504,
@@ -119,7 +118,7 @@ function createLiveDeps(): DarajaNoticeDependencies | null {
         const isClientErr = res.status === 400 || res.status === 404;
         console.error(JSON.stringify({
           event: "daraja_rpc_settlement_error",
-          provider: "mpesa_ke",
+          provider: effectiveProvider,
           reference,
           outcome: isClientErr ? "settlement_rejected" : "settlement_internal_error",
           status: res.status,
@@ -137,7 +136,39 @@ function createLiveDeps(): DarajaNoticeDependencies | null {
 
 if (import.meta.main) {
   Deno.serve((req: Request) => {
-    const deps = createLiveDeps();
+    if (req.method === "OPTIONS") {
+      return new Response("ok", { status: 200 });
+    }
+    if (req.method !== "POST") {
+      return new Response(JSON.stringify({ error: "Method not allowed" }), {
+        status: 405,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    const url = new URL(req.url);
+    const providerHint = url.searchParams.get("provider") ?? url.searchParams.get("country");
+    const providedToken = url.searchParams.get("token") ?? "";
+    const authResult = authenticateDarajaCallbackCountry(providedToken, providerHint);
+    if (authResult.status === "unconfigured") {
+      return new Response(JSON.stringify({ error: "Callback endpoint not configured" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (authResult.status === "disabled") {
+      return new Response(JSON.stringify({ error: "Daraja callbacks disabled for country" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (authResult.status !== "ok") {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const deps = createLiveDeps(authResult.credentials);
     if (!deps) {
       return new Response(JSON.stringify({ error: "Callback endpoint not configured" }), {
         status: 500,

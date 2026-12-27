@@ -23,6 +23,7 @@ function assert(condition: boolean, message: string): void {
 }
 
 const VALID_TOKEN = "daraja-qa-secret-token-2026-high-entropy";
+const VALID_MERCHANT_ID = "29115-34620561-1";
 
 function makeSuccessPayload(amountMajor: number | string = 1000, checkoutId = "ws_CO_12345") {
   return {
@@ -79,8 +80,17 @@ Deno.test("daraja: rejects missing/invalid token, wrong method, wrong content-ty
   let settleCalls = 0;
   const deps: DarajaNoticeDependencies = {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () =>
-      Promise.resolve({ reference: "UPG-KE-1", amountMinor: 100000n, currency: "KES", status: "pending" }),
+      Promise.resolve({
+        reference: "UPG-KE-1",
+        amountMinor: 100000n,
+        currency: "KES",
+        status: "pending",
+        merchantRequestId: VALID_MERCHANT_ID,
+      }),
     queryStkStatus: () => {
       queryCalls++;
       return Promise.resolve({
@@ -88,7 +98,7 @@ Deno.test("daraja: rejects missing/invalid token, wrong method, wrong content-ty
         resultCode: "0",
         resultDesc: "ok",
         checkoutRequestId: "ws_CO_12345",
-        merchantRequestId: "m1",
+        merchantRequestId: VALID_MERCHANT_ID,
       });
     },
     settlePayment: () => {
@@ -130,6 +140,9 @@ Deno.test("daraja: unknown CheckoutRequestID and amount mismatch fail before que
     makeReq(JSON.stringify(makeSuccessPayload(1000))),
     {
       expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
       findPendingByCheckoutId: () => Promise.resolve(null),
       queryStkStatus: () => {
         queryCalls++;
@@ -147,8 +160,17 @@ Deno.test("daraja: unknown CheckoutRequestID and amount mismatch fail before que
     makeReq(JSON.stringify(makeSuccessPayload(500))), // 500 KES != 1000 KES pending
     {
       expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
       findPendingByCheckoutId: () =>
-        Promise.resolve({ reference: "UPG-KE-1", amountMinor: 100000n, currency: "KES", status: "pending" }),
+        Promise.resolve({
+          reference: "UPG-KE-1",
+          amountMinor: 100000n,
+          currency: "KES",
+          status: "pending",
+          merchantRequestId: VALID_MERCHANT_ID,
+        }),
       queryStkStatus: () => {
         queryCalls++;
         throw new Error("should not query");
@@ -171,11 +193,15 @@ Deno.test("daraja: reconciles callback with mandatory stkpushquery for success, 
     amountMinor: 100000n, // 1000.00 KES
     currency: "KES",
     status: "pending",
+    merchantRequestId: VALID_MERCHANT_ID,
   };
 
   // 1. Confirmed success (callback 0 + query "0")
   const rOk = await handleDarajaStkNotice(makeReq(JSON.stringify(makeSuccessPayload(1000))), {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () => Promise.resolve(basePending),
     queryStkStatus: () =>
       Promise.resolve({
@@ -183,7 +209,7 @@ Deno.test("daraja: reconciles callback with mandatory stkpushquery for success, 
         resultCode: "0",
         resultDesc: "Success",
         checkoutRequestId: "ws_CO_12345",
-        merchantRequestId: "m1",
+        merchantRequestId: VALID_MERCHANT_ID,
       }),
     settlePayment: (args) => {
       settled.push(args);
@@ -199,6 +225,9 @@ Deno.test("daraja: reconciles callback with mandatory stkpushquery for success, 
   let pendingSettled = 0;
   const r4999 = await handleDarajaStkNotice(makeReq(JSON.stringify(makeFailPayload(1032))), {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () => Promise.resolve(basePending),
     queryStkStatus: () =>
       Promise.resolve({
@@ -206,7 +235,7 @@ Deno.test("daraja: reconciles callback with mandatory stkpushquery for success, 
         resultCode: "4999",
         resultDesc: "In progress",
         checkoutRequestId: "ws_CO_12345",
-        merchantRequestId: "m1",
+        merchantRequestId: VALID_MERCHANT_ID,
       }),
     settlePayment: () => {
       pendingSettled++;
@@ -220,6 +249,9 @@ Deno.test("daraja: reconciles callback with mandatory stkpushquery for success, 
   const spoofedResults: string[] = [];
   const rSpoof = await handleDarajaStkNotice(makeReq(JSON.stringify(makeSuccessPayload(1000))), {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () => Promise.resolve(basePending),
     queryStkStatus: (): Promise<DarajaStkQueryResult> =>
       Promise.resolve({
@@ -227,7 +259,7 @@ Deno.test("daraja: reconciles callback with mandatory stkpushquery for success, 
         resultCode: "1032",
         resultDesc: "Cancelled by user",
         checkoutRequestId: "ws_CO_12345",
-        merchantRequestId: "m1",
+        merchantRequestId: VALID_MERCHANT_ID,
       }),
     settlePayment: (args) => {
       spoofedResults.push(args.status);
@@ -241,6 +273,9 @@ Deno.test("daraja: reconciles callback with mandatory stkpushquery for success, 
   let dupQuery = 0;
   const rDup = await handleDarajaStkNotice(makeReq(JSON.stringify(makeSuccessPayload(1000))), {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () => Promise.resolve({ ...basePending, status: "succeeded" }),
     queryStkStatus: () => {
       dupQuery++;
@@ -304,6 +339,7 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
     amountMinor: 100000n,
     currency: "KES",
     status: "pending",
+    merchantRequestId: VALID_MERCHANT_ID,
   };
 
   // 1 & 2. Mismatched or missing query CheckoutRequestID -> 422, zero settlement
@@ -311,6 +347,9 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
     let settled = 0;
     const r = await handleDarajaStkNotice(makeReq(JSON.stringify(makeSuccessPayload(1000))), {
       expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
       findPendingByCheckoutId: () => Promise.resolve(basePending),
       queryStkStatus: () =>
         Promise.resolve({
@@ -318,7 +357,7 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
           resultCode: "0",
           resultDesc: "Success",
           checkoutRequestId: badId,
-          merchantRequestId: "m1",
+          merchantRequestId: VALID_MERCHANT_ID,
         }),
       settlePayment: () => {
         settled++;
@@ -334,6 +373,9 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
     let settled = 0;
     const r = await handleDarajaStkNotice(makeReq(JSON.stringify(makeFailPayload(1032))), {
       expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
       findPendingByCheckoutId: () => Promise.resolve(basePending),
       queryStkStatus: () =>
         Promise.resolve({
@@ -341,7 +383,7 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
           resultCode: unkCode,
           resultDesc: "Ambiguous",
           checkoutRequestId: "ws_CO_12345",
-          merchantRequestId: "m1",
+          merchantRequestId: VALID_MERCHANT_ID,
         }),
       settlePayment: () => {
         settled++;
@@ -357,6 +399,9 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
     const outcomes: string[] = [];
     const r = await handleDarajaStkNotice(makeReq(JSON.stringify(makeFailPayload(Number(code)))), {
       expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
       findPendingByCheckoutId: () => Promise.resolve(basePending),
       queryStkStatus: () =>
         Promise.resolve({
@@ -364,7 +409,7 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
           resultCode: code,
           resultDesc: "Terminal failure",
           checkoutRequestId: "ws_CO_12345",
-          merchantRequestId: "m1",
+          merchantRequestId: VALID_MERCHANT_ID,
         }),
       settlePayment: (args) => {
         outcomes.push(args.status);
@@ -379,6 +424,9 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
   let mismatchSettle = 0;
   const rCbFail = await handleDarajaStkNotice(makeReq(JSON.stringify(makeFailPayload(1032))), {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () => Promise.resolve(basePending),
     queryStkStatus: () =>
       Promise.resolve({
@@ -386,7 +434,7 @@ Deno.test("daraja-6a12c2s: validates CheckoutRequestID match, explicit failure a
         resultCode: "0",
         resultDesc: "Success",
         checkoutRequestId: "ws_CO_12345",
-        merchantRequestId: "m1",
+        merchantRequestId: VALID_MERCHANT_ID,
       }),
     settlePayment: () => {
       mismatchSettle++;
@@ -453,15 +501,24 @@ Deno.test("daraja-6a12c2s: validates Daraja base URL, safe BigInt RPC bounds, ti
   // 8. Settlement timeout -> 504 ambiguous outcome
   const r504 = await handleDarajaStkNotice(makeReq(JSON.stringify(makeSuccessPayload(1000))), {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () =>
-      Promise.resolve({ reference: "UPG-KE-T", amountMinor: 100000n, currency: "KES", status: "pending" }),
+      Promise.resolve({
+        reference: "UPG-KE-T",
+        amountMinor: 100000n,
+        currency: "KES",
+        status: "pending",
+        merchantRequestId: VALID_MERCHANT_ID,
+      }),
     queryStkStatus: () =>
       Promise.resolve({
         responseCode: "0",
         resultCode: "0",
         resultDesc: "Success",
         checkoutRequestId: "ws_CO_12345",
-        merchantRequestId: "m1",
+        merchantRequestId: VALID_MERCHANT_ID,
       }),
     settlePayment: () =>
       Promise.reject(new WebhookSettlementError(504, "Payment settlement outcome unknown", "settlement_timeout_ambiguous")),
@@ -473,15 +530,24 @@ Deno.test("daraja-6a12c2s: validates Daraja base URL, safe BigInt RPC bounds, ti
   let settleExecutions = 0;
   const concDeps: DarajaNoticeDependencies = {
     expectedToken: VALID_TOKEN,
+    expectedCountryCode: "KE",
+    expectedProvider: "mpesa_ke",
+    expectedCurrency: "KES",
     findPendingByCheckoutId: () =>
-      Promise.resolve({ reference: "UPG-KE-CONC", amountMinor: 100000n, currency: "KES", status: txStatus }),
+      Promise.resolve({
+        reference: "UPG-KE-CONC",
+        amountMinor: 100000n,
+        currency: "KES",
+        status: txStatus,
+        merchantRequestId: VALID_MERCHANT_ID,
+      }),
     queryStkStatus: () =>
       Promise.resolve({
         responseCode: "0",
         resultCode: "0",
         resultDesc: "Success",
         checkoutRequestId: "ws_CO_12345",
-        merchantRequestId: "m1",
+        merchantRequestId: VALID_MERCHANT_ID,
       }),
     settlePayment: () => {
       const idempotent = txStatus === "succeeded";
@@ -498,4 +564,121 @@ Deno.test("daraja-6a12c2s: validates Daraja base URL, safe BigInt RPC bounds, ti
   assertEquals(c2.status, 200);
   assertEquals(txStatus, "succeeded");
   assert(settleExecutions >= 1, "at least one settlement executed");
+});
+
+Deno.test("daraja-merchant-correlation: enforces persisted and STK Query MerchantRequestID correlation", async () => {
+  const basePending: DarajaPendingPayment = {
+    reference: "UPG-KE-MERCH",
+    amountMinor: 100000n,
+    currency: "KES",
+    status: "pending",
+    merchantRequestId: VALID_MERCHANT_ID,
+  };
+
+  // 1 & 2. Persisted MerchantRequestID mismatch or missing (null / "") -> 422 before query/settlement
+  for (const badPersistedId of ["99999-wrong-merchant-1", null, ""]) {
+    let queryCalls = 0;
+    let settleCalls = 0;
+    const r = await handleDarajaStkNotice(makeReq(JSON.stringify(makeSuccessPayload(1000))), {
+      expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
+      findPendingByCheckoutId: () =>
+        Promise.resolve({ ...basePending, merchantRequestId: badPersistedId }),
+      queryStkStatus: () => {
+        queryCalls++;
+        throw new Error("should not query on persisted MerchantRequestID mismatch/missing");
+      },
+      settlePayment: () => {
+        settleCalls++;
+        throw new Error("should not settle");
+      },
+    });
+    assertEquals(r.status, 422);
+    assertEquals(queryCalls, 0);
+    assertEquals(settleCalls, 0);
+  }
+
+  // 3. STK Query MerchantRequestID mismatch -> 422, zero settlement
+  let mismatchSettles = 0;
+  const rQueryMismatch = await handleDarajaStkNotice(
+    makeReq(JSON.stringify(makeSuccessPayload(1000))),
+    {
+      expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
+      findPendingByCheckoutId: () => Promise.resolve(basePending),
+      queryStkStatus: () =>
+        Promise.resolve({
+          responseCode: "0",
+          resultCode: "0",
+          resultDesc: "Success",
+          checkoutRequestId: "ws_CO_12345",
+          merchantRequestId: "99999-wrong-query-merchant",
+        }),
+      settlePayment: () => {
+        mismatchSettles++;
+        return Promise.resolve({});
+      },
+    },
+  );
+  assertEquals(rQueryMismatch.status, 422);
+  assertEquals(mismatchSettles, 0);
+
+  // 4. STK Query omits MerchantRequestID ("") while persisted & CheckoutRequestID match -> succeeds once
+  let omittedSettles = 0;
+  const rQueryOmitted = await handleDarajaStkNotice(
+    makeReq(JSON.stringify(makeSuccessPayload(1000))),
+    {
+      expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
+      findPendingByCheckoutId: () => Promise.resolve(basePending),
+      queryStkStatus: () =>
+        Promise.resolve({
+          responseCode: "0",
+          resultCode: "0",
+          resultDesc: "Success",
+          checkoutRequestId: "ws_CO_12345",
+          merchantRequestId: "",
+        }),
+      settlePayment: () => {
+        omittedSettles++;
+        return Promise.resolve({ ok: true });
+      },
+    },
+  );
+  assertEquals(rQueryOmitted.status, 200);
+  assertEquals(omittedSettles, 1);
+
+  // 5. Cross-country/provider callback rejected (422, zero settlement)
+  let crossCountrySettles = 0;
+  const rCross = await handleDarajaStkNotice(
+    makeReq(JSON.stringify(makeSuccessPayload(1000))),
+    {
+      expectedToken: VALID_TOKEN,
+      expectedCountryCode: "KE",
+      expectedProvider: "mpesa_ke",
+      expectedCurrency: "KES",
+      findPendingByCheckoutId: () =>
+        Promise.resolve({
+          ...basePending,
+          countryCode: "TZ",
+          provider: "mpesa_tz",
+          currency: "TZS",
+        }),
+      queryStkStatus: () => {
+        throw new Error("should not query on cross-country mismatch");
+      },
+      settlePayment: () => {
+        crossCountrySettles++;
+        return Promise.resolve({});
+      },
+    },
+  );
+  assertEquals(rCross.status, 422);
+  assertEquals(crossCountrySettles, 0);
 });

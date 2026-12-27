@@ -70,6 +70,7 @@ class BillingRepository {
     required String targetPlanId,
     required String phoneNumber,
     required String idempotencyKey,
+    required String countryCode,
   }) async {
     _requireUser();
 
@@ -83,7 +84,14 @@ class BillingRepository {
       throw const DarajaValidationException('Invalid payment attempt key.');
     }
 
-    final normalizedMsisdn = normalizeKenyanMsisdn(phoneNumber);
+    final cfg = darajaConfigForCountry(countryCode);
+    if (cfg == null || !cfg.enabled) {
+      throw const DarajaValidationException(
+        'M-Pesa STK Push is not enabled for this country.',
+      );
+    }
+
+    final normalizedMsisdn = normalizeMsisdnForCountry(phoneNumber, cfg.countryCode);
 
     try {
       final response = await _client.functions
