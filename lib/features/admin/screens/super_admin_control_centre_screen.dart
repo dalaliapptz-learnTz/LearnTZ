@@ -84,6 +84,11 @@ class _SuperAdminControlCentreScreenState
             icon: Icons.public,
           ),
           AdminNavItem(
+            route: 'global-calendar',
+            label: 'Global Calendar',
+            icon: Icons.calendar_month_outlined,
+          ),
+          AdminNavItem(
             route: 'users',
             label: 'User Directory',
             icon: Icons.people_outline,
@@ -240,6 +245,10 @@ class _SuperAdminControlCentreScreenState
     }
     if (route == 'school-verification') {
       context.push(AppRoutes.adminSchoolVerification);
+      return;
+    }
+    if (route == 'global-calendar') {
+      context.push(AppRoutes.adminCalendar);
       return;
     }
 

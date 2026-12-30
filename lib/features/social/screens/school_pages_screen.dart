@@ -607,6 +607,26 @@ class _SchoolPublicPageScreenState
                       },
                     ),
                   OutlinedButton.icon(
+                    key: const Key('school_page_public_calendar_button'),
+                    onPressed: () {
+                      final rawCountry =
+                          (school['country_code']?.toString() ?? '')
+                              .trim()
+                              .toUpperCase();
+                      context.push(
+                        Uri(
+                          path: '/calendar',
+                          queryParameters: {
+                            'schoolPageId': widget.schoolPageId,
+                            if (rawCountry.isNotEmpty) 'country': rawCountry,
+                          },
+                        ).toString(),
+                      );
+                    },
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(l10n.schoolPagesViewCalendar),
+                  ),
+                  OutlinedButton.icon(
                     onPressed: () {
                       Clipboard.setData(
                         ClipboardData(text: '/schools/${widget.schoolPageId}'),

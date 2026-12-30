@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/utils/user_friendly_error.dart';
 import '../../core/widgets/post_timestamp.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../calendar/widgets/school_events_manage_tab.dart';
 import '../social/social_models.dart';
 import '../social/social_providers.dart';
 import '../social/social_repository.dart';
@@ -77,7 +79,7 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 7, vsync: this);
+    _tabs = TabController(length: 8, vsync: this);
     _loadAll();
     _loadGlobalFeed();
   }
@@ -471,14 +473,19 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          tabs: const [
-            Tab(text: 'Posts'),
-            Tab(text: 'Global Feed'),
-            Tab(text: 'Media & Docs'),
-            Tab(text: 'Profile & Settings'),
-            Tab(text: 'Comments'),
-            Tab(text: 'Staff'),
-            Tab(text: 'Analytics'),
+          tabs: [
+            const Tab(text: 'Posts'),
+            const Tab(text: 'Global Feed'),
+            const Tab(text: 'Media & Docs'),
+            const Tab(text: 'Profile & Settings'),
+            const Tab(text: 'Comments'),
+            const Tab(text: 'Staff'),
+            Tab(
+              text:
+                  AppLocalizations.of(context)?.schoolEventsTabTitle ??
+                  'Calendar & Events',
+            ),
+            const Tab(text: 'Analytics'),
           ],
         ),
       ),
@@ -491,6 +498,10 @@ class _SchoolPageManageScreenState extends ConsumerState<SchoolPageManageScreen>
           _buildProfileSettingsTab(p),
           _buildCommentsTab(),
           _buildStaffTab(),
+          SchoolEventsManageTab(
+            schoolPageId: widget.schoolPageId,
+            isSuspended: p['moderation_status'] == 'suspended',
+          ),
           _buildAnalyticsTab(),
         ],
       ),

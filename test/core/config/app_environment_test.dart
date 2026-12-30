@@ -77,13 +77,11 @@ void main() {
       );
     });
 
-    test('fromCompileTime does not silently default development to production', () {
+    test('fromCompileTime defaults bare flutter run to production', () {
       final env = AppEnvironment.fromCompileTime();
-      expect(env.name, AppEnvironmentName.development);
-      expect(
-        env.supabaseUrl,
-        isNot(contains('jmllsuohmllklzhmhiva.supabase.co')),
-      );
+      expect(env.name, AppEnvironmentName.production);
+      expect(env.hasSupabaseConfiguration, isTrue);
+      expect(env.supabaseUrl, AppEnvironment.defaultProductionSupabaseUrl);
     });
 
     test('validates email redirect URLs', () {
@@ -119,6 +117,43 @@ void main() {
         ),
         throwsFormatException,
       );
+    });
+
+    test('blocks development environment from targeting production Supabase', () {
+      expect(
+        () => AppEnvironment.fromValues(
+          environment: 'development',
+          supabaseUrl: 'https://jmllsuohmllklzhmhiva.supabase.co',
+          supabasePublishableKey: 'client-key',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('supports staging environment with HTTPS and rejects HTTP redirects', () {
+      final staging = AppEnvironment.fromValues(
+        environment: 'staging',
+        supabaseUrl: 'https://mhnyhjmgqvihkjakubcq.supabase.co',
+        supabasePublishableKey: 'client-key',
+        authRedirectUrl: 'https://mhnyhjmgqvihkjakubcq.supabase.co/auth/v1/callback',
+      );
+      expect(staging.name, AppEnvironmentName.staging);
+      expect(staging.hasSupabaseConfiguration, isTrue);
+
+      expect(
+        () => AppEnvironment.fromValues(
+          environment: 'staging',
+          supabaseUrl: 'https://mhnyhjmgqvihkjakubcq.supabase.co',
+          supabasePublishableKey: 'client-key',
+          authRedirectUrl: 'http://localhost:3000/auth/callback',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('fromCompileTime sets production redirect URL by default', () {
+      final env = AppEnvironment.fromCompileTime();
+      expect(env.authRedirectUrl, AppEnvironment.defaultProductionRedirectUrl);
     });
   });
 }

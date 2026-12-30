@@ -14,6 +14,7 @@ enabled = true
 site_url = "http://localhost:3000"
 additional_redirect_urls = [
   "http://localhost:3000/auth/callback",
+  "http://localhost:5056/auth/callback",
   "learntz://login-callback/"
 ]
 enable_signup = true

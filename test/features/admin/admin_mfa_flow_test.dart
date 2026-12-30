@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -117,6 +118,12 @@ void main() {
 
     expect(fakeRepo.enrollCalled, isTrue);
     expect(find.text('JBSWY3DPEHPK3PXP'), findsOneWidget);
+    expect(find.byKey(const Key('admin-mfa-setup-qr-card')), findsOneWidget);
+    final qrWidget = tester.widget<QrImageView>(
+      find.byKey(const Key('admin-mfa-setup-qr-image')),
+    );
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(qrWidget.size, 196);
 
     // Non-6-digit code is rejected locally before calling backend.
     await tester.enterText(

@@ -16,6 +16,8 @@ import '../../features/admin/screens/teacher_verification_review_screen.dart';
 import '../../features/auth/auth_screens.dart';
 import '../../features/billing/plan_selection_screen.dart';
 import '../../features/billing/subscription_screen.dart';
+import '../../features/calendar/screens/applicable_calendar_screen.dart';
+import '../../features/calendar/screens/global_calendar_admin_screen.dart';
 import '../../features/content_studio/lesson_authoring_models.dart';
 import '../../features/content_studio/screens/academic_review_queue_screen.dart';
 import '../../features/content_studio/screens/author_new_lesson_screen.dart';
@@ -99,6 +101,7 @@ import '../../features/welcome/welcome_screen.dart';
 import '../../shared/widgets/app_scaffold.dart';
 
 const Set<String> _adminMfaProtectedStaffRoutes = {
+  AppRoutes.adminCalendar,
   AppRoutes.curriculumAdmin,
   AppRoutes.contentStudio,
   AppRoutes.academicReviewQueue,
@@ -134,6 +137,7 @@ abstract final class AppRoutes {
   static const onboardingAddChild = '/onboarding/add-child';
   static const onboardingConfirm = '/onboarding/confirm';
   static const help = '/help';
+  static const calendar = '/calendar';
   static const signIn = '/sign-in';
   static const signUp = '/register';
   static const verifyEmail = '/verify-email';
@@ -185,6 +189,7 @@ abstract final class AppRoutes {
       '/admin/verification/$applicationId';
   static const adminTeacherAccess = '/admin/teacher-access';
   static const adminSchoolVerification = '/admin/school-pages';
+  static const adminCalendar = '/admin/calendar';
   static String adminTeacherAccessDetail(String applicationId) =>
       '/admin/teacher-access/$applicationId';
   static const curriculumAdmin = '/admin/curriculum';
@@ -940,6 +945,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.adminSchoolVerification,
             builder: (context, state) => const SchoolVerificationAdminScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.adminCalendar,
+            builder: (context, state) => GlobalCalendarAdminScreen(
+              initialCountryCode: state.uri.queryParameters['country'],
+              initialAcademicYear: int.tryParse(
+                state.uri.queryParameters['year'] ?? '',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.calendar,
+            builder: (context, state) => ApplicableCalendarScreen(
+              initialCountryCode: state.uri.queryParameters['country'],
+              initialAcademicYear: int.tryParse(
+                state.uri.queryParameters['year'] ?? '',
+              ),
+              schoolPageId: state.uri.queryParameters['schoolPageId'],
+              administrativeAreaId: state.uri.queryParameters['areaId'],
+              learnerId: state.uri.queryParameters['learnerId'],
+            ),
           ),
           GoRoute(
             path: '/admin/teacher-access/:applicationId',

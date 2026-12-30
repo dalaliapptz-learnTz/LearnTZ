@@ -9,11 +9,13 @@ class CountryConfiguration {
     required this.educationSystem,
     required this.supportedLanguageCodes,
     required this.isDefault,
+    this.defaultTimezone,
   });
 
   factory CountryConfiguration.fromJson(Map<String, dynamic> json) {
+    final code = json['country_code'] as String;
     return CountryConfiguration(
-      countryCode: json['country_code'] as String,
+      countryCode: code,
       displayName: json['display_name'] as String,
       productName: json['product_name'] as String,
       primaryBrandColor: (json['primary_brand_color'] as num).toInt(),
@@ -23,6 +25,10 @@ class CountryConfiguration {
       supportedLanguageCodes: (json['supported_language_codes'] as List)
           .cast<String>(),
       isDefault: json['is_default'] as bool? ?? false,
+      defaultTimezone:
+          (json['default_timezone'] as String?)?.trim().isNotEmpty == true
+          ? (json['default_timezone'] as String).trim()
+          : defaultTimezoneFor(code),
     );
   }
 
@@ -35,6 +41,18 @@ class CountryConfiguration {
   final String educationSystem;
   final List<String> supportedLanguageCodes;
   final bool isDefault;
+  final String? defaultTimezone;
+
+  /// Authoritative IANA timezone for this country.
+  String get resolvedTimezone =>
+      (defaultTimezone != null && defaultTimezone!.trim().isNotEmpty)
+      ? defaultTimezone!.trim()
+      : defaultTimezoneFor(countryCode);
+
+  /// Static lookup of the default IANA timezone for a country code.
+  static String defaultTimezoneFor(String countryCode) =>
+      _countryTimezones[countryCode.trim().toUpperCase()] ??
+      'Africa/Dar_es_Salaam';
 
   /// Emoji flag for this country's phone/identity UI.
   String get flagEmoji => _countryFlags[countryCode] ?? '🌍';
@@ -105,6 +123,15 @@ class CountryConfiguration {
     'RW': '+250',
     'BI': '+257',
     'SS': '+211',
+  };
+
+  static const Map<String, String> _countryTimezones = {
+    'TZ': 'Africa/Dar_es_Salaam',
+    'KE': 'Africa/Nairobi',
+    'UG': 'Africa/Kampala',
+    'RW': 'Africa/Kigali',
+    'BI': 'Africa/Bujumbura',
+    'SS': 'Africa/Juba',
   };
 }
 

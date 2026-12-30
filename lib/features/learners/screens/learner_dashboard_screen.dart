@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/utils/user_friendly_error.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../billing/entitlement_models.dart';
 import '../../billing/entitlement_providers.dart';
 import '../../billing/widgets/entitlement_widgets.dart';
@@ -320,6 +321,24 @@ class LearnerDashboardScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.calendar_month_outlined,
+                  color: LearnTzColors.primary,
+                ),
+                tooltip:
+                    AppLocalizations.of(context)?.applicableCalendarTitle ??
+                    'Calendar',
+                onPressed: () => context.push(
+                  Uri(
+                    path: AppRoutes.calendar,
+                    queryParameters: {
+                      'country': learner.countryCode,
+                      'learnerId': learner.id,
+                    },
+                  ).toString(),
                 ),
               ),
               // Exit child mode / sign out button

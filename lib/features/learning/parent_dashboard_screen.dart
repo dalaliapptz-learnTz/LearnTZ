@@ -161,10 +161,36 @@ class ParentDashboardScreen extends ConsumerWidget {
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: () => context.push(AppRoutes.parentSocial),
-                  icon: const Icon(Icons.public, size: 18),
-                  label: const Text('Parent Social'),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        final activeLearner = ref.read(activeLearnerProvider);
+                        if (activeLearner != null) {
+                          context.push(
+                            Uri(
+                              path: AppRoutes.calendar,
+                              queryParameters: {
+                                'country': activeLearner.countryCode,
+                                'learnerId': activeLearner.id,
+                              },
+                            ).toString(),
+                          );
+                        } else {
+                          context.push(AppRoutes.calendar);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                      label: Text(l10n.applicableCalendarTitle),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push(AppRoutes.parentSocial),
+                      icon: const Icon(Icons.public, size: 18),
+                      label: const Text('Parent Social'),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 16),

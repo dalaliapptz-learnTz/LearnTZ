@@ -8,10 +8,18 @@ class AppEnvironment {
     required this.authRedirectUrl,
   });
 
+  static const String defaultProductionSupabaseUrl =
+      'https://jmllsuohmllklzhmhiva.supabase.co';
+  static const String defaultProductionPublishableKey =
+      'sb_publishable_bicPB5xPkjcNeKpuG4fVjg_GnpVQtXp';
+  static const String defaultProductionRedirectUrl =
+      'https://jmllsuohmllklzhmhiva.supabase.co/auth/v1/callback';
+
   factory AppEnvironment.fromCompileTime() {
+    const hasExplicitEnv = bool.hasEnvironment('APP_ENV');
     const rawName = String.fromEnvironment(
       'APP_ENV',
-      defaultValue: 'development',
+      defaultValue: 'production',
     );
     const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
     const supabasePublishableKey = String.fromEnvironment(
@@ -21,17 +29,25 @@ class AppEnvironment {
       'SUPABASE_AUTH_REDIRECT_URL',
     );
 
-    // Never silently default development to production Supabase.
-    // Developers must pass explicit --dart-define / --dart-define-from-file
-    // values (e.g. config/staging.json or local Supabase).
-    final effectiveUrl = supabaseUrl.isNotEmpty ? supabaseUrl : null;
-    final effectiveKey =
-        supabasePublishableKey.isNotEmpty ? supabasePublishableKey : null;
+    final useDefaultProduction =
+        !hasExplicitEnv &&
+        rawName == 'production' &&
+        supabaseUrl.isEmpty &&
+        supabasePublishableKey.isEmpty;
+
+    final effectiveUrl = supabaseUrl.isNotEmpty
+        ? supabaseUrl
+        : (useDefaultProduction ? defaultProductionSupabaseUrl : null);
+    final effectiveKey = supabasePublishableKey.isNotEmpty
+        ? supabasePublishableKey
+        : (useDefaultProduction ? defaultProductionPublishableKey : null);
     final effectiveRedirect = authRedirectUrl.isNotEmpty
         ? authRedirectUrl
-        : (rawName == 'development'
-              ? 'http://localhost:5056/auth/callback'
-              : null);
+        : (useDefaultProduction
+              ? defaultProductionRedirectUrl
+              : (rawName == 'development'
+                    ? 'http://localhost:3000/auth/callback'
+                    : null));
 
     return AppEnvironment.fromValues(
       environment: rawName,
@@ -60,17 +76,26 @@ class AppEnvironment {
 
     if (hasUrl != hasKey) {
       throw const FormatException(
-        'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together.',
+        'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together '
+        '(pass --dart-define-from-file=config/development.json or both --dart-define flags).',
       );
     }
     if (name == AppEnvironmentName.production && (!hasUrl || !hasKey)) {
       throw const FormatException(
-        'Production builds require both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.',
+        'Production builds require both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY '
+        '(pass --dart-define-from-file=config/production.json).',
       );
     }
 
     if (hasUrl) {
       final uri = Uri.tryParse(normalizedUrl!);
+      if (name == AppEnvironmentName.development &&
+          uri?.host == 'jmllsuohmllklzhmhiva.supabase.co') {
+        throw const FormatException(
+          'Development environment cannot target the production Supabase project. '
+          'Use config/development.json (local Supabase) or APP_ENV=staging.',
+        );
+      }
       final isLocalDevelopmentEndpoint =
           uri != null &&
           name == AppEnvironmentName.development &&
