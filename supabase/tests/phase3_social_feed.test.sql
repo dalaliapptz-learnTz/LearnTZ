@@ -15,7 +15,7 @@ select has_table('public', 'saved_posts', 'saved_posts table should exist');
 select has_table('public', 'learner_follows', 'learner_follows table should exist');
 select has_table('public', 'learner_blocks', 'learner_blocks table should exist');
 
-select has_function('public', 'create_social_post', ARRAY['uuid', 'text', 'text', 'text', 'uuid', 'uuid', 'text[]'], 'create_social_post should exist');
+select has_function('public', 'create_social_post', ARRAY['uuid', 'text', 'text', 'text', 'uuid', 'uuid', 'text[]', 'uuid'], 'create_social_post should exist (Phase 3 community-aware signature)');
 select has_function('public', 'toggle_post_reaction', ARRAY['uuid', 'uuid', 'text'], 'toggle_post_reaction should exist');
 select has_function('public', 'add_post_comment', ARRAY['uuid', 'uuid', 'text', 'uuid'], 'add_post_comment should exist');
 select has_function('public', 'toggle_save_post', ARRAY['uuid', 'uuid'], 'toggle_save_post should exist');

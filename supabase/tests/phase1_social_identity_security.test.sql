@@ -377,9 +377,12 @@ select public.update_learner_social_profile(
   'public'
 );
 select set_config('request.jwt.claim.sub', 'c1000000-0000-0000-0000-000000000002', true);
-select is(
-  public.get_social_feed(current_setting('test.learner_b')::uuid) -> 0 ->> 'id',
-  current_setting('test.post_public'),
+-- Phase 3: feed order is (created_at desc, id desc); both posts may share a
+-- timestamp, so assert membership rather than a positional assumption.
+select ok(exists (
+  select 1 from jsonb_array_elements(public.get_social_feed(current_setting('test.learner_b')::uuid)) post
+  where post ->> 'id' = current_setting('test.post_public')
+),
   'Authorized same-country learner sees an eligible feed post'
 );
 select set_config('request.jwt.claim.sub', 'c1000000-0000-0000-0000-000000000001', true);

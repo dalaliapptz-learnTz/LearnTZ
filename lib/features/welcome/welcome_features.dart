@@ -5,10 +5,6 @@ import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 
-const _teal = Color(0xFF0D9488);
-const _tealTint = Color(0xFFF0FDFA);
-const _tealBorder = Color(0xFF99F6E4);
-
 /// Four core learning feature cards with real destinations.
 class WelcomeFeatures extends StatelessWidget {
   const WelcomeFeatures({super.key, required this.l10n});
@@ -36,9 +32,9 @@ class WelcomeFeatures extends StatelessWidget {
       ),
       _FeatureCardData(
         icon: Icons.quiz_rounded,
-        iconColor: LearnTzColors.secondary,
-        cardTintColor: LearnTzColors.secondary50,
-        borderColor: LearnTzColors.secondary200,
+        iconColor: LearnTzColors.primary,
+        cardTintColor: LearnTzColors.surface,
+        borderColor: LearnTzColors.border,
         imageAsset: 'assets/images/welcome/feature_practice.jpg',
         badge: l10n.featurePracticeBadge,
         title: l10n.featurePracticeTitle,
@@ -48,9 +44,9 @@ class WelcomeFeatures extends StatelessWidget {
       ),
       _FeatureCardData(
         icon: Icons.assignment_turned_in_rounded,
-        iconColor: LearnTzColors.accent600,
-        cardTintColor: LearnTzColors.accent50,
-        borderColor: LearnTzColors.accent200,
+        iconColor: LearnTzColors.primary,
+        cardTintColor: LearnTzColors.surface,
+        borderColor: LearnTzColors.border,
         imageAsset: 'assets/images/welcome/feature_exams.jpg',
         badge: l10n.featureExamsBadge,
         title: l10n.featureExamsTitle,
@@ -60,9 +56,9 @@ class WelcomeFeatures extends StatelessWidget {
       ),
       _FeatureCardData(
         icon: Icons.insights_rounded,
-        iconColor: _teal,
-        cardTintColor: _tealTint,
-        borderColor: _tealBorder,
+        iconColor: LearnTzColors.primary,
+        cardTintColor: LearnTzColors.surface,
+        borderColor: LearnTzColors.border,
         imageAsset: 'assets/images/welcome/feature_analytics.jpg',
         badge: l10n.featureAnalyticsBadge,
         title: l10n.featureAnalyticsTitle,
@@ -96,44 +92,62 @@ class WelcomeFeatures extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               if (isDesktop)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (int i = 0; i < cards.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 16),
-                      Expanded(
-                        child: _FeatureCard(data: cards[i], isCompact: false),
-                      ),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int i = 0; i < cards.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 16),
+                        Expanded(
+                          child: _FeatureCard(data: cards[i], isCompact: false),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 )
               else
                 Column(
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _FeatureCard(data: cards[0], isCompact: true),
-                        ),
-                        SizedBox(width: isNarrow ? 8 : 12),
-                        Expanded(
-                          child: _FeatureCard(data: cards[1], isCompact: true),
-                        ),
-                      ],
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _FeatureCard(
+                              data: cards[0],
+                              isCompact: true,
+                            ),
+                          ),
+                          SizedBox(width: isNarrow ? 8 : 12),
+                          Expanded(
+                            child: _FeatureCard(
+                              data: cards[1],
+                              isCompact: true,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     SizedBox(height: isNarrow ? 8 : 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _FeatureCard(data: cards[2], isCompact: true),
-                        ),
-                        SizedBox(width: isNarrow ? 8 : 12),
-                        Expanded(
-                          child: _FeatureCard(data: cards[3], isCompact: true),
-                        ),
-                      ],
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _FeatureCard(
+                              data: cards[2],
+                              isCompact: true,
+                            ),
+                          ),
+                          SizedBox(width: isNarrow ? 8 : 12),
+                          Expanded(
+                            child: _FeatureCard(
+                              data: cards[3],
+                              isCompact: true,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -198,11 +212,7 @@ class _FeatureCardState extends State<_FeatureCard> {
         duration: const Duration(milliseconds: 220),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Colors.white, data.cardTintColor],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
+          color: LearnTzColors.surface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: _isHovered ? data.iconColor : data.borderColor,
@@ -223,7 +233,6 @@ class _FeatureCardState extends State<_FeatureCard> {
             borderRadius: BorderRadius.circular(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 AspectRatio(
                   aspectRatio: isCompact ? 16 / 8.5 : 16 / 10,
@@ -322,12 +331,12 @@ class _FeatureCardState extends State<_FeatureCard> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: EdgeInsets.all(isCompact ? 8 : 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.all(isCompact ? 8 : 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       Text(
                         data.title,
                         maxLines: 2,
@@ -351,6 +360,7 @@ class _FeatureCardState extends State<_FeatureCard> {
                         ),
                       ),
                       SizedBox(height: isCompact ? 6 : 14),
+                      const Spacer(),
                       Container(
                         padding: EdgeInsets.symmetric(
                           horizontal: isCompact ? 8 : 12,
@@ -375,6 +385,7 @@ class _FeatureCardState extends State<_FeatureCard> {
                       ),
                     ],
                   ),
+                ),
                 ),
               ],
             ),

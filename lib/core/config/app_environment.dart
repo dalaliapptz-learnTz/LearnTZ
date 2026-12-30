@@ -8,10 +8,18 @@ class AppEnvironment {
     required this.authRedirectUrl,
   });
 
+  static const String defaultProductionSupabaseUrl =
+      'https://jmllsuohmllklzhmhiva.supabase.co';
+  static const String defaultProductionPublishableKey =
+      'sb_publishable_bicPB5xPkjcNeKpuG4fVjg_GnpVQtXp';
+  static const String defaultProductionRedirectUrl =
+      'https://jmllsuohmllklzhmhiva.supabase.co/auth/v1/callback';
+
   factory AppEnvironment.fromCompileTime() {
+    const hasExplicitEnv = bool.hasEnvironment('APP_ENV');
     const rawName = String.fromEnvironment(
       'APP_ENV',
-      defaultValue: 'development',
+      defaultValue: 'production',
     );
     const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
     const supabasePublishableKey = String.fromEnvironment(
@@ -21,22 +29,25 @@ class AppEnvironment {
       'SUPABASE_AUTH_REDIRECT_URL',
     );
 
-    // Default development to hosted remote Supabase if not explicitly overridden
+    final useDefaultProduction =
+        !hasExplicitEnv &&
+        rawName == 'production' &&
+        supabaseUrl.isEmpty &&
+        supabasePublishableKey.isEmpty;
+
     final effectiveUrl = supabaseUrl.isNotEmpty
         ? supabaseUrl
-        : (rawName == 'development'
-            ? 'https://jmllsuohmllklzhmhiva.supabase.co'
-            : null);
+        : (useDefaultProduction ? defaultProductionSupabaseUrl : null);
     final effectiveKey = supabasePublishableKey.isNotEmpty
         ? supabasePublishableKey
-        : (rawName == 'development'
-            ? 'sb_publishable_bicPB5xPkjcNeKpuG4fVjg_GnpVQtXp'
-            : null);
+        : (useDefaultProduction ? defaultProductionPublishableKey : null);
     final effectiveRedirect = authRedirectUrl.isNotEmpty
         ? authRedirectUrl
-        : (rawName == 'development'
-            ? 'http://localhost:5056/auth/callback'
-            : null);
+        : (useDefaultProduction
+              ? defaultProductionRedirectUrl
+              : (rawName == 'development'
+                    ? 'http://localhost:3000/auth/callback'
+                    : null));
 
     return AppEnvironment.fromValues(
       environment: rawName,
@@ -65,12 +76,26 @@ class AppEnvironment {
 
     if (hasUrl != hasKey) {
       throw const FormatException(
-        'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together.',
+        'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together '
+        '(pass --dart-define-from-file=config/development.json or both --dart-define flags).',
+      );
+    }
+    if (name == AppEnvironmentName.production && (!hasUrl || !hasKey)) {
+      throw const FormatException(
+        'Production builds require both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY '
+        '(pass --dart-define-from-file=config/production.json).',
       );
     }
 
     if (hasUrl) {
       final uri = Uri.tryParse(normalizedUrl!);
+      if (name == AppEnvironmentName.development &&
+          uri?.host == 'jmllsuohmllklzhmhiva.supabase.co') {
+        throw const FormatException(
+          'Development environment cannot target the production Supabase project. '
+          'Use config/development.json (local Supabase) or APP_ENV=staging.',
+        );
+      }
       final isLocalDevelopmentEndpoint =
           uri != null &&
           name == AppEnvironmentName.development &&
@@ -124,6 +149,19 @@ class AppEnvironment {
   final String? supabaseUrl;
   final String? supabasePublishableKey;
   final String? authRedirectUrl;
+
+  /// Demo mode: set at build time with
+  /// `--dart-define=LEARNTZ_DEMO=true`. Gates demo banner/chips client-side;
+  /// server treats demo rows as ordinary rows flagged `is_demo`.
+  static const bool isDemoMode = bool.fromEnvironment(
+    'LEARNTZ_DEMO',
+    defaultValue: false,
+  );
+
+  /// Whether demo-flagged rows may be included in feeds/lists. Production
+  /// builds (no `LEARNTZ_DEMO`) always exclude demo data; demo builds opt in
+  /// explicitly. Never hardcode `true` at call sites.
+  static const bool includeDemoInFeed = isDemoMode;
 
   bool get hasSupabaseConfiguration =>
       supabaseUrl != null && supabasePublishableKey != null;

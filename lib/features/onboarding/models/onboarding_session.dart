@@ -14,6 +14,7 @@ class OnboardingSession {
     this.isPhoneVerified = false,
     this.acceptedTerms = false,
     this.acceptedPrivacy = false,
+    this.accountRole,
     required this.lastUpdated,
   });
 
@@ -27,6 +28,10 @@ class OnboardingSession {
   final bool isPhoneVerified;
   final bool acceptedTerms;
   final bool acceptedPrivacy;
+  /// The account role the user explicitly selected during onboarding:
+  /// `'parent'` or `'teacher'`, or null when not yet chosen. Role selection
+  /// is mandatory — the onboarding flow must not proceed without it.
+  final String? accountRole;
   final DateTime lastUpdated;
 
   static OnboardingSession initial() {
@@ -46,6 +51,8 @@ class OnboardingSession {
     bool? isPhoneVerified,
     bool? acceptedTerms,
     bool? acceptedPrivacy,
+    String? accountRole,
+    bool clearAccountRole = false,
     DateTime? lastUpdated,
   }) {
     return OnboardingSession(
@@ -59,6 +66,7 @@ class OnboardingSession {
       isPhoneVerified: isPhoneVerified ?? this.isPhoneVerified,
       acceptedTerms: acceptedTerms ?? this.acceptedTerms,
       acceptedPrivacy: acceptedPrivacy ?? this.acceptedPrivacy,
+      accountRole: clearAccountRole ? null : (accountRole ?? this.accountRole),
       lastUpdated: lastUpdated ?? DateTime.now(),
     );
   }
@@ -66,6 +74,7 @@ class OnboardingSession {
   Map<String, dynamic> toJson() {
     return {
       'step': step.serializedName,
+      'account_role': accountRole,
       'country_code': countryCode,
       'country_name': countryName,
       'parent_full_name': parentFullName,
@@ -82,6 +91,7 @@ class OnboardingSession {
   factory OnboardingSession.fromJson(Map<String, dynamic> json) {
     return OnboardingSession(
       step: OnboardingStep.fromSerialized(json['step'] as String?),
+      accountRole: json['account_role'] as String?,
       countryCode: json['country_code'] as String? ?? 'TZ',
       countryName: json['country_name'] as String? ?? 'Tanzania',
       parentFullName: json['parent_full_name'] as String?,

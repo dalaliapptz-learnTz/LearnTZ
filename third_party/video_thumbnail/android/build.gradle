@@ -1,0 +1,50 @@
+// LearnTZ vendored fix (Android release build recovery, Phase 8).
+//
+// Upstream video_thumbnail 0.5.6 (the latest publish on pub.dev) ships a
+// legacy Gradle script that cannot be evaluated by Gradle 9.5 / AGP 9.1.1:
+//   * jcenter() was removed from Gradle (fails at evaluation), and
+//   * the dead buildscript classpath (AGP 4.1.0) is unnecessary because the
+//     host project declares AGP/Kotlin versions in settings.gradle.kts.
+// This copy keeps the upstream Java sources and Dart API byte-identical and
+// only modernizes this build script so the plugin conforms to the host
+// project's toolchain:
+//
+//   * repositories come from the host's allprojects/settings configuration
+//     (google() + mavenCentral());
+//   * compileSdk follows the host Flutter tooling default;
+//   * minSdk 21 matches the host app's flutter.minSdkVersion floor
+//     (upstream declared 16, below every supported Flutter Android app);
+//   * Java 17 matches the host app's compileOptions.
+//
+// When upstream publishes a Gradle-9-compatible release, this vendored copy
+// can be dropped and the dependency_override in the root pubspec.yaml
+// removed.
+
+apply plugin: 'com.android.library'
+
+android {
+    if (project.hasProperty('flutterExportedPlugins')) {
+        compileSdkVersion flutter.compileSdkVersion
+    } else {
+        compileSdkVersion 36
+    }
+    namespace 'xyz.justsoft.video_thumbnail'
+
+    defaultConfig {
+        minSdkVersion 21
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        disable 'InvalidPackage'
+    }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.9.1'
+}

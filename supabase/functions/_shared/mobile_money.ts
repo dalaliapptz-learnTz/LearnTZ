@@ -99,6 +99,19 @@ export function constantTimeHexEquals(a: string, b: string): boolean {
   return diff === 0;
 }
 
+export class WebhookSettlementError extends Error {
+  readonly statusCode: number;
+  readonly publicMessage: string;
+  readonly category: string;
+
+  constructor(statusCode: number, publicMessage: string, category: string) {
+    super(publicMessage);
+    this.statusCode = statusCode;
+    this.publicMessage = publicMessage;
+    this.category = category;
+  }
+}
+
 export async function verifyWebhookHmacSignature(params: {
   secret: string;
   signatureHeader: string | null;
@@ -112,20 +125,21 @@ export async function verifyWebhookHmacSignature(params: {
     return { ok: false, reason: "Missing or malformed HMAC signature" };
   }
 
-  let signedMessage = params.rawBody;
-  if (params.timestampHeader) {
-    const parsedTs = Number(params.timestampHeader);
-    if (!Number.isFinite(parsedTs)) {
-      return { ok: false, reason: "Invalid webhook timestamp header" };
-    }
-    const now = params.nowSeconds ?? Math.floor(Date.now() / 1000);
-    const maxSkew = params.maxSkewSeconds ?? 300;
-    if (Math.abs(now - parsedTs) > maxSkew) {
-      return { ok: false, reason: "Webhook timestamp outside allowed window" };
-    }
-    signedMessage = `${params.timestampHeader}.${params.rawBody}`;
+  const rawTs = params.timestampHeader?.trim() ?? "";
+  if (!/^\d+$/.test(rawTs)) {
+    return { ok: false, reason: "Missing or invalid webhook timestamp header" };
+  }
+  const parsedTs = Number(rawTs);
+  if (!Number.isSafeInteger(parsedTs) || parsedTs <= 0) {
+    return { ok: false, reason: "Invalid webhook timestamp header" };
+  }
+  const now = params.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const maxSkew = params.maxSkewSeconds ?? 300;
+  if (Math.abs(now - parsedTs) > maxSkew) {
+    return { ok: false, reason: "Webhook timestamp outside allowed window" };
   }
 
+  const signedMessage = `${rawTs}.${params.rawBody}`;
   const expected = await computeHmacSha256Hex(params.secret, signedMessage);
   if (!constantTimeHexEquals(signature, expected)) {
     return { ok: false, reason: "Invalid webhook HMAC signature" };
@@ -252,11 +266,57 @@ export async function handleMobileMoneyWebhookRequest(
   req: Request,
   deps: WebhookDependencies,
 ): Promise<Response> {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { status: 200 });
+  }
   if (req.method !== "POST") {
     return jsonResponse(405, { error: "Method not allowed" });
   }
 
+  const signatureHeader =
+    req.headers.get("x-learntz-signature") ?? req.headers.get("x-webhook-signature");
+  const timestampHeader = req.headers.get("x-learntz-timestamp");
+
+  // Validate signature & timestamp header shape and skew BEFORE JSON parsing or DB access.
+  const preSig = signatureHeader?.replace(/^sha256=/i, "").trim();
+  if (!preSig || !/^[0-9a-fA-F]{64}$/.test(preSig)) {
+    return jsonResponse(401, { error: "Missing or malformed HMAC signature" });
+  }
+  const rawTs = timestampHeader?.trim() ?? "";
+  if (!/^\d+$/.test(rawTs)) {
+    return jsonResponse(401, { error: "Missing or invalid webhook timestamp header" });
+  }
+  const parsedTs = Number(rawTs);
+  if (!Number.isSafeInteger(parsedTs) || parsedTs <= 0) {
+    return jsonResponse(401, { error: "Invalid webhook timestamp header" });
+  }
+  const now = deps.nowSeconds ? deps.nowSeconds() : Math.floor(Date.now() / 1000);
+  if (Math.abs(now - parsedTs) > 300) {
+    return jsonResponse(401, { error: "Webhook timestamp outside allowed window" });
+  }
+
   const rawBody = await req.text();
+  const url = new URL(req.url);
+  const urlProvider = resolveProviderFromRequest(url, null);
+
+  // When provider is in the URL, verify full HMAC before parsing JSON.
+  if (urlProvider) {
+    const secret = deps.resolveSecret(urlProvider);
+    if (!secret) {
+      return jsonResponse(500, { error: "Webhook signing secret is not configured" });
+    }
+    const signatureCheck = await verifyWebhookHmacSignature({
+      secret,
+      signatureHeader,
+      timestampHeader,
+      rawBody,
+      nowSeconds: now,
+    });
+    if (!signatureCheck.ok) {
+      return jsonResponse(401, { error: signatureCheck.reason });
+    }
+  }
+
   let parsedBody: Record<string, unknown>;
   try {
     const decoded = JSON.parse(rawBody);
@@ -268,44 +328,49 @@ export async function handleMobileMoneyWebhookRequest(
     return jsonResponse(400, { error: "Malformed JSON webhook payload" });
   }
 
-  const url = new URL(req.url);
-  const provider = resolveProviderFromRequest(url, parsedBody);
+  const provider = urlProvider ?? resolveProviderFromRequest(url, parsedBody);
   if (!provider) {
     return jsonResponse(400, { error: "Unsupported or missing mobile money provider" });
   }
 
-  const secret = deps.resolveSecret(provider);
-  if (!secret) {
-    return jsonResponse(500, { error: "Webhook signing secret is not configured" });
-  }
-
-  const signatureCheck = await verifyWebhookHmacSignature({
-    secret,
-    signatureHeader:
-      req.headers.get("x-learntz-signature") ?? req.headers.get("x-webhook-signature"),
-    timestampHeader: req.headers.get("x-learntz-timestamp"),
-    rawBody,
-    nowSeconds: deps.nowSeconds ? deps.nowSeconds() : undefined,
-  });
-  if (!signatureCheck.ok) {
-    return jsonResponse(401, { error: signatureCheck.reason });
+  if (!urlProvider) {
+    const secret = deps.resolveSecret(provider);
+    if (!secret) {
+      return jsonResponse(500, { error: "Webhook signing secret is not configured" });
+    }
+    const signatureCheck = await verifyWebhookHmacSignature({
+      secret,
+      signatureHeader,
+      timestampHeader,
+      rawBody,
+      nowSeconds: now,
+    });
+    if (!signatureCheck.ok) {
+      return jsonResponse(401, { error: signatureCheck.reason });
+    }
   }
 
   let normalized: NormalizedCallback;
   try {
     normalized = normalizeMobileMoneyCallback(provider, parsedBody);
-  } catch (err) {
-    return jsonResponse(400, {
-      error: err instanceof Error ? err.message : "Invalid callback payload",
-    });
+  } catch {
+    return jsonResponse(400, { error: "Invalid callback payload" });
   }
 
   try {
     const result = await deps.settleWebhook(normalized);
     return jsonResponse(200, result);
   } catch (err) {
-    return jsonResponse(422, {
-      error: err instanceof Error ? err.message : "Webhook settlement failed",
-    });
+    if (err instanceof WebhookSettlementError) {
+      return jsonResponse(err.statusCode, { error: err.publicMessage });
+    }
+    console.error(JSON.stringify({
+      event: "mobile_money_webhook_settlement_error",
+      provider: normalized.provider,
+      reference: normalized.reference,
+      outcome: "internal_error",
+      status: 500,
+    }));
+    return jsonResponse(500, { error: "Internal settlement error" });
   }
 }

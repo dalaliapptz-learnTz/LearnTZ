@@ -5,7 +5,7 @@ import 'colors.dart';
 /// LearnTZ Design System 2.0 — Canonical Typography Tokens
 /// Single Source of Truth: tokens/learntz_design_tokens.json
 abstract final class LearnTzTypography {
-  static const headingFontFamily = 'Plus Jakarta Sans';
+  static const headingFontFamily = 'Inter';
   static const bodyFontFamily = 'Inter';
   static const monoFontFamily = 'JetBrains Mono';
 
@@ -20,27 +20,27 @@ abstract final class LearnTzTypography {
 
   static const h1 = TextStyle(
     fontFamily: headingFontFamily,
-    fontSize: 36,
+    fontSize: 24,
     fontWeight: FontWeight.w700,
-    height: 1.2,
-    letterSpacing: -0.5,
+    height: 1.25,
+    letterSpacing: -0.3,
     color: LearnTzColors.textPrimary,
   );
 
   static const h2 = TextStyle(
     fontFamily: headingFontFamily,
-    fontSize: 28,
-    fontWeight: FontWeight.w700,
-    height: 1.25,
-    letterSpacing: -0.25,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    letterSpacing: -0.2,
     color: LearnTzColors.textPrimary,
   );
 
   static const h3 = TextStyle(
     fontFamily: headingFontFamily,
-    fontSize: 22,
+    fontSize: 16,
     fontWeight: FontWeight.w600,
-    height: 1.3,
+    height: 1.35,
     color: LearnTzColors.textPrimary,
   );
 
@@ -78,8 +78,8 @@ abstract final class LearnTzTypography {
 
   static const caption = TextStyle(
     fontFamily: bodyFontFamily,
-    fontSize: 11,
-    fontWeight: FontWeight.w500,
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
     height: 1.4,
     letterSpacing: 0.2,
     color: LearnTzColors.textSecondary,

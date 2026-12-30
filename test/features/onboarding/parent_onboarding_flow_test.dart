@@ -3,8 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:learntz/app.dart';
+import 'package:learntz/core/state/app_providers.dart';
 import 'package:learntz/core/config/country_configuration.dart';
+import 'package:learntz/core/config/country_providers.dart';
 import 'package:learntz/core/routing/app_router.dart';
+import 'package:learntz/features/auth/auth_screens.dart';
+import 'package:learntz/l10n/generated/app_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:learntz/features/onboarding/models/child_draft.dart';
 import 'package:learntz/features/onboarding/models/onboarding_session.dart';
 import 'package:learntz/features/onboarding/models/onboarding_step.dart';
@@ -260,13 +265,40 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Create Parent Account'), findsOneWidget);
+      expect(find.text('Create your Account'), findsOneWidget);
+      expect(find.text('Create Parent Account'), findsNothing);
+      // The step header and Teacher copy are role-neutral too.
+      expect(find.textContaining('REGISTRATION'), findsOneWidget);
+      expect(find.text('STEP 2 OF 5: PARENT REGISTRATION'), findsNothing);
+      expect(find.text('Teach, share, connect and monetize'), findsOneWidget);
       expect(find.text('Child Privacy & Data Protection Guarantee'), findsOneWidget);
-      expect(find.text('Parent / Guardian Full Name'), findsOneWidget);
+      // Mandatory account-role selection is presented before registration.
+      expect(find.text('How would you like to use LearnTZ?'), findsOneWidget);
+      expect(find.text('Parent'), findsWidgets);
+      expect(find.text('Teacher'), findsWidgets);
+      expect(find.text('School'), findsWidgets);
+      expect(find.byKey(const Key('onboarding-role-parent')), findsOneWidget);
+      expect(find.byKey(const Key('onboarding-role-teacher')), findsOneWidget);
+      expect(find.byKey(const Key('onboarding-role-school')), findsOneWidget);
+      // All three role cards have equal heights even when a subtitle wraps.
+      final parentCardSize = tester.getSize(
+        find.byKey(const Key('onboarding-role-parent')),
+      );
+      final teacherCardSize = tester.getSize(
+        find.byKey(const Key('onboarding-role-teacher')),
+      );
+      final schoolCardSize = tester.getSize(
+        find.byKey(const Key('onboarding-role-school')),
+      );
+      expect(teacherCardSize.height, parentCardSize.height);
+      expect(schoolCardSize.height, parentCardSize.height);
+      expect(find.text('Full Name'), findsOneWidget);
       expect(find.text('Mobile Phone Number'), findsOneWidget);
       expect(find.text('Security Password'), findsOneWidget);
 
-      // Tap submit with empty fields
+      // Tap submit with empty fields (button is below the fold: scroll to it)
+      await tester.ensureVisible(find.text('Create Account & Verify Phone'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create Account & Verify Phone'));
       await tester.pumpAndSettle();
 
@@ -278,7 +310,46 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    testWidgets('OnboardingOtpScreen renders 6 PIN boxes, resend timer, and instant test fill', (
+    testWidgets('OnboardingRegisterScreen requires role selection before submit', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(body: OnboardingRegisterScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Fill valid details but do NOT select a role.
+      // Field order: full name, phone, email (optional), password, confirm.
+      final fields = find.byType(TextFormField);
+      await tester.ensureVisible(fields.at(0));
+      await tester.enterText(fields.at(0), 'Amina Mwangi');
+      await tester.enterText(fields.at(1), '712345678');
+      await tester.ensureVisible(fields.at(3));
+      await tester.enterText(fields.at(3), 'passw0rd123');
+      await tester.enterText(fields.at(4), 'passw0rd123');
+      await tester.ensureVisible(find.text('Create Account & Verify Phone'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Account & Verify Phone'));
+      await tester.pumpAndSettle();
+
+      // Blocked: mandatory role message is shown; no account created.
+      expect(
+        find.textContaining('choose how you would like to use LearnTZ'),
+        findsWidgets,
+      );
+
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    testWidgets('OnboardingOtpScreen renders 6 PIN boxes and resend timer (R-7: no sandbox test fill)', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 1000);
@@ -297,20 +368,13 @@ void main() {
       expect(find.byType(TextFormField), findsNWidgets(6));
       expect(find.text('Confirm & Continue'), findsOneWidget);
       expect(find.text('Edit Phone Number'), findsOneWidget);
-      expect(find.text('Instant Verification (Testing Mode)'), findsOneWidget);
-      expect(find.text('Quick Fill Test Code (123456)'), findsOneWidget);
-
-      await tester.tap(find.text('Quick Fill Test Code (123456)'));
-      await tester.pumpAndSettle();
+      // R-7: hard-coded sandbox OTP UI must not exist in any environment.
+      expect(find.text('Instant Verification (Testing Mode)'), findsNothing);
+      expect(find.text('Quick Fill Test Code (123456)'), findsNothing);
+      expect(find.byKey(const Key('quick_fill_otp_button')), findsNothing);
 
       final fields = tester.widgetList<TextFormField>(find.byType(TextFormField)).toList();
       expect(fields.length, 6);
-      expect(fields[0].controller?.text, '1');
-      expect(fields[1].controller?.text, '2');
-      expect(fields[2].controller?.text, '3');
-      expect(fields[3].controller?.text, '4');
-      expect(fields[4].controller?.text, '5');
-      expect(fields[5].controller?.text, '6');
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
@@ -430,5 +494,92 @@ void main() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
+
+    testWidgets(
+      'OnboardingRegisterScreen displays School option without overflow on mobile',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(body: OnboardingRegisterScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final schoolCard = find.byKey(const Key('onboarding-role-school'));
+        expect(schoolCard, findsOneWidget);
+        await tester.ensureVisible(schoolCard);
+        await tester.tap(schoolCard);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'SignUpScreen displays Parent, Teacher, and School options on desktop and mobile',
+      (tester) async {
+        final fakeClient = SupabaseClient(
+          'http://127.0.0.1:54321',
+          'test-anon-key',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        );
+        const tz = CountryConfiguration(
+          countryCode: 'TZ',
+          displayName: 'Tanzania',
+          productName: 'LearnTZ',
+          primaryBrandColor: 0xFF0F4C81,
+          accentBrandColor: 0xFF15803D,
+          currencyCode: 'TZS',
+          educationSystem: 'TIE',
+          supportedLanguageCodes: ['en', 'sw'],
+          isDefault: true,
+        );
+
+        for (final size in const [
+          Size(1024, 900),
+          Size(500, 900),
+          Size(360, 800),
+        ]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                supabaseClientProvider.overrideWithValue(fakeClient),
+                countriesProvider.overrideWith((ref) async => const [tz]),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const Scaffold(body: SignUpScreen()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(const Key('signup-role-parent')), findsOneWidget);
+          expect(find.byKey(const Key('signup-role-teacher')), findsOneWidget);
+          expect(find.byKey(const Key('signup-role-school')), findsOneWidget);
+
+          final schoolFinder = find.byKey(const Key('signup-role-school'));
+          await tester.ensureVisible(schoolFinder);
+          await tester.tap(schoolFinder);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      },
+    );
   });
 }

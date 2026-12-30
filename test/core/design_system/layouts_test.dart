@@ -27,7 +27,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationBar), findsOneWidget);
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.bottomNavigationBar, isNotNull);
       expect(find.text('5 Days'), findsOneWidget);
       expect(find.text('Learner Mobile View'), findsOneWidget);
 

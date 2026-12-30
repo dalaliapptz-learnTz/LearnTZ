@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 
@@ -231,7 +232,7 @@ class _ContentMediaLibraryScreenState
               ),
               error: (err, _) => Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Failed to load media assets: $err'),
+                child: Text(formatUserFriendlyError(err)),
               ),
             ),
           ],
@@ -241,7 +242,9 @@ class _ContentMediaLibraryScreenState
   }
 
   Widget _buildAssetCard(BuildContext context, MediaAssetItem asset) {
-    final sizeKb = (asset.fileSizeBytes / 1024).toStringAsFixed(1);
+    final sizeLabel = asset.fileSizeBytes > 0
+        ? '${(asset.fileSizeBytes / 1024).toStringAsFixed(1)} KB'
+        : 'Unknown';
     final markdownSnippet =
         '![${asset.title.replaceAll('"', '')}](${asset.fileUrl})';
 
@@ -315,7 +318,7 @@ class _ContentMediaLibraryScreenState
               overflow: TextOverflow.ellipsis,
             ),
           Text(
-            'Size: $sizeKb KB',
+            'Size: $sizeLabel',
             style: LearnTzTypography.caption,
           ),
           const Spacer(),
@@ -415,7 +418,6 @@ class _AddMediaAssetDialogState extends ConsumerState<_AddMediaAssetDialog> {
         altText: _altTextController.text.trim().isEmpty
             ? null
             : _altTextController.text.trim(),
-        fileSizeBytes: 102400, // placeholder size
       );
 
       widget.onSaved();
@@ -423,7 +425,7 @@ class _AddMediaAssetDialogState extends ConsumerState<_AddMediaAssetDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage = formatUserFriendlyError(e);
           _isSaving = false;
         });
       }

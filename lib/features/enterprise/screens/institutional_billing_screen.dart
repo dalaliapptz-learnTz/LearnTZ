@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class InstitutionalBillingScreen extends ConsumerWidget {
-  const InstitutionalBillingScreen({
-    required this.orgId,
-    super.key,
-  });
+  const InstitutionalBillingScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -31,7 +29,10 @@ class InstitutionalBillingScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -91,8 +92,7 @@ class InstitutionalBillingScreen extends ConsumerWidget {
                       variant: AppButtonVariant.primary,
                       size: AppButtonSize.md,
                       icon: Icons.people_outline,
-                      onPressed: () =>
-                          context.push('/workspace/$orgId/staff'),
+                      onPressed: () => context.push('/workspace/$orgId/staff'),
                     ),
                   ],
                 ),
@@ -138,8 +138,7 @@ class InstitutionalBillingScreen extends ConsumerWidget {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Billing Cycle: ${sub.billingCycle.toUpperCase()} • Currency: ${sub.currency}',
-                                    style:
-                                        LearnTzTypography.bodySmall.copyWith(
+                                    style: LearnTzTypography.bodySmall.copyWith(
                                       color: LearnTzColors.textSecondary,
                                     ),
                                   ),
@@ -217,10 +216,10 @@ class InstitutionalBillingScreen extends ConsumerWidget {
                                     ),
                                     Text(
                                       sub.taxId!,
-                                      style:
-                                          LearnTzTypography.bodyLarge.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: LearnTzTypography.bodyLarge
+                                          .copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -303,8 +302,7 @@ class InstitutionalBillingScreen extends ConsumerWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   'Upgrade to Network Enterprise or Sovereign Government tiers for unmetered seats and 1-hour response SLA.',
-                                  style:
-                                      LearnTzTypography.bodySmall.copyWith(
+                                  style: LearnTzTypography.bodySmall.copyWith(
                                     color: LearnTzColors.textSecondary,
                                   ),
                                 ),
@@ -335,8 +333,11 @@ class InstitutionalBillingScreen extends ConsumerWidget {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: LearnTzColors.error, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: LearnTzColors.error,
+                        size: 48,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Failed to load subscription status: $err',
@@ -350,7 +351,8 @@ class InstitutionalBillingScreen extends ConsumerWidget {
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.md,
                         onPressed: () => ref.invalidate(
-                            organizationSubscriptionStatusProvider(orgId)),
+                          organizationSubscriptionStatusProvider(orgId),
+                        ),
                       ),
                     ],
                   ),
@@ -419,10 +421,7 @@ class InstitutionalBillingScreen extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Utilization',
-                    style: LearnTzTypography.caption,
-                  ),
+                  Text('Utilization', style: LearnTzTypography.caption),
                   Text(
                     '${(percentage * 100).toStringAsFixed(1)}%',
                     style: LearnTzTypography.caption.copyWith(

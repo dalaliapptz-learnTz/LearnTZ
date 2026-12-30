@@ -7,6 +7,7 @@ import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
 import '../exam_models.dart';
 import '../exam_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class ExamQuestionBankScreen extends ConsumerStatefulWidget {
   const ExamQuestionBankScreen({super.key});
@@ -96,14 +97,17 @@ class _ExamQuestionBankScreenState
                       label: 'Exam Centre',
                       icon: Icons.assignment_outlined,
                       variant: AppButtonVariant.secondary,
-                      onPressed: () => context.go(AppRoutes.examCentre),
+                      onPressed: () => AppNavigator.goBack(
+                        context,
+                        fallback: AppRoutes.examCentre,
+                      ),
                     ),
                     AppButton(
                       label: 'Review Cockpit',
                       icon: Icons.verified_user_outlined,
                       variant: AppButtonVariant.primary,
                       onPressed: () =>
-                          context.go(AppRoutes.examQuestionReview),
+                          context.push(AppRoutes.examQuestionReview),
                     ),
                   ],
                 ),
@@ -149,19 +153,41 @@ class _ExamQuestionBankScreenState
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _buildBloomFilterChip(null, 'All Levels', filter.bloomLevel),
                       _buildBloomFilterChip(
-                          'knowledge', 'Knowledge (Recall)', filter.bloomLevel),
-                      _buildBloomFilterChip('comprehension',
-                          'Comprehension (Understand)', filter.bloomLevel),
-                      _buildBloomFilterChip('application',
-                          'Application (Calculate)', filter.bloomLevel),
+                        null,
+                        'All Levels',
+                        filter.bloomLevel,
+                      ),
                       _buildBloomFilterChip(
-                          'analysis', 'Analysis (Inspect)', filter.bloomLevel),
+                        'knowledge',
+                        'Knowledge (Recall)',
+                        filter.bloomLevel,
+                      ),
                       _buildBloomFilterChip(
-                          'synthesis', 'Synthesis (Formulate)', filter.bloomLevel),
+                        'comprehension',
+                        'Comprehension (Understand)',
+                        filter.bloomLevel,
+                      ),
                       _buildBloomFilterChip(
-                          'evaluation', 'Evaluation (Judge)', filter.bloomLevel),
+                        'application',
+                        'Application (Calculate)',
+                        filter.bloomLevel,
+                      ),
+                      _buildBloomFilterChip(
+                        'analysis',
+                        'Analysis (Inspect)',
+                        filter.bloomLevel,
+                      ),
+                      _buildBloomFilterChip(
+                        'synthesis',
+                        'Synthesis (Formulate)',
+                        filter.bloomLevel,
+                      ),
+                      _buildBloomFilterChip(
+                        'evaluation',
+                        'Evaluation (Judge)',
+                        filter.bloomLevel,
+                      ),
                     ],
                   ),
 
@@ -181,13 +207,25 @@ class _ExamQuestionBankScreenState
                     runSpacing: 8,
                     children: [
                       _buildDifficultyFilterChip(
-                          null, 'All Difficulties', filter.difficulty),
+                        null,
+                        'All Difficulties',
+                        filter.difficulty,
+                      ),
                       _buildDifficultyFilterChip(
-                          'easy', '🟢 Easy', filter.difficulty),
+                        'easy',
+                        '🟢 Easy',
+                        filter.difficulty,
+                      ),
                       _buildDifficultyFilterChip(
-                          'medium', '🟡 Medium', filter.difficulty),
+                        'medium',
+                        '🟡 Medium',
+                        filter.difficulty,
+                      ),
                       _buildDifficultyFilterChip(
-                          'hard', '🔴 Hard', filter.difficulty),
+                        'hard',
+                        '🔴 Hard',
+                        filter.difficulty,
+                      ),
                       if (filter.bloomLevel != null ||
                           filter.difficulty != null ||
                           filter.searchQuery.isNotEmpty)
@@ -289,7 +327,10 @@ class _ExamQuestionBankScreenState
   }
 
   Widget _buildBloomFilterChip(
-      String? value, String label, String? currentVal) {
+    String? value,
+    String label,
+    String? currentVal,
+  ) {
     final isSelected = currentVal == value;
     return FilterChip(
       label: Text(label),
@@ -305,7 +346,10 @@ class _ExamQuestionBankScreenState
   }
 
   Widget _buildDifficultyFilterChip(
-      String? value, String label, String? currentVal) {
+    String? value,
+    String label,
+    String? currentVal,
+  ) {
     final isSelected = currentVal == value;
     return FilterChip(
       label: Text(label),
@@ -364,8 +408,10 @@ class _ExamQuestionBankScreenState
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: LearnTzColors.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(6),
@@ -424,8 +470,10 @@ class _ExamQuestionBankScreenState
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.broken_image,
-                          color: LearnTzColors.textSecondary),
+                      const Icon(
+                        Icons.broken_image,
+                        color: LearnTzColors.textSecondary,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'Diagram attachment available in paper PDF',
@@ -439,8 +487,7 @@ class _ExamQuestionBankScreenState
           ],
 
           // Multiple choice options if present
-          if (q.questionType == 'multiple_choice' &&
-              q.options.isNotEmpty) ...[
+          if (q.questionType == 'multiple_choice' && q.options.isNotEmpty) ...[
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(12),
@@ -461,11 +508,14 @@ class _ExamQuestionBankScreenState
                   const SizedBox(height: 8),
                   ...q.options.map((opt) {
                     final isCorrect =
-                        isAnswerRevealed && (opt.isCorrect || opt.key == q.correctAnswer);
+                        isAnswerRevealed &&
+                        (opt.isCorrect || opt.key == q.correctAnswer);
                     return Container(
                       margin: const EdgeInsets.only(bottom: 6),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: isCorrect
                             ? LearnTzColors.success.withValues(alpha: 0.12)
@@ -553,7 +603,8 @@ class _ExamQuestionBankScreenState
                       ),
                     ],
                   ),
-                  if (q.correctAnswer != null && q.correctAnswer!.isNotEmpty) ...[
+                  if (q.correctAnswer != null &&
+                      q.correctAnswer!.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
                       'Correct Answer: ${q.correctAnswer}',
@@ -564,26 +615,28 @@ class _ExamQuestionBankScreenState
                   ],
                   if (q.rubricGuide.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    ...q.rubricGuide.map((step) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Step ${step.step} (${step.marksAwarded.toStringAsFixed(1)}m): ',
-                                style: LearnTzTypography.caption.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                    ...q.rubricGuide.map(
+                      (step) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Step ${step.step} (${step.marksAwarded.toStringAsFixed(1)}m): ',
+                              style: LearnTzTypography.caption.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
-                              Expanded(
-                                child: Text(
-                                  step.description,
-                                  style: LearnTzTypography.caption,
-                                ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                step.description,
+                                style: LearnTzTypography.caption,
                               ),
-                            ],
-                          ),
-                        )),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -597,7 +650,9 @@ class _ExamQuestionBankScreenState
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               AppButton(
-                label: isAnswerRevealed ? 'Hide Solution' : 'Show Solution & Rubric',
+                label: isAnswerRevealed
+                    ? 'Hide Solution'
+                    : 'Show Solution & Rubric',
                 icon: isAnswerRevealed
                     ? Icons.visibility_off_outlined
                     : Icons.visibility_outlined,

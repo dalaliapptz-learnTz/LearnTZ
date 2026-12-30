@@ -12,6 +12,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final environment = AppEnvironment.fromCompileTime();
 
+  if (environment.name == AppEnvironmentName.production &&
+      !environment.hasSupabaseConfiguration) {
+    throw StateError(
+      'Supabase configuration is required for production builds.',
+    );
+  }
+
   final supabaseUrl = environment.supabaseUrl;
   final publishableKey = environment.supabasePublishableKey;
   if (supabaseUrl != null && publishableKey != null) {

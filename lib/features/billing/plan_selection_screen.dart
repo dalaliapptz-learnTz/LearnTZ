@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
+import '../../core/utils/user_friendly_error.dart';
 import 'billing_models.dart';
 import 'billing_providers.dart';
 import 'entitlement_models.dart';
 import 'entitlement_providers.dart';
+import 'widgets/daraja_stk_checkout_sheet.dart';
 
 class PlanSelectionScreen extends ConsumerStatefulWidget {
   const PlanSelectionScreen({super.key, this.onFreeSelected});
@@ -55,6 +57,9 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
       if (repo == null) {
         throw Exception('Authentication backend is not connected.');
       }
+      if (current != null && plan.planTier.rank < current.planTier.rank) {
+      return;
+    }
       if (plan.planTier == PlanTier.free) {
         // Free is provisioned server-side on account creation; just confirm.
         widget.onFreeSelected?.call();
@@ -62,7 +67,13 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
         context.go(AppRoutes.parentDashboard);
         return;
       }
-      // Paid plans always go through the entitlement-aware upgrade checkout:
+      if (isDarajaEligiblePlan(plan)) {
+        setState(() => _submitting = false);
+        if (!mounted) return;
+        await showDarajaStkCheckoutSheet(context, plan: plan);
+        return;
+      }
+      // Paid plans for non-Daraja countries go through start_upgrade_checkout.
       // the legacy mobile-money checkout requires a real provider/msisdn and
       // creates a parallel pending subscription instead of superseding the
       // current one. start_upgrade_checkout handles FREE→BASIC,
@@ -76,7 +87,7 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
       await ref.read(learnerEntitlementProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().replaceAll('Exception: ', ''));
+        setState(() => _error = formatUserFriendlyError(e));
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -211,6 +222,8 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
             : 'Family';
     final fg = highlight ? Colors.white : LearnTzColors.textPrimary;
     final sub = highlight ? Colors.white : LearnTzColors.textSecondary;
+    final isLowerTier =
+        current != null && plan.planTier.rank < current.planTier.rank;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
@@ -227,14 +240,7 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
                   : LearnTzColors.primary200,
               width: isSelected ? 2.2 : 1.2,
             ),
-            gradient: highlight
-                ? const LinearGradient(
-                    colors: [Color(0xFF0F4C81), Color(0xFF0D9488)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            color: highlight ? null : Colors.white,
+            color: highlight ? LearnTzColors.primary : LearnTzColors.surface,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,14 +316,14 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: _submitting || isCurrent
+                  onPressed: _submitting || isCurrent || isLowerTier
                       ? null
                       : () => _handleConfirm(plan, current),
                   style: FilledButton.styleFrom(
                     backgroundColor:
                         highlight ? Colors.white : LearnTzColors.primary,
                     foregroundColor: highlight
-                        ? const Color(0xFF0F4C81)
+                        ? LearnTzColors.primary
                         : Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -326,12 +332,15 @@ class _PlanSelectionScreenState extends ConsumerState<PlanSelectionScreen> {
                   child: Text(
                     isCurrent
                         ? 'Current plan'
-                        : tier == PlanTier.free
-                            ? 'Continue with Free'
-                            : current != null &&
-                                    plan.planTier.rank > current.planTier.rank
-                                ? 'Upgrade to $tierName'
-                                : 'Choose $tierName',
+                        : isLowerTier
+                            ? 'Included in current plan'
+                            : tier == PlanTier.free
+                                ? 'Continue with Free'
+                                : current != null &&
+                                        plan.planTier.rank >
+                                            current.planTier.rank
+                                    ? 'Upgrade to $tierName'
+                                    : 'Choose $tierName',
                   ),
                 ),
               ),

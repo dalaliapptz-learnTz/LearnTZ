@@ -487,6 +487,122 @@ class _LessonPreviewPaneState extends State<LessonPreviewPane> {
             ),
           ),
         );
+      case LessonContentBlockType.presentation:
+        final url = (block.mediaUrl ?? '').trim();
+        final lower = url.toLowerCase();
+        final formatLabel = lower.endsWith('.pptx')
+            ? 'PPTX'
+            : lower.endsWith('.ppt')
+                ? 'PPT'
+                : lower.endsWith('.pdf')
+                    ? 'PDF'
+                    : 'SLIDES';
+        final isPowerPoint = formatLabel == 'PPT' || formatLabel == 'PPTX';
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: LearnTzColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: LearnTzColors.border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: LearnTzColors.deepBlue.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.slideshow_outlined,
+                  size: 22,
+                  color: LearnTzColors.deepBlue,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          block.title.isNotEmpty
+                              ? block.title
+                              : block.type.label,
+                          style: LearnTzTypography.bodySmall
+                              .copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: LearnTzColors.deepBlue.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            formatLabel,
+                            style: LearnTzTypography.caption.copyWith(
+                              color: LearnTzColors.deepBlue,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (block.caption != null && block.caption!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          block.caption!,
+                          style: LearnTzTypography.caption.copyWith(
+                            color: LearnTzColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    if (block.content.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          block.content,
+                          style: LearnTzTypography.bodySmall,
+                        ),
+                      ),
+                    if (isPowerPoint)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Learners open this file externally or download it (no native slide-by-slide preview).',
+                          style: LearnTzTypography.caption.copyWith(
+                            color: LearnTzColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    if (url.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'No presentation file attached yet.',
+                          style: LearnTzTypography.caption.copyWith(
+                            color: LearnTzColors.errorText,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
       case LessonContentBlockType.image:
       case LessonContentBlockType.diagram:
       case LessonContentBlockType.audio:

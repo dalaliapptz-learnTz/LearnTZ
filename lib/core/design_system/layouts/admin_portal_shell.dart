@@ -40,6 +40,7 @@ class AdminPortalShell extends StatefulWidget {
     this.staffEmail,
     this.breadcrumbs = const [],
     this.onSignOut,
+    this.countryCode,
   });
 
   final String currentPath;
@@ -50,6 +51,7 @@ class AdminPortalShell extends StatefulWidget {
   final String? staffEmail;
   final List<String> breadcrumbs;
   final VoidCallback? onSignOut;
+  final String? countryCode;
 
   @override
   State<AdminPortalShell> createState() => _AdminPortalShellState();
@@ -67,7 +69,7 @@ class _AdminPortalShellState extends State<AdminPortalShell> {
       return Scaffold(
         backgroundColor: LearnTzColors.background,
         appBar: AppBar(
-          title: const AppBrandLogo(height: 32),
+          title: AppBrandLogo(height: 32, countryCode: widget.countryCode),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -219,8 +221,13 @@ class _AdminPortalShellState extends State<AdminPortalShell> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: isCollapsed
-              ? const Center(child: AppBrandLogo(height: 28))
-              : const AppBrandLogo(height: 36),
+              ? Center(
+                  child: AppBrandLogo(
+                    height: 28,
+                    countryCode: widget.countryCode,
+                  ),
+                )
+              : AppBrandLogo(height: 36, countryCode: widget.countryCode),
         ),
         const Divider(height: 1, color: LearnTzColors.border),
         Expanded(

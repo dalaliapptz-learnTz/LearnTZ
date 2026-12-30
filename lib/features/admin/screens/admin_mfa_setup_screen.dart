@@ -2,16 +2,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/state/app_providers.dart';
 import '../admin_models.dart';
 import '../admin_providers.dart';
 
 /// LearnTZ — Mandatory Administrator MFA Enrolment (`/admin/mfa-setup`)
 class AdminMfaSetupScreen extends ConsumerStatefulWidget {
-  const AdminMfaSetupScreen({super.key});
+  const AdminMfaSetupScreen({super.key, this.next});
+
+  final String? next;
 
   @override
   ConsumerState<AdminMfaSetupScreen> createState() => _AdminMfaSetupScreenState();
@@ -36,25 +40,45 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
     super.dispose();
   }
 
-  void _initMfaData() {
+  Future<void> _initMfaData() async {
     final client = ref.read(supabaseClientProvider);
     final email = client?.auth.currentUser?.email ?? 'admin@learntz.com';
     final repo = ref.read(adminRepositoryProvider);
-    if (repo != null) {
+    if (repo == null) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final data = await repo.enrollTotpMfa(email);
+      if (!mounted) return;
       setState(() {
-        _mfaData = repo.generateMfaSetupData(email);
+        _mfaData = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
       });
     }
   }
 
   Future<void> _handleCompleteMfa() async {
     final code = _verificationCodeController.text.trim();
-    if (code.length < 6) {
-      setState(() => _errorMessage = 'Please enter the 6-digit verification code.');
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => _errorMessage = 'Please enter the 6-digit verification code from your authenticator app.');
       return;
     }
     if (!_hasBackedUpCodes) {
       setState(() => _errorMessage = 'Please confirm that you have stored your emergency backup codes.');
+      return;
+    }
+    final mfaData = _mfaData;
+    if (mfaData == null) {
+      setState(() => _errorMessage = 'MFA enrollment is still initializing. Please wait or reload.');
       return;
     }
 
@@ -67,18 +91,18 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
       final repo = ref.read(adminRepositoryProvider);
       if (repo == null) throw Exception('Administrative service unavailable');
 
-      if (_mfaData != null) {
-        await repo.setupMfa(
-          totpSecret: _mfaData!.secretKey,
-          recoveryCodes: _mfaData!.recoveryCodes,
-        );
-      }
+      await repo.completeTotpMfaEnrollment(
+        factorId: mfaData.factorId,
+        code: code,
+        recoveryCodes: mfaData.recoveryCodes,
+      );
 
       ref.read(adminSessionMfaVerifiedProvider.notifier).setVerified(true);
       ref.invalidate(adminCapabilitiesProvider);
 
       if (!mounted) return;
-      context.go('/admin/dashboard');
+      final safeNext = sanitizeInternalRedirectPath(widget.next);
+      context.go(safeNext ?? AppRoutes.adminDashboard);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -103,7 +127,10 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
     return Scaffold(
       backgroundColor: LearnTzColors.background,
       appBar: AppBar(
-        title: const AppBrandLogo(height: 32),
+        title: AppBrandLogo(
+          height: 32,
+          countryCode: ref.watch(selectedCountryProvider).countryCode,
+        ),
         centerTitle: false,
         actions: [
           Container(
@@ -197,17 +224,59 @@ class _AdminMfaSetupScreenState extends ConsumerState<AdminMfaSetupScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // Step 1: Secret Key
+                  // Step 1: QR Code & Secret Key
                   const Text(
                     'Step 1: Add to Authenticator App',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Scan or manually enter the following Base32 secret key into Google Authenticator, 1Password, or Authy:',
+                    'Scan this QR code with Google Authenticator, 1Password, or Authy, or enter the Base32 secret key manually:',
                     style: TextStyle(fontSize: 12, color: LearnTzColors.neutral600),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
+                  if (_mfaData != null && _mfaData!.otpAuthUri.trim().isNotEmpty) ...[
+                    Center(
+                      child: Container(
+                        key: const Key('admin-mfa-setup-qr-card'),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: LearnTzColors.neutral200),
+                        ),
+                        child: Semantics(
+                          label: 'Authenticator TOTP QR Code',
+                          child: QrImageView(
+                            key: const Key('admin-mfa-setup-qr-image'),
+                            data: _mfaData!.otpAuthUri,
+                            version: QrVersions.auto,
+                            size: 196,
+                            gapless: true,
+                            backgroundColor: Colors.white,
+                            eyeStyle: const QrEyeStyle(
+                              eyeShape: QrEyeShape.square,
+                              color: LearnTzColors.neutral900,
+                            ),
+                            dataModuleStyle: const QrDataModuleStyle(
+                              dataModuleShape: QrDataModuleShape.square,
+                              color: LearnTzColors.neutral900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Manual Base32 key',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: LearnTzColors.neutral600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(

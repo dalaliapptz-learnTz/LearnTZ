@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/state/app_providers.dart';
 import '../admin_models.dart';
 import '../admin_providers.dart';
 
@@ -455,7 +456,14 @@ class _AdminAcceptInvitationScreenState extends ConsumerState<AdminAcceptInvitat
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: AppBrandLogo(height: 44)),
+                  Center(
+                    child: AppBrandLogo(
+                      height: 44,
+                      countryCode: ref
+                          .watch(selectedCountryProvider)
+                          .countryCode,
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     'Accept Administrator Invitation',

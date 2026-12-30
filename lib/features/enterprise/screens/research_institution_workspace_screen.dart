@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class ResearchInstitutionWorkspaceScreen extends ConsumerStatefulWidget {
-  const ResearchInstitutionWorkspaceScreen({
-    required this.orgId,
-    super.key,
-  });
+  const ResearchInstitutionWorkspaceScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -68,8 +66,9 @@ class _ResearchInstitutionWorkspaceScreenState
   @override
   Widget build(BuildContext context) {
     final detailsAsync = ref.watch(organizationDetailsProvider(widget.orgId));
-    final kpisAsync =
-        ref.watch(researchInstitutionWorkspaceKpisProvider(widget.orgId));
+    final kpisAsync = ref.watch(
+      researchInstitutionWorkspaceKpisProvider(widget.orgId),
+    );
 
     return Scaffold(
       backgroundColor: LearnTzColors.background,
@@ -83,7 +82,10 @@ class _ResearchInstitutionWorkspaceScreenState
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -183,7 +185,8 @@ class _ResearchInstitutionWorkspaceScreenState
                           ),
                           _buildKpiCard(
                             label: 'Mastery Index',
-                            value: '${(kpis.statisticalMasteryIndex * 100).toStringAsFixed(1)}%',
+                            value:
+                                '${(kpis.statisticalMasteryIndex * 100).toStringAsFixed(1)}%',
                             subtitle: 'Population-wide cognitive index',
                             icon: Icons.psychology_outlined,
                             color: LearnTzColors.secondary,
@@ -232,8 +235,9 @@ class _ResearchInstitutionWorkspaceScreenState
                             final key = dataset['key'] as String? ?? '';
                             return ListTile(
                               leading: CircleAvatar(
-                                backgroundColor:
-                                    const Color(0xFF7C3AED).withValues(alpha: 0.1),
+                                backgroundColor: const Color(
+                                  0xFF7C3AED,
+                                ).withValues(alpha: 0.1),
                                 child: const Icon(
                                   Icons.table_chart_outlined,
                                   color: Color(0xFF7C3AED),
@@ -255,7 +259,9 @@ class _ResearchInstitutionWorkspaceScreenState
                               trailing: IconButton(
                                 icon: const Icon(Icons.download_outlined),
                                 tooltip: 'Export Data',
-                                onPressed: _isExporting ? null : () => _exportDataset(key),
+                                onPressed: _isExporting
+                                    ? null
+                                    : () => _exportDataset(key),
                               ),
                             );
                           },
@@ -289,7 +295,7 @@ class _ResearchInstitutionWorkspaceScreenState
                                 kpis.subjectMasteryDistribution[index];
                             final mean =
                                 (subject['mean_mastery'] as num?)?.toDouble() ??
-                                    0.0;
+                                0.0;
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
@@ -298,20 +304,20 @@ class _ResearchInstitutionWorkspaceScreenState
                                     flex: 3,
                                     child: Text(
                                       subject['subject'] as String? ?? '',
-                                      style:
-                                          LearnTzTypography.bodyRegular.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: LearnTzTypography.bodyRegular
+                                          .copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                   Expanded(
                                     flex: 2,
                                     child: Text(
                                       'Cohort: ${subject['cohort_size']}',
-                                      style:
-                                          LearnTzTypography.bodySmall.copyWith(
-                                        color: LearnTzColors.textSecondary,
-                                      ),
+                                      style: LearnTzTypography.bodySmall
+                                          .copyWith(
+                                            color: LearnTzColors.textSecondary,
+                                          ),
                                     ),
                                   ),
                                   Expanded(
@@ -332,8 +338,8 @@ class _ResearchInstitutionWorkspaceScreenState
                                           '${(mean * 100).toStringAsFixed(0)}%',
                                           style: LearnTzTypography.bodySmall
                                               .copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                         ),
                                       ],
                                     ),
@@ -359,8 +365,11 @@ class _ResearchInstitutionWorkspaceScreenState
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: LearnTzColors.error, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: LearnTzColors.error,
+                        size: 48,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Failed to load Research Think Tank workspace: $err',
@@ -374,8 +383,10 @@ class _ResearchInstitutionWorkspaceScreenState
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.md,
                         onPressed: () => ref.invalidate(
-                            researchInstitutionWorkspaceKpisProvider(
-                                widget.orgId)),
+                          researchInstitutionWorkspaceKpisProvider(
+                            widget.orgId,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -437,4 +448,3 @@ class _ResearchInstitutionWorkspaceScreenState
     );
   }
 }
-

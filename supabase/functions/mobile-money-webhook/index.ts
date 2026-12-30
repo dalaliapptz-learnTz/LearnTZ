@@ -1,5 +1,6 @@
 import {
   handleMobileMoneyWebhookRequest,
+  WebhookSettlementError,
   type MobileMoneyProvider,
   type NormalizedCallback,
 } from "../_shared/mobile_money.ts";
@@ -56,7 +57,19 @@ async function settleWebhook(
 
   const rawText = await response.text();
   if (!response.ok) {
-    throw new Error(`RPC process_mobile_money_webhook failed (${response.status}): ${rawText}`);
+    const isClientRejection = response.status === 400 || response.status === 404;
+    const category = isClientRejection ? "settlement_rejected" : "settlement_internal_error";
+    console.error(JSON.stringify({
+      event: "mobile_money_webhook_rpc_error",
+      provider: callback.provider,
+      reference: callback.reference,
+      outcome: category,
+      status: response.status,
+    }));
+    if (isClientRejection) {
+      throw new WebhookSettlementError(422, "Payment settlement rejected", category);
+    }
+    throw new WebhookSettlementError(502, "Payment settlement service unavailable", category);
   }
   return rawText ? JSON.parse(rawText) : { ok: true };
 }

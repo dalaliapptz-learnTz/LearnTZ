@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/design_system/tokens/design_tokens.dart';
 import '../../core/routing/app_router.dart';
+import '../../core/state/app_providers.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Hero section: logo, headline, subheadline, trust signals and primary CTAs.
@@ -222,32 +224,37 @@ class _AnimatedHeroLogoState extends State<_AnimatedHeroLogo>
           child: Transform.scale(scale: _scaleAnimation.value, child: child),
         );
       },
-      child: Semantics(
-        label: 'LearnTZ Official Logo',
-        child: InkWell(
-          key: const Key('hero-official-brand-logo'),
-          onTap: () => context.go(AppRoutes.welcome),
-          borderRadius: BorderRadius.circular(12),
-          child: Image.asset(
-            'assets/branding/learntz_logo.png',
-            height: logoHeight,
-            width: logoHeight * 1.17,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => Container(
-              height: logoHeight,
-              width: logoHeight,
-              decoration: BoxDecoration(
-                color: LearnTzColors.primary,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.school_rounded,
-                color: Colors.white,
-                size: logoHeight * 0.5,
+      child: Consumer(
+        builder: (context, ref, _) {
+          final country = ref.watch(selectedCountryProvider);
+          return Semantics(
+            label: '${country.productName} Official Logo',
+            child: InkWell(
+              key: const Key('hero-official-brand-logo'),
+              onTap: () => context.go(AppRoutes.welcome),
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                country.logoAssetPath,
+                height: logoHeight,
+                width: logoHeight,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  height: logoHeight,
+                  width: logoHeight,
+                  decoration: BoxDecoration(
+                    color: LearnTzColors.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.school_rounded,
+                    color: Colors.white,
+                    size: logoHeight * 0.5,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

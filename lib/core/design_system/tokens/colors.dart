@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// LearnTZ Design System 2.0 — Canonical Color Tokens
 /// Single Source of Truth: tokens/learntz_design_tokens.json
 abstract final class LearnTzColors {
-  // Brand Foundation
+  // Brand Foundation — Canonical tokens (tokens/learntz_design_tokens.json)
   static const primary = Color(0xFF0F4C81);
+  static const deepBlue = Color(0xFF0F4C81);
   static const primaryVariant = Color(0xFF1E3A8A);
   static const secondary = Color(0xFF15803D);
   static const accent = Color(0xFFF59E0B);
@@ -13,6 +14,11 @@ abstract final class LearnTzColors {
   static const border = Color(0xFFE2E8F0);
   static const textPrimary = Color(0xFF0F172A);
   static const textSecondary = Color(0xFF64748B);
+
+  // Legacy AppColors compatibility aliases
+  static const ink = textPrimary;
+  static const muted = textSecondary;
+  static const canvas = background;
 
   // Primary Scale (Pantone Classic Blue / Academic Navy)
   static const primary50 = Color(0xFFEFF6FF);
@@ -62,22 +68,22 @@ abstract final class LearnTzColors {
   static const neutral800 = Color(0xFF1E293B);
   static const neutral900 = Color(0xFF0F172A);
 
-  // Semantic: Success
+  // Semantic: Success (canonical: main #15803D)
   static const success = Color(0xFF15803D);
   static const successBg = Color(0xFFDCFCE7);
   static const successBorder = Color(0xFF86EFAC);
   static const successText = Color(0xFF14532D);
 
-  // Semantic: Warning
+  // Semantic: Warning (canonical: main #D97706)
   static const warning = Color(0xFFD97706);
   static const warningBg = Color(0xFFFEF3C7);
   static const warningBorder = Color(0xFFFCD34D);
   static const warningText = Color(0xFF78350F);
 
-  // Semantic: Error
+  // Semantic: Error (canonical: main #DC2626, border #FCA5A5)
   static const error = Color(0xFFDC2626);
   static const errorBg = Color(0xFFFEE2E2);
-  static const errorBorder = Color(0xFFFCA5A5);
+  static const errorBorder = Color(0xFFFAC5A5);
   static const errorText = Color(0xFF7F1D1D);
 
   // Semantic: Information
@@ -85,6 +91,10 @@ abstract final class LearnTzColors {
   static const infoBg = Color(0xFFE0F2FE);
   static const infoBorder = Color(0xFF7DD3FC);
   static const infoText = Color(0xFF0C4A6E);
+
+  // Semantic: Accessible Foreground Text (WCAG AA >= 4.5:1 on white / light surfaces)
+  static const primaryText = deepBlue; // #0F4C81 (~8.6:1 on #FFFFFF)
+  static const linkText = deepBlue; // #0F4C81 (~8.6:1 on #FFFFFF)
 
   // Semantic: Disabled
   static const disabled = Color(0xFF94A3B8);

@@ -14,8 +14,8 @@ select has_table('public', 'social_notifications', 'social_notifications table s
 select has_function('public', 'report_social_content', ARRAY['uuid', 'text', 'uuid', 'text', 'text'], 'report_social_content should exist');
 select has_function('public', 'get_moderation_queue', ARRAY['text', 'integer'], 'get_moderation_queue should exist');
 select has_function('public', 'review_moderation_report', ARRAY['uuid', 'text', 'text'], 'review_moderation_report should exist');
-select has_function('public', 'get_learner_social_notifications', ARRAY['uuid', 'boolean', 'integer'], 'get_learner_social_notifications should exist');
-select has_function('public', 'mark_notifications_read', ARRAY['uuid', 'uuid[]'], 'mark_notifications_read should exist');
+select has_function('public', 'get_learner_social_notifications', ARRAY['uuid', 'boolean', 'integer', 'text'], 'get_learner_social_notifications should exist');
+select has_function('public', 'mark_notifications_read', ARRAY['uuid', 'uuid[]', 'text'], 'mark_notifications_read should exist');
 
 -- 2. Setup Test Parents, Learners, and Post
 insert into auth.users (
@@ -71,6 +71,21 @@ select set_config(
   )).id::text,
   true
 );
+
+-- Phase 3: reactions/comments require post visibility; learner_1's default
+-- school_only profile (null schools) is invisible to learner_2.
+select public.update_learner_social_profile(
+  current_setting('test.learner_1')::uuid,
+  'Tumaini M.',
+  'owl_scholar',
+  null,
+  '{}',
+  'public'
+);
+
+-- Phase 4: notification preferences default OFF (parent-controlled opt-in).
+select public.update_social_notification_preferences(
+  current_setting('test.learner_1')::uuid, true, true);
 
 select set_config('request.jwt.claim.sub', 'b5000000-0000-0000-0000-000000000002', true);
 

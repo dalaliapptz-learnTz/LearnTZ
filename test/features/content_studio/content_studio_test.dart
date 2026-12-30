@@ -352,5 +352,76 @@ void main() {
 
       expect(find.text('Add Media / Diagram Asset'), findsNothing);
     });
+
+    testWidgets(
+        'ContentMediaLibraryScreen displays known size in KB and Unknown when size is 0',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final mockAssets = [
+        const MediaAssetItem(
+          id: 'a-known',
+          title: 'Known Size Diagram',
+          countryCode: 'TZ',
+          mediaType: 'diagram',
+          fileUrl: 'https://assets.learntz.org/diagrams/known.png',
+          fileSizeBytes: 20480,
+        ),
+        const MediaAssetItem(
+          id: 'a-unknown',
+          title: 'Remote Unknown Size',
+          countryCode: 'KE',
+          mediaType: 'image',
+          fileUrl: 'https://assets.learntz.org/diagrams/unknown.png',
+          fileSizeBytes: 0,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            contentMediaAssetsProvider.overrideWith((ref) async => mockAssets),
+          ],
+          child: const MaterialApp(
+            home: ContentMediaLibraryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Size: 20.0 KB'), findsOneWidget);
+      expect(find.text('Size: Unknown'), findsOneWidget);
+      expect(find.text('Size: 0.0 KB'), findsNothing);
+    });
+
+    testWidgets(
+        'ContentMediaLibraryScreen formats provider errors without exposing raw exceptions',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            contentMediaAssetsProvider.overrideWith(
+              (ref) async => throw Exception(
+                'PostgrestException(message: permission denied for table content_media_assets, code: 42501)',
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            home: ContentMediaLibraryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('PostgrestException'), findsNothing);
+      expect(find.textContaining('42501'), findsNothing);
+      expect(find.textContaining('content_media_assets'), findsNothing);
+      expect(
+        find.text('You do not have permission to perform this action.'),
+        findsOneWidget,
+      );
+    });
   });
 }

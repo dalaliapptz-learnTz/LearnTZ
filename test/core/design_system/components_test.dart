@@ -301,5 +301,91 @@ void main() {
       await tester.pumpAndSettle();
       expect(confirmed, isTrue);
     });
+
+    // 3C.5: the dialog action row used to be a fixed Row that overflowed
+    // at 320px width with a 2.0x text scale and long localized labels.
+    // It is now a Wrap; actions must remain visible and tappable.
+    testWidgets('AppDialog actions wrap without overflow at 320px 2.0x',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      bool confirmed = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2.0)),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => AppDialog.show(
+                    context: context,
+                    title: 'Deactivate specialisation?',
+                    description:
+                        'This specialisation will stop counting towards '
+                        'your authoring scope. Education staff can '
+                        'restore it later if needed.',
+                    confirmLabel: 'Deactivate',
+                    cancelLabel: 'Cancel',
+                    onConfirm: () => confirmed = true,
+                  ),
+                  child: const Text('Open Dialog'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Open Dialog'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Deactivate'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // At 2.0x the stacked actions sit below the fold of the
+      // scrollable dialog; scroll them into view first (as a user
+      // would), then tap.
+      await tester.ensureVisible(find.text('Deactivate'));
+      await tester.pump();
+      await tester.tap(find.text('Deactivate'));
+      await tester.pump();
+      expect(confirmed, isTrue);
+    });
+
+    // 3C.5: the password visibility toggle carries a tooltip (its
+    // accessibility label) that follows the toggle state.
+    testWidgets('AppTextField password toggle exposes a tooltip label',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: AppTextField(
+                label: 'Password',
+                isPassword: true,
+                controller: TextEditingController(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Show password'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.visibility_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Hide password'), findsOneWidget);
+    });
   });
 }

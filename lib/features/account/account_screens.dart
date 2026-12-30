@@ -1,12 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/auth_providers.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/design_system/components/components.dart' as ds;
+import '../../core/design_system/components/app_avatar.dart';
 import '../../core/design_system/tokens/design_tokens.dart';
+import '../../core/geography/models/geography_selection.dart';
+import '../../core/geography/providers/geography_providers.dart';
+import '../../core/geography/widgets/geography_selector.dart';
+import '../../core/storage/profile_picture_avatar.dart';
+import '../../core/utils/user_friendly_error.dart';
+import '../../core/storage/profile_picture_providers.dart';
+import '../../core/storage/profile_picture_service.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/state/app_providers.dart';
 import '../admin/admin_providers.dart';
@@ -16,6 +25,7 @@ import '../gamification/gamification_providers.dart';
 import '../gamification/widgets/gamification_widgets.dart';
 import '../learning/learning_models.dart';
 import '../learning/learning_providers.dart';
+import '../social/social_providers.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
@@ -46,9 +56,9 @@ class AccountScreen extends ConsumerWidget {
       await ref.read(authRepositoryProvider)?.signOut();
     } on AuthException catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
   }
@@ -60,10 +70,14 @@ class AccountScreen extends ConsumerWidget {
     final profile = ref.watch(parentProfileProvider);
     final learners = ref.watch(parentLearnersProvider);
     final overviewAsync = ref.watch(parentDashboardOverviewProvider);
-    final gamificationAsync = ref.watch(parentChildrenGamificationSummaryProvider);
+    final gamificationAsync = ref.watch(
+      parentChildrenGamificationSummaryProvider,
+    );
     final adminAccess = ref.watch(adminCapabilitiesProvider);
     final curriculumAccess = ref.watch(curriculumStaffCapabilitiesProvider);
     final incomingInvitations = ref.watch(incomingGuardianInvitationsProvider);
+    final accountRole = profile.asData?.value.accountRole;
+    final isSchoolAccount = accountRole == 'school';
 
     final canAccessAdmin = adminAccess.asData?.value.canAccessAdmin ?? false;
     final canAccessCurriculum =
@@ -71,8 +85,11 @@ class AccountScreen extends ConsumerWidget {
     final hasStaffWorkspaces = canAccessAdmin || canAccessCurriculum;
 
     final learnerList = learners.asData?.value ?? const <Learner>[];
-    final overviewList = overviewAsync.asData?.value ?? const <ParentLearnerOverview>[];
-    final gamifList = gamificationAsync.asData?.value ?? const <ParentChildGamificationSummary>[];
+    final overviewList =
+        overviewAsync.asData?.value ?? const <ParentLearnerOverview>[];
+    final gamifList =
+        gamificationAsync.asData?.value ??
+        const <ParentChildGamificationSummary>[];
 
     return Container(
       color: LearnTzColors.background,
@@ -90,9 +107,11 @@ class AccountScreen extends ConsumerWidget {
                       // 1. Warm Full-Width Identity & Status Header Card
                       _buildIdentityHeader(
                         context: context,
+                        ref: ref,
                         l10n: l10n,
                         profile: profile,
                         email: user?.email ?? '',
+                        userId: user?.id,
                         canAccessAdmin: canAccessAdmin,
                         canAccessCurriculum: canAccessCurriculum,
                       ),
@@ -112,89 +131,105 @@ class AccountScreen extends ConsumerWidget {
                               ),
                       ),
 
-                      // 2. Colourful Interactive Family Quick Analytics Snapshot KPIs
-                      _FamilyQuickAnalyticsStrip(
-                        learners: learnerList,
-                        overviews: overviewList,
-                        gamification: gamifList,
-                      ),
-                      const SizedBox(height: 18),
+                      // 1b. Official School Workspace (highlighted at top only when accountRole == 'school')
+                      if (isSchoolAccount) ...[
+                        _buildSchoolWorkspaceSection(
+                          context,
+                          l10n,
+                          canManageSchools: true,
+                        ),
+                        const SizedBox(height: 18),
+                      ],
 
-                      // 3. Learners At-a-Glance Visual Snapshot Cards
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Learners at a Glance',
-                                  style: LearnTzTypography.h3.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: LearnTzColors.textPrimary,
+                      // 2. Colourful Interactive Family Quick Analytics Snapshot KPIs
+                      if (!isSchoolAccount) ...[
+                        _FamilyQuickAnalyticsStrip(
+                          learners: learnerList,
+                          overviews: overviewList,
+                          gamification: gamifList,
+                        ),
+                        const SizedBox(height: 18),
+
+                        // 3. Learners At-a-Glance Visual Snapshot Cards
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Learners at a Glance',
+                                    style: LearnTzTypography.h3.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: LearnTzColors.textPrimary,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Track mastery, streaks, XP, and recent badges in one view.',
-                                  style: LearnTzTypography.bodySmall.copyWith(
-                                    color: LearnTzColors.textSecondary,
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Track mastery, streaks, XP, and recent badges in one view.',
+                                    style: LearnTzTypography.bodySmall.copyWith(
+                                      color: LearnTzColors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            ds.AppButton(
+                              label: l10n.addLearnerAction,
+                              icon: Icons.person_add_alt_1_rounded,
+                              variant: ds.AppButtonVariant.primary,
+                              size: ds.AppButtonSize.sm,
+                              onPressed: () =>
+                                  context.push(AppRoutes.addLearner),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        learners.when(
+                          loading: () => const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: CircularProgressIndicator(),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          ds.AppButton(
-                            label: l10n.addLearnerAction,
-                            icon: Icons.person_add_alt_1_rounded,
-                            variant: ds.AppButtonVariant.primary,
-                            size: ds.AppButtonSize.sm,
-                            onPressed: () => context.go(AppRoutes.addLearner),
+                          error: (error, _) => AuthInlineMessage(
+                            message: _accountErrorMessage(error, l10n),
+                            isError: true,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      learners.when(
-                        loading: () => const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: CircularProgressIndicator(),
-                          ),
-                        ),
-                        error: (error, _) => AuthInlineMessage(
-                          message: _accountErrorMessage(error, l10n),
-                          isError: true,
-                        ),
-                        data: (items) {
-                          if (items.isEmpty) {
-                            return _EmptyLearnersSnapshotCard(
-                              l10n: l10n,
-                              onAddLearner: () =>
-                                  context.go(AppRoutes.addLearner),
-                            );
-                          }
-                          final overviewById = {
-                            for (final o in overviewList) o.learnerId: o,
-                          };
-                          final gamifById = {
-                            for (final g in gamifList) g.learnerId: g,
-                          };
-                          return Column(
-                            children: [
-                              for (var i = 0; i < items.length; i++) ...[
-                                _LearnerSnapshotAnalyticsCard(
-                                  learner: items[i],
-                                  overview: overviewById[items[i].id],
-                                  gamification: gamifById[items[i].id],
-                                  colorIndex: i,
-                                ),
-                                const SizedBox(height: 14),
+                          data: (items) {
+                            if (items.isEmpty) {
+                              return _EmptyLearnersSnapshotCard(
+                                l10n: l10n,
+                                onAddLearner: () =>
+                                    context.push(AppRoutes.addLearner),
+                              );
+                            }
+                            final overviewById = {
+                              for (final o in overviewList) o.learnerId: o,
+                            };
+                            final gamifById = {
+                              for (final g in gamifList) g.learnerId: g,
+                            };
+                            return Column(
+                              children: [
+                                for (var i = 0; i < items.length; i++) ...[
+                                  _LearnerSnapshotAnalyticsCard(
+                                    learner: items[i],
+                                    overview: overviewById[items[i].id],
+                                    gamification: gamifById[items[i].id],
+                                    colorIndex: i,
+                                  ),
+                                  const SizedBox(height: 14),
+                                ],
                               ],
-                            ],
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        ),
+                      ],
+
+                      // 3b. [REMOVED] Teacher workspace and School Pages shortcuts
+                      // Removed from Parent Dashboard as per requirements.
 
                       // 4. Role-Gated Staff & Academic Workspaces (only shown to staff/admins)
                       if (hasStaffWorkspaces) ...[
@@ -213,11 +248,6 @@ class AccountScreen extends ConsumerWidget {
             ),
           ),
 
-          // 5. Bottom Menu Icon Bar (Settings holds Edit profile, Subscriptions, Account settings, Sign out)
-          _AccountBottomMenuBar(
-            l10n: l10n,
-            onOpenSettings: () => _showSettingsMenu(context, ref, l10n),
-          ),
         ],
       ),
     );
@@ -284,7 +314,7 @@ class AccountScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(AppRoutes.editParentProfile);
+                  context.push(AppRoutes.editParentProfile);
                 },
               ),
               const Divider(height: 1),
@@ -312,7 +342,7 @@ class AccountScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(AppRoutes.subscriptions);
+                  context.push(AppRoutes.subscriptions);
                 },
               ),
               const Divider(height: 1),
@@ -336,11 +366,13 @@ class AccountScreen extends ConsumerWidget {
                   l10n.accountSettingsAction,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text('Password, security, and account preferences'),
+                subtitle: const Text(
+                  'Password, security, and account preferences',
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(AppRoutes.accountSettings);
+                  context.push(AppRoutes.accountSettings);
                 },
               ),
               const Divider(height: 1),
@@ -382,9 +414,11 @@ class AccountScreen extends ConsumerWidget {
 
   Widget _buildIdentityHeader({
     required BuildContext context,
+    required WidgetRef ref,
     required AppLocalizations l10n,
     required AsyncValue<ParentProfile> profile,
     required String email,
+    required String? userId,
     required bool canAccessAdmin,
     required bool canAccessCurriculum,
   }) {
@@ -408,11 +442,7 @@ class AccountScreen extends ConsumerWidget {
         children: [
           Container(
             height: 4,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF0F4C81), Color(0xFF15803D)],
-              ),
-            ),
+            color: LearnTzColors.primary,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -431,24 +461,30 @@ class AccountScreen extends ConsumerWidget {
                 final initials = _initials(value.fullName, email);
                 final displayName = value.fullName.trim().isNotEmpty
                     ? value.fullName
-                        .trim()
-                        .split(RegExp(r'\s+'))
-                        .map((w) => w.isEmpty
-                            ? w
-                            : '${w[0].toUpperCase()}${w.substring(1)}')
-                        .join(' ')
+                          .trim()
+                          .split(RegExp(r'\s+'))
+                          .map(
+                            (w) => w.isEmpty
+                                ? w
+                                : '${w[0].toUpperCase()}${w.substring(1)}',
+                          )
+                          .join(' ')
                     : l10n.parentDashboardTitle;
                 return Row(
                   children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: const Color(0xFF0F4C81),
-                      child: Text(
-                        initials,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                    InkWell(
+                      onTap: userId == null ? null : () => _pickParentProfilePicture(context, ref, userId),
+                      borderRadius: BorderRadius.circular(28),
+                      child: Tooltip(
+                        message: l10n.profilePictureChange,
+                        child: ProfilePictureAvatar(
+                          storagePath: value.avatarStoragePath,
+                          viewerKind: 'parent',
+                          initials: initials,
+                          size: AppAvatarSize.md,
+                          backgroundColor: const Color(0xFF0F4C81),
+                          foregroundColor: Colors.white,
+                          semanticLabel: displayName,
                         ),
                       ),
                     ),
@@ -506,11 +542,186 @@ class AccountScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    IconButton(
+                      key: const Key('account-header-settings-btn'),
+                      tooltip: 'Settings',
+                      icon: const Icon(
+                        Icons.settings_outlined,
+                        color: LearnTzColors.textSecondary,
+                      ),
+                      onPressed: () => _showSettingsMenu(context, ref, l10n),
+                    ),
                   ],
                 );
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickParentProfilePicture(
+    BuildContext context,
+    WidgetRef ref,
+    String userId,
+  ) async {
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (image == null || !context.mounted) return;
+    final bytes = await image.readAsBytes();
+    if (!context.mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureTooLarge)),
+      );
+      return;
+    }
+    final mimeType = detectProfilePictureMimeType(bytes);
+    if (mimeType == null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)!.profilePictureUnavailable),
+        ));
+      }
+      return;
+    }
+    try {
+      final service = ref.read(profilePictureServiceProvider);
+      if (service == null) throw StateError('Profile pictures are unavailable');
+      await service.upload(
+        ownerKind: 'parent',
+        ownerId: userId,
+        bytes: bytes,
+        mimeType: mimeType,
+      );
+      ref.invalidate(parentProfileProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.profilePictureSaveFailed(formatUserFriendlyError(error)))),
+        );
+      }
+    }
+  }
+
+  Widget _buildSchoolWorkspaceSection(
+    BuildContext context,
+    AppLocalizations l10n, {
+    bool canManageSchools = false,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFF15803D).withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15803D),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.account_balance_outlined,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.schoolPagesTitle,
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF15803D),
+                      ),
+                    ),
+                    Text(
+                      l10n.schoolPagesDiscoverAction,
+                      style: LearnTzTypography.caption.copyWith(
+                        color: LearnTzColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _WorkspaceShortcutTile(
+            icon: Icons.public_outlined,
+            title: l10n.schoolPagesDiscoverAction,
+            subtitle: l10n.schoolPagesTitle,
+            onTap: () => context.push(AppRoutes.schoolPageDirectory),
+          ),
+          if (canManageSchools) ...[
+            const SizedBox(height: 8),
+            Consumer(
+              builder: (context, ref, _) {
+                final pages =
+                    ref.watch(myManagedSchoolPagesProvider).asData?.value ??
+                    const <Map<String, dynamic>>[];
+                if (pages.isNotEmpty) {
+                  return Column(
+                    children: pages.map((page) {
+                      final pageId = page['id']?.toString() ?? '';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _WorkspaceShortcutTile(
+                          icon: Icons.school_outlined,
+                          title:
+                              page['display_name']?.toString() ??
+                              l10n.schoolPagesTitle,
+                          subtitle:
+                              '${page['publication_status'] ?? 'published'} · ${page['verification_status'] ?? 'unverified'}',
+                          onTap: () => context.push(
+                            '${AppRoutes.schoolPageDirectory}/$pageId',
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                }
+                return Column(
+                  children: [
+                    _WorkspaceShortcutTile(
+                      icon: Icons.add_business_outlined,
+                      title: l10n.schoolPagesApply,
+                      subtitle: l10n.schoolPagesInstitutionalDetails,
+                      onTap: () =>
+                          context.push(AppRoutes.schoolApplicationForm),
+                    ),
+                    const SizedBox(height: 8),
+                    _WorkspaceShortcutTile(
+                      icon: Icons.assignment_outlined,
+                      title: l10n.schoolPagesApplications,
+                      subtitle: l10n.schoolPagesVerificationCentre,
+                      onTap: () => context.push(AppRoutes.schoolApplications),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -610,7 +821,7 @@ class AccountScreen extends ConsumerWidget {
               icon: Icons.menu_book_outlined,
               title: l10n.curriculumAdminTitle,
               subtitle: 'Manage official national curricula & versions',
-              onTap: () => context.go(AppRoutes.curriculumAdmin),
+              onTap: () => context.push(AppRoutes.curriculumAdmin),
             ),
           ],
         ],
@@ -619,113 +830,7 @@ class AccountScreen extends ConsumerWidget {
   }
 }
 
-class _AccountBottomMenuBar extends StatelessWidget {
-  const _AccountBottomMenuBar({
-    required this.l10n,
-    required this.onOpenSettings,
-  });
 
-  final AppLocalizations l10n;
-  final VoidCallback onOpenSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = <(
-      String key,
-      IconData icon,
-      String label,
-      bool isActive,
-      VoidCallback onTap,
-    )>[
-      (
-        'account-nav-home',
-        Icons.home_rounded,
-        'Home',
-        true,
-        () => context.go(AppRoutes.account),
-      ),
-      (
-        'account-nav-learning',
-        Icons.school_outlined,
-        l10n.learningHubTitle,
-        false,
-        () => context.go(AppRoutes.learn),
-      ),
-      (
-        'account-nav-progress',
-        Icons.analytics_outlined,
-        'Progress',
-        false,
-        () => context.go(AppRoutes.parentDashboard),
-      ),
-      (
-        'account-nav-settings',
-        Icons.settings_outlined,
-        'Settings',
-        false,
-        onOpenSettings,
-      ),
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Row(
-              children: [
-                for (final item in items)
-                  Expanded(
-                    child: InkWell(
-                      key: Key(item.$1),
-                      onTap: item.$5,
-                      borderRadius: BorderRadius.circular(10),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              item.$2,
-                              size: 22,
-                              color: item.$4
-                                  ? const Color(0xFF0F4C81)
-                                  : const Color(0xFF64748B),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              item.$3,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: item.$4
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: item.$4
-                                    ? const Color(0xFF0F4C81)
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _FamilyQuickAnalyticsStrip extends StatelessWidget {
   const _FamilyQuickAnalyticsStrip({
@@ -744,25 +849,24 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
     final avgMastery = overviews.isEmpty
         ? 0
         : (overviews.fold<int>(0, (sum, o) => sum + o.masteryPercent) /
-                overviews.length)
-            .round();
+                  overviews.length)
+              .round();
     final totalXp = gamification.fold<int>(0, (sum, g) => sum + g.totalXp);
     final weeklyXp = gamification.fold<int>(0, (sum, g) => sum + g.weeklyXp);
     final bestStreak = gamification.fold<int>(
       overviews.fold<int>(0, (m, o) => o.streakDays > m ? o.streakDays : m),
       (m, g) => g.currentStreak > m ? g.currentStreak : m,
     );
-    final totalBadges =
-        gamification.fold<int>(0, (sum, g) => sum + g.earnedBadgesCount);
+    final totalBadges = gamification.fold<int>(
+      0,
+      (sum, g) => sum + g.earnedBadgesCount,
+    );
 
     final cards = <Widget>[
       _SnapshotKpiCard(
         icon: Icons.groups_rounded,
         title: 'Learners',
-        accent: const Color(0xFF0F4C81),
-        tint: const Color(0xFFEFF6FF),
-        border: const Color(0xFFBFDBFE),
-        onTap: () => context.go(AppRoutes.addLearner),
+        onTap: () => context.push(AppRoutes.addLearner),
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -770,8 +874,8 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
               '$totalLearners',
               style: const TextStyle(
                 fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF0F172A),
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF263445),
                 letterSpacing: -0.4,
               ),
             ),
@@ -791,7 +895,7 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: i.isEven
                                 ? const Color(0xFF0F4C81)
-                                : const Color(0xFF15803D),
+                                : const Color(0xFF3B6E9A),
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 1.5),
                           ),
@@ -827,9 +931,6 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
       _SnapshotKpiCard(
         icon: Icons.auto_graph_rounded,
         title: 'Avg Mastery',
-        accent: const Color(0xFF15803D),
-        tint: const Color(0xFFF0FDF4),
-        border: const Color(0xFFBBF7D0),
         onTap: () => context.go(AppRoutes.parentDashboard),
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -838,8 +939,8 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
               '$avgMastery%',
               style: const TextStyle(
                 fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF0F172A),
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF263445),
                 letterSpacing: -0.4,
               ),
             ),
@@ -850,9 +951,10 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: avgMastery.clamp(0, 100) / 100.0,
                   minHeight: 7,
-                  backgroundColor: const Color(0xFFDCFCE7),
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(Color(0xFF15803D)),
+                  backgroundColor: const Color(0xFFEAF2F9),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFF0F4C81),
+                  ),
                 ),
               ),
             ),
@@ -872,9 +974,6 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
       _SnapshotKpiCard(
         icon: Icons.bolt_rounded,
         title: 'Verified XP',
-        accent: const Color(0xFFD97706),
-        tint: const Color(0xFFFFFBEB),
-        border: const Color(0xFFFDE68A),
         onTap: () => context.go(AppRoutes.parentDashboard),
         body: Text(
           '$totalXp XP',
@@ -882,35 +981,25 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 22,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF0F172A),
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF263445),
             letterSpacing: -0.4,
           ),
         ),
-        footer: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFEF3C7),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            '+$weeklyXp XP this week',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              color: Color(0xFFB45309),
-              fontWeight: FontWeight.w700,
-            ),
+        footer: Text(
+          '+$weeklyXp XP this week',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 11,
+            color: Color(0xFF64748B),
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       _SnapshotKpiCard(
         icon: Icons.emoji_events_rounded,
         title: 'Streaks & Badges',
-        accent: const Color(0xFF6D28D9),
-        tint: const Color(0xFFF5F3FF),
-        border: const Color(0xFFDDD6FE),
         onTap: () => context.go(AppRoutes.parentDashboard),
         body: Wrap(
           spacing: 6,
@@ -919,9 +1008,8 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF7ED),
+                color: const Color(0xFFEAF2F9),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFFED7AA)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -929,15 +1017,15 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
                   const Icon(
                     Icons.local_fire_department_rounded,
                     size: 14,
-                    color: Color(0xFFEA580C),
+                    color: Color(0xFF0F4C81),
                   ),
                   const SizedBox(width: 3),
                   Text(
                     '${bestStreak}d',
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF9A3412),
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF263445),
                     ),
                   ),
                 ],
@@ -946,9 +1034,8 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFEDE9FE),
+                color: const Color(0xFFEAF2F9),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFDDD6FE)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -956,15 +1043,15 @@ class _FamilyQuickAnalyticsStrip extends StatelessWidget {
                   const Icon(
                     Icons.workspace_premium_rounded,
                     size: 14,
-                    color: Color(0xFF6D28D9),
+                    color: Color(0xFF0F4C81),
                   ),
                   const SizedBox(width: 3),
                   Text(
                     '$totalBadges',
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF5B21B6),
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF263445),
                     ),
                   ),
                 ],
@@ -1008,9 +1095,6 @@ class _SnapshotKpiCard extends StatelessWidget {
     required this.title,
     required this.body,
     required this.footer,
-    required this.accent,
-    required this.tint,
-    required this.border,
     this.onTap,
   });
 
@@ -1018,9 +1102,6 @@ class _SnapshotKpiCard extends StatelessWidget {
   final String title;
   final Widget body;
   final Widget footer;
-  final Color accent;
-  final Color tint;
-  final Color border;
   final VoidCallback? onTap;
 
   @override
@@ -1034,18 +1115,14 @@ class _SnapshotKpiCard extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 112),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.white, tint],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: border, width: 1.2),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
             boxShadow: [
               BoxShadow(
-                color: accent.withValues(alpha: 0.07),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
@@ -1059,10 +1136,10 @@ class _SnapshotKpiCard extends StatelessWidget {
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(
-                      color: accent,
+                      color: const Color(0xFFEAF2F9),
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: Icon(icon, color: Colors.white, size: 16),
+                    child: Icon(icon, color: const Color(0xFF0F4C81), size: 16),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1070,10 +1147,10 @@ class _SnapshotKpiCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: accent,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B),
                       ),
                     ),
                   ),
@@ -1106,13 +1183,9 @@ class _EmptyLearnersSnapshotCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEFF6FF), Color(0xFFF0FDF4)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: LearnTzColors.primary50,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
+        border: Border.all(color: LearnTzColors.primary200),
       ),
       child: Column(
         children: [
@@ -1179,21 +1252,17 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
   final ParentChildGamificationSummary? gamification;
   final int colorIndex;
 
-  static const _palettes = <(Color accent, Color tint, Color border)>[
-    (Color(0xFF0F4C81), Color(0xFFEFF6FF), Color(0xFFBFDBFE)),
-    (Color(0xFF15803D), Color(0xFFF0FDF4), Color(0xFFBBF7D0)),
-    (Color(0xFFD97706), Color(0xFFFFFBEB), Color(0xFFFDE68A)),
-    (Color(0xFF0D9488), Color(0xFFF0FDFA), Color(0xFF99F6E4)),
-  ];
+  static const _brandAccent = Color(0xFF0F4C81);
+  static const _brandTint = Color(0xFFEAF2F9);
+  static const _neutralBorder = Color(0xFFE2E8F0);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final catalog = ref.watch(educationCatalogProvider).asData?.value;
-    final palette = _palettes[colorIndex % _palettes.length];
-    final accent = palette.$1;
-    final tint = palette.$2;
-    final border = palette.$3;
+    const accent = _brandAccent;
+    const tint = _brandTint;
+    const border = _neutralBorder;
 
     final gradeName = overview?.gradeName.isNotEmpty == true
         ? overview!.gradeName
@@ -1206,7 +1275,8 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
     final xp = gamification?.totalXp ?? 0;
     final streak = gamification?.currentStreak ?? overview?.streakDays ?? 0;
     final badgesCount = gamification?.earnedBadgesCount ?? 0;
-    final recentBadges = gamification?.recentBadges ?? const <ParentChildBadgePreview>[];
+    final recentBadges =
+        gamification?.recentBadges ?? const <ParentChildBadgePreview>[];
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -1225,14 +1295,10 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Colourful Top Accent Bar
+          // Calm brand accent bar
           Container(
-            height: 5,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [accent, accent.withValues(alpha: 0.55)],
-              ),
-            ),
+            height: 3,
+            color: const Color(0xFF0F4C81),
           ),
           Padding(
             padding: const EdgeInsets.all(16),
@@ -1322,9 +1388,11 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            [levelName, gradeName, learner.countryCode]
-                                .where((s) => s.isNotEmpty)
-                                .join(' · '),
+                            [
+                              levelName,
+                              gradeName,
+                              learner.countryCode,
+                            ].where((s) => s.isNotEmpty).join(' · '),
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: Color(0xFF64748B),
@@ -1337,7 +1405,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                     IconButton(
                       tooltip: l10n.editLearnerAction,
                       onPressed: () =>
-                          context.go(AppRoutes.editLearner(learner.id)),
+                          context.push(AppRoutes.editLearner(learner.id)),
                       icon: const Icon(
                         Icons.edit_outlined,
                         color: Color(0xFF64748B),
@@ -1348,7 +1416,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 14),
 
-                // Colourful Quick Analytics Metric Pills
+                // Consistent blue-and-neutral metric pills
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -1357,31 +1425,31 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                       icon: Icons.menu_book_rounded,
                       label: '$completed/$totalLessons lessons',
                       color: const Color(0xFF0F4C81),
-                      bg: const Color(0xFFEFF6FF),
+                      bg: const Color(0xFFEAF2F9),
                     ),
                     _QuickStatPill(
                       icon: Icons.quiz_rounded,
                       label: '$avgQuiz% quiz avg',
-                      color: const Color(0xFF15803D),
-                      bg: const Color(0xFFF0FDF4),
+                      color: const Color(0xFF0F4C81),
+                      bg: const Color(0xFFEAF2F9),
                     ),
                     _QuickStatPill(
                       icon: Icons.bolt_rounded,
                       label: '$xp XP',
-                      color: const Color(0xFFD97706),
-                      bg: const Color(0xFFFFFBEB),
+                      color: const Color(0xFF0F4C81),
+                      bg: const Color(0xFFEAF2F9),
                     ),
                     _QuickStatPill(
                       icon: Icons.local_fire_department_rounded,
                       label: '${streak}d streak',
-                      color: const Color(0xFFEA580C),
-                      bg: const Color(0xFFFFF7ED),
+                      color: const Color(0xFF0F4C81),
+                      bg: const Color(0xFFEAF2F9),
                     ),
                     _QuickStatPill(
                       icon: Icons.emoji_events_rounded,
                       label: '$badgesCount badges',
-                      color: const Color(0xFF6D28D9),
-                      bg: const Color(0xFFF5F3FF),
+                      color: const Color(0xFF0F4C81),
+                      bg: const Color(0xFFEAF2F9),
                     ),
                   ],
                 ),
@@ -1410,7 +1478,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                               Icon(
                                 gamificationBadgeIcon(b.iconName),
                                 size: 13,
-                                color: gamificationTierColor(b.tier),
+                                color: const Color(0xFF0F4C81),
                               ),
                               const SizedBox(width: 4),
                               Text(
@@ -1443,7 +1511,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                             .read(activeLearnerProvider.notifier)
                             .select(learner.id);
                         if (context.mounted) {
-                          context.go(AppRoutes.learn);
+                          context.push(AppRoutes.learn);
                         }
                       },
                       style: FilledButton.styleFrom(
@@ -1466,7 +1534,7 @@ class _LearnerSnapshotAnalyticsCard extends ConsumerWidget {
                     ),
                     OutlinedButton.icon(
                       onPressed: () =>
-                          context.go(AppRoutes.childDevices(learner.id)),
+                          context.push(AppRoutes.childDevices(learner.id)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF334155),
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -1636,6 +1704,8 @@ class _ProfileEditForm extends ConsumerStatefulWidget {
 class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
+  late GeographySelection _geoSelection;
+  bool _geoTouched = false;
   String? _error;
   bool _isSaving = false;
 
@@ -1643,6 +1713,25 @@ class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.profile.fullName);
+    _geoSelection = GeographySelection(
+      countryCode: widget.profile.countryCode,
+      localityName: widget.profile.localityName,
+    );
+    final areaId = widget.profile.administrativeAreaId;
+    if (areaId != null && areaId.isNotEmpty) {
+      Future.microtask(() async {
+        final service = ref.read(geographyServiceProvider);
+        if (service == null) return;
+        final hydrated = await service.hydrateFromAreaId(
+          countryCode: widget.profile.countryCode,
+          areaId: areaId,
+          localityName: widget.profile.localityName,
+        );
+        if (mounted && !_geoTouched) {
+          setState(() => _geoSelection = hydrated);
+        }
+      });
+    }
   }
 
   @override
@@ -1662,6 +1751,19 @@ class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
     });
     try {
       await repository.updateFullName(_name.text);
+      if (_geoTouched && widget.profile.accountRole != 'school') {
+        final geoRepo = ref.read(geographyRepositoryProvider);
+        final service = ref.read(geographyServiceProvider);
+        if (geoRepo != null && service != null) {
+          final levels = await service.resolveLevelsForCountry(
+            _geoSelection.countryCode,
+          );
+          await geoRepo.setParentAdministrativeArea(
+            administrativeAreaId: _geoSelection.leafAreaId(levels),
+            localityName: _geoSelection.localityName,
+          );
+        }
+      }
       ref.invalidate(parentProfileProvider);
       if (mounted) context.go(AppRoutes.account);
     } on PostgrestException {
@@ -1702,6 +1804,23 @@ class _ProfileEditFormState extends ConsumerState<_ProfileEditForm> {
                         ? l10n.nameTooLong
                         : null,
                   ),
+                  if (widget.profile.accountRole != 'school') ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'sw'
+                          ? 'Mahali Unapoishi'
+                          : 'Residential Location',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 10),
+                    GeographySelector(
+                      initialSelection: _geoSelection,
+                      onChanged: (selection) {
+                        _geoTouched = true;
+                        _geoSelection = selection;
+                      },
+                    ),
+                  ],
                   if (_error != null)
                     AuthInlineMessage(message: _error!, isError: true),
                   const SizedBox(height: 16),
@@ -2121,9 +2240,9 @@ class _IncomingInvitationsCard extends ConsumerWidget {
       ref.invalidate(parentLearnersProvider);
     } on Exception catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.requestFailed)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.requestFailed)));
       }
     }
   }

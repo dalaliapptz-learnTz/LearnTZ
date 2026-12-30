@@ -6,6 +6,7 @@ void main() {
   group('LearnTZ Design System 2.0 Tokens', () {
     test('brand colors match canonical specification', () {
       expect(LearnTzColors.primary.toARGB32(), 0xFF0F4C81);
+      expect(LearnTzColors.deepBlue.toARGB32(), 0xFF0F4C81);
       expect(LearnTzColors.primaryVariant.toARGB32(), 0xFF1E3A8A);
       expect(LearnTzColors.secondary.toARGB32(), 0xFF15803D);
       expect(LearnTzColors.accent.toARGB32(), 0xFFF59E0B);
@@ -56,8 +57,8 @@ void main() {
 
     test('typography scale initializes and generates TextTheme', () {
       final textTheme = LearnTzTypography.toTextTheme();
-      expect(textTheme.headlineLarge?.fontSize, 36.0);
-      expect(textTheme.headlineMedium?.fontSize, 28.0);
+      expect(textTheme.headlineLarge?.fontSize, 24.0);
+      expect(textTheme.headlineMedium?.fontSize, 20.0);
       expect(textTheme.titleLarge?.fontSize, 18.0);
       expect(textTheme.bodyLarge?.fontSize, 16.0);
       expect(textTheme.bodyMedium?.fontSize, 14.0);

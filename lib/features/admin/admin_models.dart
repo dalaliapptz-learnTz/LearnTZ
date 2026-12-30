@@ -89,7 +89,7 @@ class AdminCapabilities {
       isContentAdmin: isContent,
       isAnalyticsAdmin: isAnalytics,
       isSecurityAdmin: isSecurity,
-      isMfaEnrolled: json['mfa_enrolled'] as bool? ?? true,
+      isMfaEnrolled: json['mfa_enrolled'] as bool? ?? false,
       assignedCountries: countries,
       roles: rawRoles,
     );
@@ -396,12 +396,16 @@ class SuperAdminControlCentreStats {
 /// TOTP MFA Enrolment payload
 class AdminMfaSetupData {
   const AdminMfaSetupData({
+    required this.factorId,
     required this.secretKey,
     required this.otpAuthUri,
     required this.recoveryCodes,
+    this.qrCodeSvgDataUri,
   });
 
+  final String factorId;
   final String secretKey;
   final String otpAuthUri;
   final List<String> recoveryCodes;
+  final String? qrCodeSvgDataUri;
 }

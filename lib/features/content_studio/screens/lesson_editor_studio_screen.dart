@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 
@@ -172,7 +173,7 @@ class _LessonEditorStudioScreenState
     } catch (e) {
       if (mounted) {
         setState(() {
-          _feedbackMessage = 'Save failed: ${e.toString()}';
+          _feedbackMessage = formatUserFriendlyError(e);
           _isError = true;
         });
       }
@@ -226,7 +227,7 @@ class _LessonEditorStudioScreenState
     } catch (e) {
       if (mounted) {
         setState(() {
-          _feedbackMessage = 'Review action failed: ${e.toString()}';
+          _feedbackMessage = formatUserFriendlyError(e);
           _isError = true;
         });
       }

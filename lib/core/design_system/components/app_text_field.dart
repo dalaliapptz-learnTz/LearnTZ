@@ -58,6 +58,10 @@ class _AppTextFieldState extends State<AppTextField> {
 
     if (widget.isPassword) {
       effectiveSuffix = IconButton(
+        // Tooltip doubles as the accessibility label (3C.5): without it
+        // a screen reader announces an unlabelled button. The tooltip
+        // text follows the toggle state.
+        tooltip: _isObscured ? 'Show password' : 'Hide password',
         icon: Icon(
           _isObscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
           color: LearnTzColors.textSecondary,
@@ -96,8 +100,10 @@ class _AppTextFieldState extends State<AppTextField> {
           ),
           decoration: InputDecoration(
             hintText: widget.hint,
+            // Full-strength secondary text (4.76:1 on white): the previous
+            // 0.7-alpha hint measured 2.72:1, below WCAG AA (3C.5).
             hintStyle: LearnTzTypography.bodyRegular.copyWith(
-              color: LearnTzColors.textSecondary.withValues(alpha: 0.7),
+              color: LearnTzColors.textSecondary,
             ),
             helperText: widget.helperText,
             helperStyle: LearnTzTypography.caption.copyWith(

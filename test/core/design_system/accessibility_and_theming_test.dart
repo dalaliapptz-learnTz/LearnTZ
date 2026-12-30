@@ -44,19 +44,25 @@ void main() {
       expect(ratio >= 4.5, isTrue, reason: 'Actual ratio: $ratio');
     });
 
-    test('primary brand color on white achieves WCAG AA standard (>= 4.5:1)', () {
-      final ratio = _contrastRatio(LearnTzColors.primary, Colors.white);
-      expect(ratio >= 4.5, isTrue, reason: 'Actual ratio: $ratio');
+    test('primaryText and linkText foreground tokens achieve WCAG AA (>= 4.5:1) on white', () {
+      final primaryRatio = _contrastRatio(LearnTzColors.primaryText, Colors.white);
+      final linkRatio = _contrastRatio(LearnTzColors.linkText, Colors.white);
+      expect(primaryRatio >= 4.5, isTrue, reason: 'Actual primaryText ratio: $primaryRatio');
+      expect(linkRatio >= 4.5, isTrue, reason: 'Actual linkText ratio: $linkRatio');
     });
 
-    test('secondary progress color on white achieves WCAG AA standard (>= 4.5:1)', () {
-      final ratio = _contrastRatio(LearnTzColors.secondary, Colors.white);
-      expect(ratio >= 4.5, isTrue, reason: 'Actual ratio: $ratio');
+    test('successText and warningText foreground tokens achieve WCAG AA (>= 4.5:1) on white', () {
+      final successRatio = _contrastRatio(LearnTzColors.successText, Colors.white);
+      final warningRatio = _contrastRatio(LearnTzColors.warningText, Colors.white);
+      expect(successRatio >= 4.5, isTrue, reason: 'Actual successText ratio: $successRatio');
+      expect(warningRatio >= 4.5, isTrue, reason: 'Actual warningText ratio: $warningRatio');
     });
 
-    test('error color on white achieves WCAG AA standard (>= 4.5:1)', () {
-      final ratio = _contrastRatio(LearnTzColors.error, Colors.white);
-      expect(ratio >= 4.5, isTrue, reason: 'Actual ratio: $ratio');
+    test('errorText and disabledText foreground tokens achieve WCAG AA (>= 4.5:1) on white', () {
+      final errorRatio = _contrastRatio(LearnTzColors.errorText, Colors.white);
+      final disabledRatio = _contrastRatio(LearnTzColors.disabledText, Colors.white);
+      expect(errorRatio >= 4.5, isTrue, reason: 'Actual errorText ratio: $errorRatio');
+      expect(disabledRatio >= 4.5, isTrue, reason: 'Actual disabledText ratio: $disabledRatio');
     });
 
     test('semantic badges text on background achieve WCAG AA standard (>= 4.5:1)', () {

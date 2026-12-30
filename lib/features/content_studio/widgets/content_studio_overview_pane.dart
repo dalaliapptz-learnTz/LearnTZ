@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../content_studio_models.dart';
 import '../content_studio_providers.dart';
 
@@ -483,7 +484,7 @@ class ContentStudioOverviewPane extends ConsumerWidget {
           ),
           error: (err, _) => AppCard(
             padding: const EdgeInsets.all(24),
-            child: Text('Error loading curriculum catalog: $err'),
+            child: Text(formatUserFriendlyError(err)),
           ),
         ),
       ],

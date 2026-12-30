@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design_system/components/components.dart';
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../organization_providers.dart';
+import '../../../core/routing/app_navigator.dart';
 
 class SchoolNetworkWorkspaceScreen extends ConsumerWidget {
-  const SchoolNetworkWorkspaceScreen({
-    required this.orgId,
-    super.key,
-  });
+  const SchoolNetworkWorkspaceScreen({required this.orgId, super.key});
 
   final String orgId;
 
@@ -31,7 +29,10 @@ class SchoolNetworkWorkspaceScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.go('/enterprise/directory'),
+                  onPressed: () => AppNavigator.goBack(
+                    context,
+                    fallback: '/enterprise/directory',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -137,7 +138,8 @@ class SchoolNetworkWorkspaceScreen extends ConsumerWidget {
                           ),
                           _buildKpiCard(
                             label: 'Average Score',
-                            value: '${kpis.networkAveragePerformancePct.toStringAsFixed(1)}%',
+                            value:
+                                '${kpis.networkAveragePerformancePct.toStringAsFixed(1)}%',
                             subtitle: 'Cross-campus academic benchmark',
                             icon: Icons.trending_up,
                             color: LearnTzColors.accent,
@@ -169,7 +171,8 @@ class SchoolNetworkWorkspaceScreen extends ConsumerWidget {
                               variant: AppButtonVariant.ghost,
                               size: AppButtonSize.sm,
                               icon: Icons.add,
-                              onPressed: () => context.push('/enterprise/register'),
+                              onPressed: () =>
+                                  context.push('/enterprise/register'),
                             ),
                           ],
                         ),
@@ -198,8 +201,9 @@ class SchoolNetworkWorkspaceScreen extends ConsumerWidget {
                                   campus['is_boarding'] as bool? ?? false;
                               return ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor:
-                                      const Color(0xFF059669).withValues(alpha: 0.1),
+                                  backgroundColor: const Color(
+                                    0xFF059669,
+                                  ).withValues(alpha: 0.1),
                                   child: const Icon(
                                     Icons.school,
                                     color: Color(0xFF059669),
@@ -244,8 +248,11 @@ class SchoolNetworkWorkspaceScreen extends ConsumerWidget {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: LearnTzColors.error, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: LearnTzColors.error,
+                        size: 48,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Failed to load School Network workspace: $err',
@@ -258,7 +265,9 @@ class SchoolNetworkWorkspaceScreen extends ConsumerWidget {
                         label: 'Retry',
                         variant: AppButtonVariant.outlined,
                         size: AppButtonSize.md,
-                        onPressed: () => ref.invalidate(schoolNetworkWorkspaceKpisProvider(orgId)),
+                        onPressed: () => ref.invalidate(
+                          schoolNetworkWorkspaceKpisProvider(orgId),
+                        ),
                       ),
                     ],
                   ),

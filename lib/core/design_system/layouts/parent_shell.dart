@@ -8,11 +8,15 @@ class ParentNavDestination {
     required this.route,
     required this.label,
     required this.icon,
+    this.selectedIcon,
+    this.badgeCount,
   });
 
   final String route;
   final String label;
   final IconData icon;
+  final IconData? selectedIcon;
+  final int? badgeCount;
 }
 
 class ChildSelectorOption {
@@ -40,6 +44,7 @@ class ParentShell extends StatelessWidget {
     this.selectedChildId,
     this.onSelectChild,
     this.onAddChild,
+    this.countryCode,
   });
 
   final String currentPath;
@@ -50,6 +55,7 @@ class ParentShell extends StatelessWidget {
   final String? selectedChildId;
   final ValueChanged<String>? onSelectChild;
   final VoidCallback? onAddChild;
+  final String? countryCode;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +67,7 @@ class ParentShell extends StatelessWidget {
     return Scaffold(
       backgroundColor: LearnTzColors.background,
       appBar: AppBar(
-        title: const AppBrandLogo(height: 34),
+        title: AppBrandLogo(height: 34, countryCode: countryCode),
         actions: [
           if (children.isNotEmpty) ...[
             Padding(
@@ -133,7 +139,13 @@ class ParentShell extends StatelessWidget {
               onDestinationSelected: (index) => onNavigate(destinations[index].route),
               destinations: [
                 for (final d in destinations)
-                  NavigationDestination(icon: Icon(d.icon), label: d.label),
+                  NavigationDestination(
+                    icon: d.badgeCount != null && d.badgeCount! > 0
+                        ? Badge(label: Text('${d.badgeCount}'), child: Icon(d.icon))
+                        : Icon(d.icon),
+                    selectedIcon: Icon(d.selectedIcon ?? d.icon),
+                    label: d.label,
+                  ),
               ],
             )
           : null,

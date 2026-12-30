@@ -183,6 +183,18 @@ class LearningRepository {
     }
 
     _requireUser();
+    if (learnerId != null) {
+      try {
+        final result = await _client.rpc(
+          'get_lesson_interactive_content_for_learner',
+          params: {'p_learner_id': learnerId, 'p_lesson_id': lessonId},
+        );
+        return LearningLesson.fromJson(Map<String, dynamic>.from(result as Map));
+      } on PostgrestException catch (error) {
+        if (error.code != 'PGRST202') rethrow;
+      }
+    }
+
     try {
       final result = await _client.rpc(
         'get_lesson_interactive_content',
@@ -623,6 +635,115 @@ class LearningRepository {
           ),
         )
         .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> listParentNotifications({
+    bool unreadOnly = false,
+  }) async {
+    _requireUser();
+    final result = await _client.rpc(
+      'list_parent_notifications',
+      params: {'p_unread_only': unreadOnly, 'p_limit': 50},
+    );
+    return (result as List<dynamic>)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList(growable: false);
+  }
+
+  Future<void> markParentNotificationsRead({
+    List<String>? notificationIds,
+  }) async {
+    _requireUser();
+    await _client.rpc(
+      'mark_parent_notifications_read',
+      params: {'p_notification_ids': notificationIds},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> listLearnerStudyReminders({
+    String? learnerId,
+  }) async {
+    _requireUser();
+    final result = await _client.rpc(
+      'list_learner_study_reminders',
+      params: {'p_learner_id': learnerId},
+    );
+    return (result as List<dynamic>)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> upsertLearnerStudyReminder({
+    required String learnerId,
+    required String title,
+    required String reminderTime,
+    List<String> daysOfWeek = const ['mon', 'tue', 'wed', 'thu', 'fri'],
+    bool isEnabled = true,
+    String? reminderId,
+  }) async {
+    _requireUser();
+    final result = await _client.rpc(
+      'upsert_learner_study_reminder',
+      params: {
+        'p_learner_id': learnerId,
+        'p_title': title,
+        'p_reminder_time': reminderTime,
+        'p_days_of_week': daysOfWeek,
+        'p_is_enabled': isEnabled,
+        'p_reminder_id': reminderId,
+      },
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  Future<void> deleteLearnerStudyReminder(String reminderId) async {
+    _requireUser();
+    await _client.rpc(
+      'delete_learner_study_reminder',
+      params: {'p_reminder_id': reminderId},
+    );
+  }
+
+  Future<bool> setLearnerAchievementSharing({
+    required String learnerId,
+    required bool allow,
+  }) async {
+    _requireUser();
+    final result = await _client.rpc(
+      'set_learner_achievement_sharing',
+      params: {'p_learner_id': learnerId, 'p_allow': allow},
+    );
+    return result == true;
+  }
+
+  Future<Map<String, dynamic>> shareAchievementToCommunity({
+    required String learnerId,
+    required String achievementTitle,
+    String? subjectName,
+  }) async {
+    _requireUser();
+    final result = await _client.rpc(
+      'share_achievement_to_community',
+      params: {
+        'p_learner_id': learnerId,
+        'p_achievement_title': achievementTitle,
+        'p_subject_name': subjectName,
+      },
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  Future<Map<String, dynamic>> getParentLearnerAcademicDetails(
+    String learnerId,
+  ) async {
+    _requireUser();
+    final result = await _client.rpc(
+      'get_parent_learner_academic_details',
+      params: {'p_learner_id': learnerId},
+    );
+    return Map<String, dynamic>.from(result as Map);
   }
 
   User _requireUser() {

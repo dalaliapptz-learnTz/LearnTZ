@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/design_system/tokens/design_tokens.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/utils/user_friendly_error.dart';
 import '../providers/onboarding_providers.dart';
 
 class OnboardingRegisterScreen extends ConsumerStatefulWidget {
@@ -31,6 +32,10 @@ class _OnboardingRegisterScreenState
   bool _isSubmitting = false;
   String? _errorMessage;
 
+  /// Mandatory account role selection: 'parent' or 'teacher', or null when
+  /// the user has not yet chosen. The user cannot proceed without selecting.
+  String? _selectedRole;
+
   static const Map<String, ({String flag, String dialCode})> _countryDial = {
     'TZ': (flag: '🇹🇿', dialCode: '+255'),
     'KE': (flag: '🇰🇪', dialCode: '+254'),
@@ -52,6 +57,9 @@ class _OnboardingRegisterScreenState
     }
     if (session.email != null) {
       _emailController.text = session.email!;
+    }
+    if (session.accountRole != null) {
+      _selectedRole = session.accountRole;
     }
   }
 
@@ -84,6 +92,14 @@ class _OnboardingRegisterScreenState
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (_selectedRole == null) {
+      setState(() {
+        _errorMessage =
+            'Please choose how you would like to use LearnTZ: Parent, Teacher, or School.';
+      });
+      return;
+    }
+
     if (!_acceptedTerms || !_acceptedPrivacy) {
       setState(() {
         _errorMessage =
@@ -113,7 +129,10 @@ class _OnboardingRegisterScreenState
 
     try {
       // 1. Check duplicate phone number
-      final isTaken = await repository.checkPhoneRegistered(formattedPhone);
+      final isTaken = await repository.checkPhoneRegistered(
+        formattedPhone,
+        countryCode: countryCode,
+      );
       if (isTaken) {
         setState(() {
           _isSubmitting = false;
@@ -123,7 +142,8 @@ class _OnboardingRegisterScreenState
         return;
       }
 
-      // 2. Register parent via Supabase
+      // 2. Register account via Supabase (role travels as user metadata so
+      // the auth trigger can provision the matching account).
       await repository.registerParent(
         fullName: _nameController.text.trim(),
         phoneNumber: formattedPhone,
@@ -132,9 +152,11 @@ class _OnboardingRegisterScreenState
             : null,
         password: _passwordController.text,
         countryCode: countryCode,
+        accountRole: _selectedRole!,
       );
 
-      // 3. Update local onboarding state
+      // 3. Update local onboarding state (persist the chosen role first)
+      ref.read(onboardingSessionProvider.notifier).setAccountRole(_selectedRole!);
       ref.read(onboardingSessionProvider.notifier).setParentRegistration(
             fullName: _nameController.text.trim(),
             phoneNumber: formattedPhone,
@@ -155,10 +177,11 @@ class _OnboardingRegisterScreenState
         _errorMessage = e.message;
       });
     } catch (e) {
-      setState(() {
-        _errorMessage =
-            'Registration could not be completed: ${e.toString().replaceAll('Exception: ', '')}';
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = formatUserFriendlyError(e);
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -190,9 +213,9 @@ class _OnboardingRegisterScreenState
               _buildProgressHeader(currentStep: 2, totalSteps: 5),
               const SizedBox(height: 24),
 
-              // Title
+              // Title (neutral: the screen serves both Parent and Teacher)
               Text(
-                'Create Parent Account',
+                'Create your Account',
                 style: LearnTzTypography.h1.copyWith(
                   color: LearnTzColors.textPrimary,
                   fontSize: isWide ? 34 : 28,
@@ -206,14 +229,15 @@ class _OnboardingRegisterScreenState
                     style: const TextStyle(fontSize: 18),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Registering in ${session.countryName}',
-                    style: LearnTzTypography.bodyRegular.copyWith(
-                      color: LearnTzColors.primary,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      'Registering in ${session.countryName}',
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        color: LearnTzColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   TextButton(
                     onPressed: () => context.go(AppRoutes.onboardingCountry),
                     child: const Text('Change Country'),
@@ -224,6 +248,18 @@ class _OnboardingRegisterScreenState
 
               // Child-Data Privacy Banner
               _buildChildPrivacyBanner(),
+              const SizedBox(height: 24),
+
+              // Mandatory account role selection
+              Text(
+                'How would you like to use LearnTZ?',
+                style: LearnTzTypography.bodyRegular.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: LearnTzColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _buildRoleSelection(),
               const SizedBox(height: 24),
 
               if (_errorMessage != null) ...[
@@ -262,7 +298,7 @@ class _OnboardingRegisterScreenState
                   children: [
                     // Full Name
                     Text(
-                      'Parent / Guardian Full Name',
+                      'Full Name',
                       style: LearnTzTypography.bodyRegular.copyWith(
                         fontWeight: FontWeight.w700,
                         color: LearnTzColors.textPrimary,
@@ -330,7 +366,7 @@ class _OnboardingRegisterScreenState
                           borderRadius: BorderRadius.circular(12),
                         ),
                         helperText:
-                            'Used for SMS verification and parental account security.',
+                            'Used for SMS verification and account security.',
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -512,11 +548,14 @@ class _OnboardingRegisterScreenState
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    'Create Account & Verify Phone',
-                                    style: LearnTzTypography.button.copyWith(
-                                      color: Colors.white,
-                                      fontSize: 16,
+                                  Flexible(
+                                    child: Text(
+                                      'Create Account & Verify Phone',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: LearnTzTypography.button.copyWith(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -530,8 +569,9 @@ class _OnboardingRegisterScreenState
 
                     // Already have an account?
                     Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             'Already registered?',
@@ -554,6 +594,151 @@ class _OnboardingRegisterScreenState
     );
   }
 
+  /// Mandatory role choice: Parent, Teacher, or School (mutually exclusive).
+  /// The user cannot proceed without selecting; there is no default.
+  Widget _buildRoleSelection() {
+    bool selected(String role) => _selectedRole == role;
+    final parentCard = _roleCard(
+      key: const Key('onboarding-role-parent'),
+      role: 'parent',
+      title: 'Parent',
+      subtitle: 'Manage my children\'s learning',
+      icon: Icons.family_restroom_rounded,
+      isSelected: selected('parent'),
+    );
+    final teacherCard = _roleCard(
+      key: const Key('onboarding-role-teacher'),
+      role: 'teacher',
+      title: 'Teacher',
+      subtitle: 'Teach, share, connect and monetize',
+      icon: Icons.school_rounded,
+      isSelected: selected('teacher'),
+    );
+    final schoolCard = _roleCard(
+      key: const Key('onboarding-role-school'),
+      role: 'school',
+      title: 'School',
+      subtitle: 'Register and manage an official school page',
+      icon: Icons.account_balance_rounded,
+      isSelected: selected('school'),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 440) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              parentCard,
+              const SizedBox(height: 10),
+              teacherCard,
+              const SizedBox(height: 10),
+              schoolCard,
+            ],
+          );
+        }
+        // IntrinsicHeight + stretch keeps all three role cards the same height
+        // even when a subtitle wraps to an extra line.
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: parentCard),
+              const SizedBox(width: 10),
+              Expanded(child: teacherCard),
+              const SizedBox(width: 10),
+              Expanded(child: schoolCard),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _roleCard({
+    required Key key,
+    required String role,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool isSelected,
+  }) {
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$title. $subtitle',
+      child: InkWell(
+        key: key,
+        onTap: () => setState(() => _selectedRole = role),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? LearnTzColors.primary.withValues(alpha: 0.08)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? LearnTzColors.primary
+                  : LearnTzColors.border,
+              width: isSelected ? 2 : 1.5,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: isSelected
+                        ? LearnTzColors.primary
+                        : LearnTzColors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LearnTzTypography.bodyRegular.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? LearnTzColors.primary
+                            : LearnTzColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    isSelected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_outlined,
+                    size: 18,
+                    color: isSelected
+                        ? LearnTzColors.primary
+                        : LearnTzColors.textSecondary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: LearnTzTypography.bodySmall.copyWith(
+                  height: 1.3,
+                  color: LearnTzColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildProgressHeader({
     required int currentStep,
     required int totalSteps,
@@ -562,16 +747,18 @@ class _OnboardingRegisterScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'STEP $currentStep OF $totalSteps: PARENT REGISTRATION',
-              style: LearnTzTypography.caption.copyWith(
-                color: LearnTzColors.primary,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.1,
+            Expanded(
+              child: Text(
+                'STEP $currentStep OF $totalSteps: REGISTRATION',
+                style: LearnTzTypography.caption.copyWith(
+                  color: LearnTzColors.primary,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${((currentStep / totalSteps) * 100).toInt()}% Complete',
               style: LearnTzTypography.caption.copyWith(
